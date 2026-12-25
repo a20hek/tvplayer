@@ -2,17 +2,11 @@ apply plugin: 'com.android.application'
 apply plugin: 'dev.detekt'
 import java.util.Properties
 
-def releaseKeystoreProperties = new Properties()
-def releaseKeystorePropertiesFile = rootProject.file("keystore.properties")
-if (releaseKeystorePropertiesFile.exists()) {
-    releaseKeystorePropertiesFile.withInputStream { releaseKeystoreProperties.load(it) }
-}
-
-def releaseStoreFile = System.getenv("MPVNOVA_STORE_FILE") ?: releaseKeystoreProperties.getProperty("storeFile")
-def releaseStorePassword = System.getenv("MPVNOVA_STORE_PASSWORD") ?: releaseKeystoreProperties.getProperty("storePassword")
-def releaseKeyAlias = System.getenv("MPVNOVA_KEY_ALIAS") ?: releaseKeystoreProperties.getProperty("keyAlias")
-def releaseKeyPassword = System.getenv("MPVNOVA_KEY_PASSWORD") ?: releaseKeystoreProperties.getProperty("keyPassword")
-def hasReleaseSigning = [releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword].every { it }
+// See keystore.properties.example.
+def releaseKey = new Properties()
+def releaseKeyFile = rootProject.file("keystore.properties")
+if (releaseKeyFile.exists()) releaseKeyFile.withInputStream { releaseKey.load(it) }
+def hasReleaseSigning = ["storeFile", "storePassword", "keyAlias", "keyPassword"].every { releaseKey[it] }
 
 android {
     namespace = 'app.mpvnova.player'
@@ -31,8 +25,6 @@ android {
 
         versionCode = 1
         versionName = "1.0"
-
-        vectorDrawables.useSupportLibrary = true
     }
 
     flavorDimensions += "default"
@@ -43,7 +35,6 @@ android {
     }
 
     buildFeatures {
-        viewBinding = true
         buildConfig = true
     }
 
@@ -54,12 +45,10 @@ android {
     signingConfigs {
         if (hasReleaseSigning) {
             release {
-                storeFile = rootProject.file(releaseStoreFile)
-                storePassword = releaseStorePassword
-                keyAlias = releaseKeyAlias
-                keyPassword = releaseKeyPassword
-                enableV1Signing = true
-                enableV2Signing = true
+                storeFile = rootProject.file(releaseKey.storeFile)
+                storePassword = releaseKey.storePassword
+                keyAlias = releaseKey.keyAlias
+                keyPassword = releaseKey.keyPassword
             }
         }
     }
@@ -99,9 +88,8 @@ android {
     }
 
     lint {
-        // Equivalent KTX rewrites are style preferences, not correctness fixes.
-        // Keep accessibility, compatibility, resource, and layout checks enabled.
-        disable += ["UseKtx"]
+        // KTX rewrites are a matter of taste, and the app only speaks English.
+        disable += ["UseKtx", "SetTextI18n"]
     }
 
     splits {
@@ -153,7 +141,7 @@ def checkNativeLibraries = tasks.register('checkNativeLibraries', CheckNativeLib
 tasks.named('preBuild') { dependsOn(checkNativeLibraries) }
 
 if (!hasReleaseSigning) {
-    logger.lifecycle("Release signing is not configured. Add keystore.properties or MPVNOVA_* env vars to produce signed release APKs.")
+    logger.lifecycle("No keystore.properties, so release APKs stay unsigned.")
 }
 
 dependencies {
@@ -164,17 +152,9 @@ dependencies {
     implementation "org.jetbrains.kotlin:kotlin-stdlib:${rootProject.ext.kotlin_version}"
     implementation 'androidx.activity:activity:1.13.0'
     implementation 'androidx.annotation:annotation:1.11.0'
-    implementation 'androidx.appcompat:appcompat:1.8.0'
-    implementation 'androidx.appcompat:appcompat-resources:1.8.0'
-    implementation 'androidx.constraintlayout:constraintlayout:2.2.2'
     implementation 'androidx.core:core:1.19.1'
     implementation 'androidx.core:core-ktx:1.19.1'
-    implementation 'androidx.fragment:fragment:1.9.1'
     implementation 'androidx.lifecycle:lifecycle-common:2.11.1'
-    implementation 'androidx.loader:loader:1.2.0'
-    implementation 'androidx.recyclerview:recyclerview:1.4.0'
-    implementation 'androidx.preference:preference-ktx:1.2.1'
-    implementation 'com.google.android.material:material:1.14.0'
 }
 
 detekt {
