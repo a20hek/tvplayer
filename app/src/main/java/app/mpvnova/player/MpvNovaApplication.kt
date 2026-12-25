@@ -20,8 +20,8 @@ internal class MpvNovaApplication : Application() {
         inBackground("startup-warm") {
             Utils.prepareSubtitleFonts(this)
             // Unlocking the keys takes a moment; do it before a dialog needs them.
-            runCatching { TmdbSettings.token(this) }
-            runCatching { SubtitleProviderSettings.isAnyProviderAvailable(this) }
+            TmdbSettings.key(this)
+            SubtitleProviderSettings.isAnyProviderAvailable(this)
         }
         // Defer loading libmpv.so / libplayer.so until the first frame is idle so cold start
         // doesn't contend with MainActivity layout inflation on 4-core TV CPUs.
@@ -33,7 +33,7 @@ internal class MpvNovaApplication : Application() {
 
     private fun inBackground(name: String, work: () -> Unit) {
         thread(name = name, isDaemon = true) {
-            runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND) }
+            Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
             work()
         }
     }

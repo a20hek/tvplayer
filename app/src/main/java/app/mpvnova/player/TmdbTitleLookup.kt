@@ -1,9 +1,9 @@
 package app.mpvnova.player
 
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 
 internal data class TmdbTitleQuery(
@@ -206,45 +206,18 @@ internal fun JSONObject.strictInt(key: String): Int? {
     }
 }
 
-private const val TMDB_TIMEOUT_MS = 6000
 private const val TMDB_MAX_RESPONSE_BYTES = 512 * 1024
-
-internal fun tmdbAuthenticatedPath(path: String, credential: String): String {
-    if (!TmdbSettings.isApiKey(credential)) return path
-    val separator = if ('?' in path) '&' else '?'
-    return "$path${separator}api_key=$credential"
-}
 
 internal class TmdbHttpException(val status: Int) : IOException("TMDB request failed with HTTP $status")
 
-internal fun requestTmdbJson(path: String, token: String): JSONObject {
-    if (Thread.currentThread().isInterrupted) throw IOException("Lookup cancelled")
-    val authenticatedPath = tmdbAuthenticatedPath(path, token)
-    val connection = URL("https://api.themoviedb.org/3/$authenticatedPath").openConnection() as HttpURLConnection
-    try {
-        connection.connectTimeout = TMDB_TIMEOUT_MS
-        connection.readTimeout = TMDB_TIMEOUT_MS
-        connection.instanceFollowRedirects = false
-        if (!TmdbSettings.isApiKey(token)) connection.setRequestProperty("Authorization", "Bearer $token")
-        connection.setRequestProperty("Accept", "application/json")
-        val status = connection.responseCode
-        if (status != HttpURLConnection.HTTP_OK) throw TmdbHttpException(status)
-        val bytes = connection.inputStream.use { it.readBytesBounded(TMDB_MAX_RESPONSE_BYTES) }
-        return JSONObject(bytes.toString(Charsets.UTF_8))
-    } finally {
-        connection.disconnect()
-    }
-}
+private val tmdbClient = HttpsClient()
 
-private fun java.io.InputStream.readBytesBounded(limit: Int): ByteArray {
-    val output = java.io.ByteArrayOutputStream()
-    val buffer = ByteArray(8192)
-    while (true) {
-        if (Thread.currentThread().isInterrupted) throw IOException("Lookup cancelled")
-        val count = read(buffer)
-        if (count < 0) break
-        if (output.size() + count > limit) throw IOException("TMDB response too large")
-        output.write(buffer, 0, count)
-    }
-    return output.toByteArray()
+/** [path] with its parameters, below TMDB's version 3 API. Blocking; interrupting the thread ends it. */
+internal fun requestTmdbJson(path: String, key: String): JSONObject {
+    val address = addressOf("https://api.themoviedb.org/3/$path", "api_key" to key)
+    val (status, text) = tmdbClient.fetchText(
+        HttpsCall(), HttpsRequest(OnlineService.TMDB_API, address, TMDB_MAX_RESPONSE_BYTES),
+    )
+    if (!isHttpSuccess(status)) throw TmdbHttpException(status)
+    return parseStrictJson(text) as? JSONObject ?: throw JSONException("Not an object")
 }

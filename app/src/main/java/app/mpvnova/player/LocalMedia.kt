@@ -36,6 +36,9 @@ internal object LocalMedia {
             actual.startsWith(storageRoot)
         return actual.takeIf { allowed && it.isFile && it.canRead() }
     }
+
+    /** What the browser shows: folders, and the files that end in one of [extensions]. */
+    fun isListed(file: File, extensions: Set<String>): Boolean = file.isDirectory || file.hasExtensionIn(extensions)
 }
 
 internal fun File.hasExtensionIn(extensions: Set<String>): Boolean =

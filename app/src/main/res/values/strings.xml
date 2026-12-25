@@ -334,7 +334,7 @@
 
     <string name="settings_category_files_languages">Files and language defaults</string>
     <string name="settings_category_playback_behavior">Playback and resume</string>
-    <string name="settings_category_skipping_seeking">Skipping and seeking</string>
+    <string name="settings_category_seeking">Seeking</string>
     <string name="settings_category_layout">Player layout</string>
     <string name="settings_category_controls">Player controls</string>
     <string name="settings_category_clock">Clock and time</string>

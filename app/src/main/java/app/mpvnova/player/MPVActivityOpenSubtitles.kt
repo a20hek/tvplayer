@@ -6,10 +6,6 @@ import java.util.concurrent.atomic.AtomicLong
 private val openSubtitlesCommandIds = AtomicLong(1L)
 
 internal fun MPVActivity.openOpenSubtitlesSearch(onDismiss: () -> Unit = {}) {
-    if (!SubtitleProviderSettings.isAnyProviderAvailable(this)) {
-        onDismiss()
-        return
-    }
     closeOpenSubtitlesSearch()
     val path = currentMpvPath()
     val localFile = path?.let(::File)?.takeIf { it.isFile }
@@ -45,7 +41,7 @@ internal fun MPVActivity.openOpenSubtitlesSearch(onDismiss: () -> Unit = {}) {
 
 internal fun MPVActivity.applyOpenSubtitlesDownload(subtitle: File, result: OpenSubtitlesResult, path: String?) {
     if (!canUseSubtitleResult(path)) {
-        discardOpenSubtitlesDownload(subtitle, cacheDir)
+        SubtitleCache.discard(subtitle)
         return
     }
     val existingTrack = openSubtitlesFirstTrackId(subtitle)
@@ -65,17 +61,14 @@ internal fun MPVActivity.applyOpenSubtitlesDownload(subtitle: File, result: Open
 }
 
 private fun MPVActivity.openSubtitlesTrackTitle(result: OpenSubtitlesResult): String {
-    var label = result.release.ifBlank { result.fileName }.filterNot { it.isISOControl() }
-    for (secret in SubtitleProviderSettings.allSecrets(this)) {
-        label = label.replace(secret, "[redacted]")
-    }
+    val label = result.release.ifBlank { result.fileName }.filterNot { it.isISOControl() }
     return getString(R.string.os_downloads_track_title, label.take(MAX_OPENSUBTITLES_TRACK_TITLE))
 }
 
 internal fun MPVActivity.releaseOpenSubtitlesPlaybackFiles() {
     openSubtitles.releasePlaybackFiles(
-        onRelease = ::releaseOpenSubtitlesDownload,
-        onDiscardPendingRemoval = { discardOpenSubtitlesDownload(it, cacheDir) },
+        onRelease = SubtitleCache::release,
+        onDiscardPendingRemoval = SubtitleCache::discard,
     )
 }
 

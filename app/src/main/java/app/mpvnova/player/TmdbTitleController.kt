@@ -32,7 +32,6 @@ internal class TmdbTitleController(
     private var activeToken = ""
     private var activeTokenFingerprint = ""
     private var closed = false
-    private var lastSkippedInput: Pair<PlayerTitlePresentation, String?>? = null
     private var lastParsedQueryInput: Pair<PlayerTitlePresentation, String?>? = null
     private var lastParsedQuery: TmdbTitleQuery? = null
 
@@ -45,7 +44,7 @@ internal class TmdbTitleController(
         if (closed) return titleCache.peek(inputs) ?: PlayerTitlePresentation(inputs.display)
         val parsed = titleCache.peek(inputs)
         val enabled = preferences.getBoolean(TmdbSettings.ENABLED, false)
-        val cachedToken = if (enabled) TmdbSettings.peekToken() else ""
+        val cachedToken = if (enabled) TmdbSettings.peekKey() else ""
         if (parsed == null || cachedToken == null) {
             schedulePrepare(inputs, titleCache, enabled)
             return parsed ?: PlayerTitlePresentation(inputs.display)
@@ -68,7 +67,7 @@ internal class TmdbTitleController(
             val parsed = titleCache.peek(inputs)
                 ?: PlayerTitleResolver.resolve(inputs.display, inputs.media, inputs.filename)
                 ?: PlayerTitlePresentation(inputs.display)
-            if (loadToken) TmdbSettings.token(context)
+            if (loadToken) TmdbSettings.key(context)
             handler.post {
                 if (!closed && requestGeneration == prepareGeneration) {
                     pendingPrepare = null
@@ -90,9 +89,8 @@ internal class TmdbTitleController(
     ): PlayerTitlePresentation {
         if (closed) return local
         val enabled = enabledOverride ?: preferences.getBoolean(TmdbSettings.ENABLED, false)
-        val token = tokenOverride ?: if (enabled) TmdbSettings.peekToken() ?: return local else ""
+        val token = tokenOverride ?: if (enabled) TmdbSettings.peekKey() ?: return local else ""
         val query = if (token.isNotBlank()) cachedQuery(local, filename) else null
-        logSkippedIdentity(local, filename, token.isNotBlank() && query == null)
         if (query != activeQuery || token != activeToken) {
             cancelPending()
             if (token != activeToken) {
@@ -130,8 +128,6 @@ internal class TmdbTitleController(
 
     private fun schedule(query: TmdbTitleQuery, token: String, tokenFingerprint: String) {
         val requestGeneration = generation
-        val description = query.logDescription()
-        Log.i(LOG_TAG, "Lookup started: $description")
         pending = worker.submit {
             var outcome = "no unambiguous match"
             val match = try {
@@ -148,7 +144,7 @@ internal class TmdbTitleController(
             }
             handler.post {
                 if (!closed && requestGeneration == generation) {
-                    Log.i(LOG_TAG, "Lookup result: $outcome; $description")
+                    Log.i(LOG_TAG, "Title lookup: $outcome")
                     pending = null
                     val lifetime = if (match == null) FAILURE_CACHE_MS else SUCCESS_CACHE_MS
                     cache.putMatch(tokenFingerprint, query, match, lifetime)
@@ -156,20 +152,6 @@ internal class TmdbTitleController(
                 }
             }
         }
-    }
-
-    private fun logSkippedIdentity(local: PlayerTitlePresentation, filename: String?, skipped: Boolean) {
-        val input = if (skipped) local to filename else null
-        if (input != null && input != lastSkippedInput) {
-            // Do not log raw filenames, URLs, credentials, or unvalidated display titles.
-            Log.i(LOG_TAG, "Lookup skipped: missing matching movie year or explicit season/episode")
-        }
-        lastSkippedInput = input
-    }
-
-    private fun TmdbTitleQuery.logDescription(): String {
-        val safeTitle = title.replace('\n', ' ').replace('\r', ' ')
-        return "title=$safeTitle year=$year season=$season episode=$episode"
     }
 
     private fun cancelPrepare() {

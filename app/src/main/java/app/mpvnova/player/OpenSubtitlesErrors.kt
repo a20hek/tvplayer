@@ -1,20 +1,69 @@
 package app.mpvnova.player
 
-import java.net.HttpURLConnection
 import org.json.JSONException
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
+import java.util.concurrent.atomic.AtomicReference
 
-// Keep only fixed diagnostic categories, never server bodies or exception messages.
-@Suppress("SwallowedException")
-internal inline fun <T> atOpenSubtitlesStage(stage: OpenSubtitlesFailureStage, action: () -> T): T = try {
-    action()
-} catch (error: OpenSubtitlesException) {
-    if (error.stage != null) throw error
-    throw OpenSubtitlesException(error.reason, error.status, stage)
-} catch (_: JSONException) {
-    throw OpenSubtitlesException(OpenSubtitlesFailureReason.INVALID_RESPONSE, stage = stage)
-} catch (_: IllegalArgumentException) {
-    throw OpenSubtitlesException(OpenSubtitlesFailureReason.INVALID_RESPONSE, stage = stage)
+internal const val HTTP_TOO_MANY_REQUESTS = 429
+
+enum class OpenSubtitlesFailureReason {
+    INVALID_REQUEST, UNSAFE_HOST, AUTHENTICATION, QUOTA, RATE_LIMIT, HTTP,
+    NETWORK, TIMEOUT, CANCELLED, BUSY, INVALID_RESPONSE, SIZE_LIMIT, UNSUPPORTED_SUBTITLE, CACHE,
 }
+
+/** Never holds a server's text, an address, a path or a key. */
+class OpenSubtitlesException(
+    val reason: OpenSubtitlesFailureReason,
+    val status: Int? = null,
+) : IOException("Online subtitles failed: ${reason.name}")
+
+internal fun fail(reason: OpenSubtitlesFailureReason): Nothing = throw OpenSubtitlesException(reason)
+
+/** Runs [action] as the only job of [active], and turns whatever goes wrong into an [OpenSubtitlesException]. */
+internal fun <T> subtitleCall(active: AtomicReference<HttpsCall?>, action: (HttpsCall) -> T): T {
+    val call = HttpsCall()
+    if (!active.compareAndSet(null, call)) fail(OpenSubtitlesFailureReason.BUSY)
+    val deadline = call.startDeadline()
+    try {
+        return action(call)
+    } catch (error: IOException) {
+        throw subtitleFailure(call, error)
+    } catch (_: JSONException) {
+        fail(OpenSubtitlesFailureReason.INVALID_RESPONSE)
+    } finally {
+        deadline.cancel(false)
+        active.compareAndSet(call, null)
+    }
+}
+
+private fun subtitleFailure(call: HttpsCall, error: IOException): OpenSubtitlesException {
+    val problem = call.stopped() ?: (error as? HttpsException)?.problem
+    if (problem == null && error is OpenSubtitlesException) return error
+    return OpenSubtitlesException(
+        when (problem) {
+            HttpsProblem.ADDRESS -> OpenSubtitlesFailureReason.UNSAFE_HOST
+            HttpsProblem.SIZE -> OpenSubtitlesFailureReason.SIZE_LIMIT
+            HttpsProblem.REPLY -> OpenSubtitlesFailureReason.INVALID_RESPONSE
+            HttpsProblem.CANCELLED -> OpenSubtitlesFailureReason.CANCELLED
+            HttpsProblem.TIMEOUT -> OpenSubtitlesFailureReason.TIMEOUT
+            null -> if (error is SocketTimeoutException) OpenSubtitlesFailureReason.TIMEOUT
+            else OpenSubtitlesFailureReason.NETWORK
+        },
+    )
+}
+
+internal fun openSubtitlesHttpFailure(status: Int): OpenSubtitlesException = OpenSubtitlesException(
+    when (status) {
+        HttpURLConnection.HTTP_UNAUTHORIZED, HttpURLConnection.HTTP_FORBIDDEN ->
+            OpenSubtitlesFailureReason.AUTHENTICATION
+        HttpURLConnection.HTTP_NOT_ACCEPTABLE -> OpenSubtitlesFailureReason.QUOTA
+        HTTP_TOO_MANY_REQUESTS -> OpenSubtitlesFailureReason.RATE_LIMIT
+        else -> OpenSubtitlesFailureReason.HTTP
+    },
+    status,
+)
 
 internal fun openSubtitlesSearchFailureMessage(
     failure: OpenSubtitlesException?, signedIn: Boolean, fallback: Int,
@@ -23,7 +72,7 @@ internal fun openSubtitlesSearchFailureMessage(
         R.string.os_search_auth_expired else R.string.os_search_auth_required
     HttpURLConnection.HTTP_FORBIDDEN -> R.string.os_search_forbidden
     HttpURLConnection.HTTP_NOT_ACCEPTABLE -> R.string.os_search_quota
-    HTTP_RATE_LIMIT -> R.string.os_settings_rate_limit
+    HTTP_TOO_MANY_REQUESTS -> R.string.os_settings_rate_limit
     else -> openSubtitlesReasonMessage(failure?.reason, signedIn, fallback)
 }
 
@@ -43,5 +92,3 @@ private fun openSubtitlesReasonMessage(
     OpenSubtitlesFailureReason.TIMEOUT -> R.string.os_search_timeout
     else -> fallback
 }
-
-private const val HTTP_RATE_LIMIT = 429

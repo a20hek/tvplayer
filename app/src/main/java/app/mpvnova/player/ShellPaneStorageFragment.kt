@@ -13,7 +13,6 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.appcompat.widget.TooltipCompat
-import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
@@ -151,12 +150,8 @@ internal class ShellPaneStorageFragment :
     override fun onStart() {
         super.onStart()
         if (!volumeReceiverRegistered) {
-            ContextCompat.registerReceiver(
-                requireContext(),
-                storageVolumeReceiver,
-                buildStorageVolumeIntentFilter(),
-                ContextCompat.RECEIVER_NOT_EXPORTED,
-            )
+            // Only Android itself may send these.
+            requireContext().registerReceiver(storageVolumeReceiver, buildStorageVolumeIntentFilter())
             volumeReceiverRegistered = true
         }
     }

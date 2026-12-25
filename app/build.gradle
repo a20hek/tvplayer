@@ -79,18 +79,6 @@ android {
     }
 
     packaging {
-        resources {
-            excludes += [
-                "META-INF/DEPENDENCIES",
-                "META-INF/LICENSE",
-                "META-INF/LICENSE.txt",
-                "META-INF/LICENSE.md",
-                "META-INF/NOTICE",
-                "META-INF/NOTICE.txt",
-                "META-INF/NOTICE.md",
-                "META-INF/versions/9/OSGI-INF/MANIFEST.MF",
-            ]
-        }
         jniLibs {
             // Keep the pre-stripped player libraries intact; let the NDK strip libc++.
             keepDebugSymbols += [
@@ -126,6 +114,44 @@ android {
     }
 }
 
+/** Stops the build when a bundled native library isn't exactly the one that was checked in. */
+abstract class CheckNativeLibraries extends DefaultTask {
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract ConfigurableFileCollection getLibraries()
+
+    @InputFile
+    @PathSensitive(PathSensitivity.NONE)
+    abstract RegularFileProperty getHashes()
+
+    @OutputFile
+    abstract RegularFileProperty getReport()
+
+    @TaskAction
+    void check() {
+        // Same format as sha256sum: the hash, two spaces, the path from the project folder.
+        def expected = hashes.get().asFile.readLines().collectEntries { line ->
+            def (hash, path) = line.split('  ', 2)
+            [path.replace('app/src/main/jniLibs/', ''), hash]
+        }
+        def actual = libraries.files.collectEntries { file ->
+            def digest = java.security.MessageDigest.getInstance('SHA-256').digest(file.bytes)
+            ["${file.parentFile.name}/${file.name}".toString(), digest.encodeHex().toString()]
+        }
+        def wrong = (expected.keySet() + actual.keySet()).findAll { expected[it] != actual[it] }.sort()
+        if (wrong) throw new GradleException(
+            "Native libraries differ from ${hashes.get().asFile.name}: ${wrong.join(', ')}. See README.md, Native libraries.")
+        report.get().asFile.text = "${actual.size()} libraries match\n"
+    }
+}
+
+def checkNativeLibraries = tasks.register('checkNativeLibraries', CheckNativeLibraries) {
+    libraries.from(fileTree('src/main/jniLibs'))
+    hashes = rootProject.file('gradle/native-libraries.sha256')
+    report = layout.buildDirectory.file('reports/native-libraries.txt')
+}
+tasks.named('preBuild') { dependsOn(checkNativeLibraries) }
+
 if (!hasReleaseSigning) {
     logger.lifecycle("Release signing is not configured. Add keystore.properties or MPVNOVA_* env vars to produce signed release APKs.")
 }
@@ -133,6 +159,8 @@ if (!hasReleaseSigning) {
 dependencies {
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
     testImplementation 'junit:junit:4.13.2'
+    // Android's own org.json is only a stub in local tests.
+    testImplementation 'org.json:json:20250517'
     implementation "org.jetbrains.kotlin:kotlin-stdlib:${rootProject.ext.kotlin_version}"
     implementation 'androidx.activity:activity:1.13.0'
     implementation 'androidx.annotation:annotation:1.11.0'

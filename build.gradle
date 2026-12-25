@@ -1,7 +1,6 @@
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
 buildscript {
-    // CodeQL's extractor can lag behind the compiler used for shipping builds.
-    ext.kotlin_version = providers.gradleProperty('codeqlKotlinVersion').getOrElse('2.5.0')
+    ext.kotlin_version = '2.5.0'
     repositories {
         gradlePluginPortal()
         mavenCentral()

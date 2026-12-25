@@ -206,6 +206,7 @@ jobs:
       - name: Build release APKs with rebuilt libraries
         run: |
           cp -a jniLibs/. app/src/main/jniLibs/
+          sha256sum app/src/main/jniLibs/*/*.so > gradle/native-libraries.sha256
           chmod +x gradlew
           ./gradlew :app:assembleDefaultRelease :app:testDefaultDebugUnitTest :app:detekt --console=plain
 

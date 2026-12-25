@@ -1,7 +1,6 @@
 package app.mpvnova.player;
 
 import android.content.Context;
-import android.graphics.Bitmap;
 import android.view.Surface;
 
 import java.nio.charset.StandardCharsets;
@@ -30,8 +29,6 @@ public final class MPVLib {
     public static native long loadFile(String path);
 
     public static native int setOptionString(String name, String value);
-
-    public static native Bitmap grabThumbnail(int dimension);
 
     public static native Integer getPropertyInt(String property);
     public static native void setPropertyInt(String property, int value);

@@ -21,7 +21,7 @@
         <MultiSelectListPreference android:dialogMessage="@string/pref_audio_passthrough_codecs_summary" android:entries="@array/audio_passthrough_codec_entries" android:entryValues="@array/audio_passthrough_codec_values" android:key="audio_passthrough_codecs" android:summary="@string/pref_audio_passthrough_codecs_summary" android:title="@string/pref_audio_passthrough_codecs_title" app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
-    <PreferenceCategory android:title="@string/settings_category_skipping_seeking" app:iconSpaceReserved="false">
+    <PreferenceCategory android:title="@string/settings_category_seeking" app:iconSpaceReserved="false">
         <ListPreference android:defaultValue="10" android:dialogMessage="@string/pref_seek_step_summary" android:entries="@array/seek_step_entries" android:entryValues="@array/seek_step_values" android:key="seek_step_seconds" android:summary="@string/pref_seek_step_summary" android:title="@string/pref_seek_step_title" app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat android:defaultValue="false" android:key="fast_seek_enabled" android:summary="@string/pref_fast_seek_summary" android:title="@string/pref_fast_seek_title" app:iconSpaceReserved="false" />
     </PreferenceCategory>

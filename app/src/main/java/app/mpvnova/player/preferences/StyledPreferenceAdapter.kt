@@ -76,7 +76,6 @@ internal class StyledPreferenceAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PreferenceViewHolder {
         return super.onCreateViewHolder(parent, viewType).apply {
             itemView.stateListAnimator = null
-            itemView.applyPreferenceTextTreatment()
         }
     }
 
@@ -332,9 +331,6 @@ internal fun PreferenceFragmentCompat.showStyledMultiSelectListPreferenceDialog(
             preference.values = selected
         }
     }
-}
-
-private fun View.applyPreferenceTextTreatment() {
 }
 
 private fun PreferenceFragmentCompat.dp(value: Int): Int = TypedValue.applyDimension(

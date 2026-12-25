@@ -1,12 +1,9 @@
 package app.mpvnova.player
 
-import android.util.Log
-import android.view.KeyCharacterMap
 import android.view.KeyEvent
 
 internal fun MPVView.onKey(event: KeyEvent): Boolean {
-    val mapped = mpvKeyNameForEvent(event)
-    if (mapped == null) return false
+    val mapped = keyMapping[event.keyCode] ?: return false
 
     return when (event.action) {
         KeyEvent.ACTION_DOWN -> {
@@ -46,35 +43,14 @@ internal fun MPVView.releaseAllMpvKeys() {
     mpvCommandFireAndForget("keyup")
 }
 
-@Suppress("DEPRECATION")
-internal fun mpvKeyNameForEvent(event: KeyEvent): String? {
-    val mapped = keyMapping[event.keyCode]
-    return when {
-        event.action == KeyEvent.ACTION_MULTIPLE -> null
-        KeyEvent.isModifierKey(event.keyCode) -> null
-        mapped != null -> mapped
-        else -> printableKey(event)
-    }
-}
-
-private fun printableKey(event: KeyEvent): String? {
-    if (!event.isPrintingKey) {
-        if (event.repeatCount == 0)
-            Log.d(MPV_VIEW_LOG_TAG, "Unmapped non-printable key ${event.keyCode}")
-        return null
-    }
-    val char = event.unicodeChar
-    return if (char.and(KeyCharacterMap.COMBINING_ACCENT) == 0) char.toChar().toString() else null
-}
-
 private fun mpvKeyWithModifiers(event: KeyEvent, mapped: String): String {
-    val mod: MutableList<String> = mutableListOf()
-    event.isShiftPressed && mod.add("shift")
-    event.isCtrlPressed && mod.add("ctrl")
-    event.isAltPressed && mod.add("alt")
-    event.isMetaPressed && mod.add("meta")
-    mod.add(mapped)
-    return mod.joinToString("+")
+    val modifiers = listOfNotNull(
+        "shift".takeIf { event.isShiftPressed },
+        "ctrl".takeIf { event.isCtrlPressed },
+        "alt".takeIf { event.isAltPressed },
+        "meta".takeIf { event.isMetaPressed },
+    )
+    return (modifiers + mapped).joinToString("+")
 }
 
 internal class MpvHeldKeyTracker {

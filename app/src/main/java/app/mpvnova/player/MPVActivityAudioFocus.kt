@@ -117,7 +117,7 @@ internal fun MPVActivity.pauseForDialog(): StateRestoreCallback {
 
 // Controls-overlay autopause:
 //   - autoPauseControlsOverlayEnabled (general): opt-in, any file.
-//   - autoPauseHi10pEnabled (default on for Shield): Hi10p H.264, where SW
+//   - autoPauseHi10pEnabled (default on): Hi10p H.264, where SW
 //     decode is too close to real-time to share with UI work.
 internal fun MPVActivity.shouldAutoPauseForControlsOverlay(): Boolean {
     val hi10pCase = autoPauseHi10pEnabled &&

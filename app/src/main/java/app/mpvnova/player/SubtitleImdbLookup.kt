@@ -17,8 +17,8 @@ internal class SubtitleImdbLookup(
 ) {
     fun resolve(query: OpenSubtitlesQuery, tmdbToken: String): String? {
         extractEmbeddedImdbId(query.title)?.let { return it }
-        if (tmdbToken.isBlank()) return null
-        val title = tmdbQuery(query) ?: return null
+        val title = tmdbQuery(query)
+        if (title == null || tmdbToken.isBlank()) return null
         return try {
             lookup.lookup(title, tmdbToken)?.tmdbId?.let { externalImdbId(it, title.isEpisode, tmdbToken) }
         } catch (_: IOException) {

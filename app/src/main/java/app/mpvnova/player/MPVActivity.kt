@@ -173,7 +173,7 @@ class MPVActivity : AppCompatActivity() {
     internal val tmdbTitleController by lazy { TmdbTitleController(this) { updatePlayerTitleOverlay() } }
 
     // Autopause: pause while controls overlay is visible. Hi10P variant
-    // defaults on for Shield (Hi10p SW can't share CPU with the UI).
+    // defaults on (Hi10p SW can't share CPU with the UI).
     // controlsOverlayAutoPaused = we paused (vs user) → safe to auto-resume.
     internal var autoPauseControlsOverlayEnabled = false
     internal var autoPauseHi10pEnabled = false

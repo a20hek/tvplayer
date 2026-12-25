@@ -9,7 +9,7 @@ import kotlin.math.roundToInt
 /**
  * Forces a consistent UI scale across devices, adjustable by the user.
  *
- * The couch UI is designed around a ~1170dp-wide canvas (a Shield at 2560x1440 /
+ * The couch UI is designed around a ~1170dp-wide canvas (2560x1440 /
  * 350dpi). Stock TVs report fewer dp across the screen (a 1080p set at 320dpi is
  * only 960dp wide), so the same layout renders much larger there. We override the
  * app's density so the screen is always treated as the design width, regardless

@@ -166,9 +166,6 @@ internal class ShellRailAdapter(
         private val icon: ImageView = view.findViewById(R.id.shellRailItemIcon)
         private val label: TextView = view.findViewById(R.id.shellRailItemLabel)
 
-        init {
-        }
-
         fun updateActiveStyle(descriptor: ShellMainCatalog.MainDescriptor) {
             val active = !suppressActiveHighlight && descriptor.section == activeMainSection
             itemView.isActivated = active

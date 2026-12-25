@@ -1,27 +1,23 @@
 package app.mpvnova.player
 
 import org.json.JSONArray
-import org.json.JSONException
 import org.json.JSONObject
-import org.json.JSONTokener
 import java.io.File
-import java.io.IOException
-import java.net.URLEncoder
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
 
+internal const val OPEN_SUBTITLES_API_HOST = "api.opensubtitles.com"
 private const val MAX_USERNAME_LENGTH = 256
 private const val MAX_PASSWORD_LENGTH = 4096
 private const val MAX_QUERY_LENGTH = 512
 private const val MAX_HEADER_LENGTH = 8192
 private const val MAX_PAGE_RESULTS = 2000
-private const val MAX_JSON_NESTING = 32
-private const val JSON_BUDGET_CHECK_STEP = 8192
+internal const val MAX_JSON_BYTES = 2 * 1024 * 1024
 
 data class OpenSubtitlesCredentials(
     val apiKey: String,
     val token: String = "",
-    val apiHost: String = "api.opensubtitles.com",
+    val apiHost: String = OPEN_SUBTITLES_API_HOST,
 ) {
     override fun toString(): String = "OpenSubtitlesCredentials(redacted)"
 }
@@ -66,65 +62,45 @@ data class OpenSubtitlesSession(
 
 data class OpenSubtitlesDownload(val file: File, val remaining: Int? = null, val resetTime: String? = null)
 
-enum class OpenSubtitlesFailureReason {
-    INVALID_REQUEST, UNSAFE_HOST, AUTHENTICATION, QUOTA, RATE_LIMIT, HTTP,
-    NETWORK, TIMEOUT, CANCELLED, BUSY, INVALID_RESPONSE, SIZE_LIMIT, UNSUPPORTED_SUBTITLE, CACHE,
-}
+/** Blocking, so call it from a worker thread. One job at a time: a second caller is told BUSY. */
+class OpenSubtitlesClient internal constructor(private val https: HttpsClient) {
+    constructor() : this(HttpsClient())
 
-enum class OpenSubtitlesFailureStage {
-    DOWNLOAD_REQUEST, DOWNLOAD_METADATA, DOWNLOAD_ADDRESS, DOWNLOAD_TRANSFER, SUBTITLE_VALIDATION,
-}
-
-// Never retain a server body, URL, local path, credential, or underlying exception.
-class OpenSubtitlesException(
-    val reason: OpenSubtitlesFailureReason,
-    val status: Int? = null,
-    val stage: OpenSubtitlesFailureStage? = null,
-) : IOException("OpenSubtitles request failed: ${reason.name}")
-
-/** Blocking worker-thread API. One operation per client; simultaneous callers receive BUSY.
- * Cancellation belongs to the current operation only, and does not poison a later call.
- */
-class OpenSubtitlesClient internal constructor(private val http: OpenSubtitlesHttp) {
-    constructor() : this(OpenSubtitlesHttp())
-
-    private val active = AtomicReference<OpenSubtitlesCall?>()
+    private val active = AtomicReference<HttpsCall?>()
 
     fun cancel() {
         active.get()?.cancel()
     }
 
-    fun verifyApiKey(apiKey: String) = call { operation ->
-        // The languages endpoint is public and accepts invalid keys. Search is key-gated
-        // and does not consume download quota; use a small, unlikely-to-match query.
-        json(operation, OpenSubtitlesCredentials(apiKey), "GET", "subtitles?query=mpvnova+key+verification")
-            .getJSONArray("data")
+    fun verifyApiKey(apiKey: String) = subtitleCall(active) { call ->
+        // The language list accepts any key. A search doesn't, and it doesn't use up downloads.
+        json(call, OpenSubtitlesCredentials(apiKey), "GET", "subtitles?query=key+check").getJSONArray("data")
         Unit
     }
 
-    fun login(apiKey: String, username: String, password: String): OpenSubtitlesSession = call { operation ->
+    fun login(apiKey: String, username: String, password: String): OpenSubtitlesSession = subtitleCall(active) { call ->
         if (username.isBlank() || username.length > MAX_USERNAME_LENGTH)
             fail(OpenSubtitlesFailureReason.INVALID_REQUEST)
         if (password.isEmpty() || password.length > MAX_PASSWORD_LENGTH)
             fail(OpenSubtitlesFailureReason.INVALID_REQUEST)
-        val response = json(operation, OpenSubtitlesCredentials(apiKey), "POST", "login",
+        val response = json(call, OpenSubtitlesCredentials(apiKey), "POST", "login",
             JSONObject().put("username", username).put("password", password))
         val token = response.requiredString("token")
         requireHeader(token)
-        val host = openSubtitlesApiHost(response.requiredString("base_url"))
+        val host = response.requiredString("base_url").removePrefix("https://").substringBefore('/')
+        OnlineService.OPENSUBTITLES_API.allowedUri("https://$host/") ?: fail(OpenSubtitlesFailureReason.UNSAFE_HOST)
         OpenSubtitlesSession(OpenSubtitlesCredentials(apiKey, token, host), username)
     }
 
-    fun logout(credentials: OpenSubtitlesCredentials) = call { operation ->
-        requireToken(credentials)
-        json(operation, credentials, "DELETE", "logout", allowEmpty = true)
+    fun logout(credentials: OpenSubtitlesCredentials) = subtitleCall(active) { call ->
+        requireHeader(credentials.token)
+        json(call, credentials, "DELETE", "logout")
         Unit
     }
 
-    fun languages(credentials: OpenSubtitlesCredentials): List<OpenSubtitlesLanguage> = call { operation ->
-        val data = json(operation, credentials, "GET", "infos/languages").getJSONArray("data")
+    fun languages(credentials: OpenSubtitlesCredentials): List<OpenSubtitlesLanguage> = subtitleCall(active) { call ->
+        val data = json(call, credentials, "GET", "infos/languages").getJSONArray("data")
         (0 until data.length()).map { index ->
-            operation.checkActive()
             val entry = data.getJSONObject(index)
             OpenSubtitlesLanguage(entry.requiredString("language_code"), entry.requiredString("language_name"))
         }
@@ -134,117 +110,78 @@ class OpenSubtitlesClient internal constructor(private val http: OpenSubtitlesHt
         credentials: OpenSubtitlesCredentials,
         query: OpenSubtitlesQuery,
         page: Int = 1,
-    ): OpenSubtitlesSearchPage = call { operation ->
+    ): OpenSubtitlesSearchPage = subtitleCall(active) { call ->
         validateQuery(query, page)
-        val parameters = sortedMapOf("languages" to query.language)
-        // The service canonicalizes away the default page using a 301 redirect.
-        if (page > 1) parameters["page"] = page.toString()
-        if (query.title.isNotBlank()) parameters["query"] = query.title.trim()
-        query.season?.let { parameters["season_number"] = it.toString() }
-        query.episode?.let { parameters["episode_number"] = it.toString() }
-        query.movieHash?.let { parameters["moviehash"] = it.lowercase(Locale.ROOT) }
-        val path = "subtitles?" + parameters.entries.joinToString("&") {
-            "${it.key}=${URLEncoder.encode(it.value, "UTF-8")}" }
-        val response = json(operation, credentials, "GET", path)
+        // The service wants its parameters in alphabetical order, and redirects away from page=1.
+        val path = addressOf(
+            "subtitles",
+            "episode_number" to query.episode,
+            "languages" to query.language,
+            "moviehash" to query.movieHash?.lowercase(Locale.ROOT),
+            "page" to page.takeIf { it > 1 },
+            "query" to query.title.trim().ifEmpty { null },
+            "season_number" to query.season,
+        )
+        val response = json(call, credentials, "GET", path)
         val returnedPage = response.requiredNonnegativeInt("page")
         val totalPages = response.requiredNonnegativeInt("total_pages")
         if (returnedPage != page) fail(OpenSubtitlesFailureReason.INVALID_RESPONSE)
-        val results = response.getJSONArray("data").subtitleResults(operation)
-        OpenSubtitlesSearchPage(results, returnedPage, totalPages)
+        OpenSubtitlesSearchPage(response.getJSONArray("data").subtitleResults(), returnedPage, totalPages)
     }
 
     fun download(
         credentials: OpenSubtitlesCredentials,
         result: OpenSubtitlesResult,
         cacheDir: File,
-    ): OpenSubtitlesDownload = call { operation ->
+    ): OpenSubtitlesDownload = subtitleCall(active) { call ->
         if (result.fileId <= 0) fail(OpenSubtitlesFailureReason.INVALID_REQUEST)
-        // Reserve capacity before consuming remote quota. Active playback files are never evicted.
-        OpenSubtitlesCache.reserve(cacheDir).use { slot ->
-            // No conversion, timeshift, force_download, or paid-action parameters.
-            val response = atOpenSubtitlesStage(OpenSubtitlesFailureStage.DOWNLOAD_REQUEST) {
-                json(operation, credentials, "POST", "download", JSONObject().put("file_id", result.fileId))
-            }
-            atOpenSubtitlesStage(OpenSubtitlesFailureStage.DOWNLOAD_METADATA) {
-                val remaining = response.optionalInt("remaining", allowNegative = true)
-                val link = response.optionalString("link")
-                if (link.isNullOrBlank()) fail(
-                    if (remaining != null && remaining <= 0) OpenSubtitlesFailureReason.QUOTA
-                    else OpenSubtitlesFailureReason.INVALID_RESPONSE,
-                )
-                val file = http.download(operation, link, slot,
-                    response.optionalString("file_name") ?: result.fileName)
-                OpenSubtitlesDownload(file, remaining, response.optionalString("reset_time_utc")
-                    ?: response.optionalString("reset_time"))
-            }
+        var remaining: Int? = null
+        var resetTime: String? = null
+        val file = SubtitleCache.add(cacheDir) { partial ->
+            // This request counts against the user's daily downloads, so there is room for the file by now.
+            val response = json(call, credentials, "POST", "download", JSONObject().put("file_id", result.fileId))
+            remaining = response.optionalInt("remaining", allowNegative = true)
+            resetTime = response.optionalString("reset_time_utc") ?: response.optionalString("reset_time")
+            val link = response.optionalString("link").orEmpty()
+            if (link.isBlank()) fail(
+                if ((remaining ?: 1) <= 0) OpenSubtitlesFailureReason.QUOTA
+                else OpenSubtitlesFailureReason.INVALID_RESPONSE,
+            )
+            // Neither the key nor the login goes to the file servers.
+            https.downloadSubtitle(call, OnlineService.OPENSUBTITLES_FILES, link, partial)
         }
+        OpenSubtitlesDownload(file, remaining, resetTime)
     }
 
     private fun json(
-        operation: OpenSubtitlesCall,
+        call: HttpsCall,
         credentials: OpenSubtitlesCredentials,
         method: String,
         path: String,
         body: JSONObject? = null,
-        allowEmpty: Boolean = false,
     ): JSONObject {
         requireHeader(credentials.apiKey)
-        if (credentials.token.isNotEmpty()) requireHeader(credentials.token)
-        val host = openSubtitlesApiHost(credentials.apiHost)
-        if (host == "vip-api.opensubtitles.com") requireToken(credentials)
-        val text = http.api(operation, "https://$host/api/v1/$path", method, credentials, body?.toString())
-        val response = if (allowEmpty && text.isBlank()) JSONObject() else {
-            requireJsonBudget(operation, text)
-            val parser = JSONTokener(text)
-            val value = parser.nextValue()
-            if (value !is JSONObject || parser.nextClean() != '\u0000')
-                fail(OpenSubtitlesFailureReason.INVALID_RESPONSE)
-            value
+        val headers = mutableMapOf("Api-Key" to credentials.apiKey)
+        if (credentials.token.isNotEmpty()) {
+            requireHeader(credentials.token)
+            headers["Authorization"] = "Bearer ${credentials.token}"
         }
+        val (status, text) = https.fetchText(call, HttpsRequest(
+            OnlineService.OPENSUBTITLES_API, "https://${credentials.apiHost}/api/v1/$path", MAX_JSON_BYTES,
+            method = method, headers = headers, jsonBody = body?.toString(),
+        ))
+        if (!isHttpSuccess(status)) throw openSubtitlesHttpFailure(status)
+        // Signing out may be answered with nothing at all.
+        if (method == "DELETE" && text.isBlank()) return JSONObject()
+        val response = parseStrictJson(text) as? JSONObject ?: fail(OpenSubtitlesFailureReason.INVALID_RESPONSE)
         if (response.has("status")) {
-            val status = response.requiredNonnegativeInt("status")
-            if (!openSubtitlesHttpSuccess(status)) throw openSubtitlesHttpFailure(status)
+            val stated = response.requiredNonnegativeInt("status")
+            if (!isHttpSuccess(stated)) throw openSubtitlesHttpFailure(stated)
         }
         if (response.has("error") || response.has("errors")) fail(OpenSubtitlesFailureReason.INVALID_RESPONSE)
         return response
     }
-
-    private fun <T> call(action: (OpenSubtitlesCall) -> T): T {
-        val operation = OpenSubtitlesCall()
-        if (!active.compareAndSet(null, operation)) fail(OpenSubtitlesFailureReason.BUSY)
-        val deadline = operation.startDeadline()
-        try {
-            operation.checkActive()
-            val result = action(operation)
-            operation.complete()
-            return result
-        } catch (error: OpenSubtitlesException) {
-            operation.checkActive()
-            throw error
-        } catch (_: JSONException) {
-            operation.checkActive()
-            fail(OpenSubtitlesFailureReason.INVALID_RESPONSE)
-        } catch (_: java.net.SocketTimeoutException) {
-            operation.checkActive()
-            fail(OpenSubtitlesFailureReason.TIMEOUT)
-        } catch (_: IOException) {
-            operation.checkActive()
-            fail(OpenSubtitlesFailureReason.NETWORK)
-        } catch (_: IllegalArgumentException) {
-            operation.checkActive()
-            fail(OpenSubtitlesFailureReason.INVALID_RESPONSE)
-        } catch (_: SecurityException) {
-            operation.checkActive()
-            fail(OpenSubtitlesFailureReason.CACHE)
-        } finally {
-            deadline.cancel(false)
-            operation.cleanup()
-            active.compareAndSet(operation, null)
-        }
-    }
 }
-
-internal fun fail(reason: OpenSubtitlesFailureReason): Nothing = throw OpenSubtitlesException(reason)
 
 private fun requireHeader(value: String) {
     if (value.isEmpty() || value.length > MAX_HEADER_LENGTH || value.any { it !in '!'..'~' })
@@ -262,52 +199,9 @@ private fun validateQuery(query: OpenSubtitlesQuery, page: Int) {
         fail(OpenSubtitlesFailureReason.INVALID_REQUEST)
 }
 
-// Android's parser accepts comments; reject them before they can hide or offset nesting.
-private fun requireJsonBudget(operation: OpenSubtitlesCall, text: String) {
-    var depth = 0
-    var quote: Char? = null
-    var escaped = false
-    var previous: Char? = null
-    for ((index, character) in text.withIndex()) {
-        if (index % JSON_BUDGET_CHECK_STEP == 0) operation.checkActive()
-        if (quote != null) {
-            when {
-                escaped -> escaped = false
-                character == '\\' -> escaped = true
-                character == quote -> quote = null
-            }
-            continue
-        }
-        when (character) {
-            '"' -> {
-                quote = character
-            }
-            '/', '#', '\'' -> fail(OpenSubtitlesFailureReason.INVALID_RESPONSE)
-        }
-        depth = jsonStructureDepth(depth, character, previous)
-        if (character !in " \t\r\n") previous = character
-    }
-    if (depth != 0 || quote != null) fail(OpenSubtitlesFailureReason.INVALID_RESPONSE)
-}
-
-private fun jsonStructureDepth(depth: Int, character: Char, previous: Char?): Int {
-    // A quote within an unquoted literal is not a string opener to Android's parser.
-    if (character == '"' && previous != null && previous !in "{[:,")
-        fail(OpenSubtitlesFailureReason.INVALID_RESPONSE)
-    val updated = when (character) {
-        '{', '[' -> depth + 1
-        '}', ']' -> depth - 1
-        else -> depth
-    }
-    if (updated < 0) fail(OpenSubtitlesFailureReason.INVALID_RESPONSE)
-    if (updated > MAX_JSON_NESTING) fail(OpenSubtitlesFailureReason.SIZE_LIMIT)
-    return updated
-}
-
-private fun JSONArray.subtitleResults(operation: OpenSubtitlesCall): List<OpenSubtitlesResult> {
+private fun JSONArray.subtitleResults(): List<OpenSubtitlesResult> {
     val results = mutableListOf<OpenSubtitlesResult>()
     for (index in 0 until length()) {
-        operation.checkActive()
         val attributes = getJSONObject(index).getJSONObject("attributes")
         val files = attributes.getJSONArray("files")
         for (fileIndex in 0 until files.length()) {
@@ -325,8 +219,6 @@ private fun JSONArray.subtitleResults(operation: OpenSubtitlesCall): List<OpenSu
     }
     return results
 }
-
-private fun requireToken(credentials: OpenSubtitlesCredentials) = requireHeader(credentials.token)
 
 private fun JSONObject.requiredString(key: String): String = optionalString(key)?.takeIf { it.isNotBlank() }
     ?: fail(OpenSubtitlesFailureReason.INVALID_RESPONSE)

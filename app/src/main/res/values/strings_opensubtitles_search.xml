@@ -16,7 +16,7 @@
     <string name="os_search_downloading">Downloading subtitle…</string>
     <string name="os_search_downloaded">Downloaded</string>
     <string name="os_search_empty">No subtitles found.</string>
-    <string name="os_search_unavailable">Subtitle search is unavailable.</string>
+    <string name="os_search_unavailable">No subtitle service is set up. Add a key in Settings, under Online subtitles.</string>
     <string name="os_search_title_required">Enter a movie or series title.</string>
     <string name="os_search_episode_pair">Enter both season and episode, or leave both blank.</string>
     <string name="os_search_episode_invalid">Enter valid season and episode numbers.</string>

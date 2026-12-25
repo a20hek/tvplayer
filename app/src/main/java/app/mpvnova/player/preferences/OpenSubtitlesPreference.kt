@@ -1,8 +1,5 @@
 package app.mpvnova.player.preferences
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
@@ -13,6 +10,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.preference.Preference
 import androidx.preference.SwitchPreferenceCompat
+import app.mpvnova.player.HTTP_TOO_MANY_REQUESTS
 import app.mpvnova.player.OpenSubtitlesClient
 import app.mpvnova.player.OpenSubtitlesException
 import app.mpvnova.player.OpenSubtitlesFailureReason
@@ -22,6 +20,7 @@ import app.mpvnova.player.SubDlSubtitlesClient
 import app.mpvnova.player.SubtitleProvider
 import app.mpvnova.player.SubtitleProviderSettings
 import app.mpvnova.player.WyzieSubtitlesClient
+import app.mpvnova.player.isValidApiKey
 import app.mpvnova.player.databinding.DialogOpensubtitlesLoginBinding
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -41,10 +40,8 @@ class OpenSubtitlesPreference : StyledPreferenceFragment(R.xml.pref_opensubtitle
                 provider = SubtitleProvider.WYZIE,
                 enabledPrefKey = SubtitleProviderSettings.WYZIE_ENABLED,
                 apiKeyPrefKey = "wyzie_api_key",
-                setupPrefKey = "wyzie_setup",
                 keyHelpRes = R.string.wyzie_settings_key_help,
                 keyRejectedRes = R.string.wyzie_settings_key_rejected,
-                setupUrl = "https://sub.wyzie.io/redeem",
             ),
             verifyKeyRemote = wyzieClient::verifyApiKey,
             cancelRemote = wyzieClient::cancel,
@@ -59,10 +56,8 @@ class OpenSubtitlesPreference : StyledPreferenceFragment(R.xml.pref_opensubtitle
                 provider = SubtitleProvider.SUBDL,
                 enabledPrefKey = SubtitleProviderSettings.SUBDL_ENABLED,
                 apiKeyPrefKey = "subdl_api_key",
-                setupPrefKey = "subdl_setup",
                 keyHelpRes = R.string.subdl_settings_key_help,
                 keyRejectedRes = R.string.subdl_settings_key_rejected,
-                setupUrl = "https://subdl.com/panel/api",
             ),
             verifyKeyRemote = subdlClient::verifyApiKey,
             cancelRemote = subdlClient::cancel,
@@ -97,15 +92,6 @@ private class OpenSubtitlesPreferenceController(
         enabledPreference.setOnPreferenceChangeListener { _, _ ->
             OpenSubtitlesSettings.credentials(context) != null
         }
-        fragment.findPreference<Preference>("opensubtitles_setup")?.setOnPreferenceClickListener {
-            try {
-                fragment.startActivity(Intent(Intent.ACTION_VIEW,
-                    Uri.parse("https://www.opensubtitles.com/en/consumers")))
-            } catch (_: ActivityNotFoundException) {
-                toast(R.string.os_settings_browser_unavailable)
-            }
-            true
-        }
         refresh()
     }
 
@@ -114,11 +100,7 @@ private class OpenSubtitlesPreferenceController(
         val busy = pending != null
         keyPreference.isEnabled = !busy
         keyPreference.setSummary(
-            when {
-                credentials == null -> R.string.os_settings_key_missing
-                OpenSubtitlesSettings.isKeyVerified(context) -> R.string.os_settings_key_saved
-                else -> R.string.os_settings_key_unverified
-            },
+            if (credentials == null) R.string.os_settings_key_missing else R.string.os_settings_key_saved,
         )
         if (credentials == null && enabledPreference.isChecked) {
             enabledPreference.isChecked = false
@@ -140,7 +122,7 @@ private class OpenSubtitlesPreferenceController(
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
             secure = true,
             showClearAll = true,
-            validate = { if (it.isBlank() || OpenSubtitlesSettings.validApiKey(it.trim())) null
+            validate = { if (it.isBlank() || isValidApiKey(it.trim())) null
                 else fragment.getString(R.string.os_settings_key_invalid) },
         ) { value -> verifyKey(value.trim()) }
     }
@@ -161,7 +143,7 @@ private class OpenSubtitlesPreferenceController(
         runOperation(
             operation = { client.verifyApiKey(key); key },
             success = {
-                OpenSubtitlesSettings.saveVerifiedKey(context, it)
+                OpenSubtitlesSettings.saveKey(context, it)
                 enabledPreference.isChecked = true
                 toast(R.string.os_settings_key_saved)
             },
@@ -314,10 +296,8 @@ private data class ApiKeyProviderUiConfig(
     val provider: SubtitleProvider,
     val enabledPrefKey: String,
     val apiKeyPrefKey: String,
-    val setupPrefKey: String,
     val keyHelpRes: Int,
     val keyRejectedRes: Int,
-    val setupUrl: String,
 )
 
 private class ApiKeySubtitleProviderController(
@@ -342,14 +322,6 @@ private class ApiKeySubtitleProviderController(
         enabledPreference.setOnPreferenceChangeListener { _, _ ->
             SubtitleProviderSettings.apiKey(context, config.provider) != null
         }
-        fragment.findPreference<Preference>(config.setupPrefKey)?.setOnPreferenceClickListener {
-            try {
-                fragment.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(config.setupUrl)))
-            } catch (_: ActivityNotFoundException) {
-                Toast.makeText(context, R.string.os_settings_browser_unavailable, Toast.LENGTH_LONG).show()
-            }
-            true
-        }
         refresh()
     }
 
@@ -358,11 +330,7 @@ private class ApiKeySubtitleProviderController(
         val busy = pending != null
         keyPreference.isEnabled = !busy
         keyPreference.setSummary(
-            when {
-                !hasKey -> R.string.os_settings_key_missing
-                SubtitleProviderSettings.isKeyVerified(context, config.provider) -> R.string.os_settings_key_saved
-                else -> R.string.os_settings_key_unverified
-            },
+            if (hasKey) R.string.os_settings_key_saved else R.string.os_settings_key_missing,
         )
         enabledPreference.isEnabled = hasKey && !busy
         if (!hasKey && enabledPreference.isChecked) {
@@ -379,7 +347,7 @@ private class ApiKeySubtitleProviderController(
             secure = true,
             showClearAll = true,
             validate = {
-                if (it.isBlank() || SubtitleProviderSettings.validApiKey(it.trim())) null
+                if (it.isBlank() || isValidApiKey(it.trim())) null
                 else fragment.getString(R.string.os_settings_key_invalid)
             },
         ) { value -> verifyKey(value.trim()) }
@@ -417,7 +385,7 @@ private class ApiKeySubtitleProviderController(
                 result.fold(
                     onSuccess = { verified ->
                         try {
-                            SubtitleProviderSettings.saveVerifiedKey(context, config.provider, verified)
+                            SubtitleProviderSettings.saveKey(context, config.provider, verified)
                             enabledPreference.isChecked = true
                             Toast.makeText(context, R.string.os_settings_key_saved, Toast.LENGTH_LONG).show()
                         } catch (_: IOException) {
@@ -466,5 +434,3 @@ private class ApiKeySubtitleProviderController(
         handler.removeCallbacksAndMessages(null)
     }
 }
-
-private const val HTTP_TOO_MANY_REQUESTS = 429

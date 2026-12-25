@@ -35,7 +35,6 @@ internal class OpenSubtitlesSearchDialog(
         Thread(task, "OpenSubtitles-UI").apply { isDaemon = true }
     }
     private val gate = OpenSubtitlesRequestGate()
-    private val redactions = linkedSetOf<String>()
     private var task: Future<*>? = null
     private var closed = false
     private var closing = false
@@ -82,7 +81,6 @@ internal class OpenSubtitlesSearchDialog(
         .setOnDismissListener { finish() }.create()
 
     init {
-        redactions += SubtitleProviderSettings.allSecrets(activity)
         title.setText(initialQuery.title)
         season.setText(initialQuery.season?.let { String.format(Locale.US, "%d", it) }.orEmpty())
         episode.setText(initialQuery.episode?.let { String.format(Locale.US, "%d", it) }.orEmpty())
@@ -149,10 +147,7 @@ internal class OpenSubtitlesSearchDialog(
         onDismiss()
     }
 
-    private fun hasAvailableProvider(): Boolean {
-        redactions += SubtitleProviderSettings.allSecrets(activity)
-        return SubtitleProviderSettings.isAnyProviderAvailable(activity)
-    }
+    private fun hasAvailableProvider(): Boolean = SubtitleProviderSettings.isAnyProviderAvailable(activity)
 
     private fun resolveInitialProviderFilter(): String {
         val enabled = SubtitleProviderSettings.enabledProviders(activity)
@@ -196,7 +191,8 @@ internal class OpenSubtitlesSearchDialog(
             val titleRes = when (enabled.firstOrNull()) {
                 SubtitleProvider.WYZIE -> R.string.wyzie_settings_title
                 SubtitleProvider.SUBDL -> R.string.subdl_settings_title
-                else -> R.string.os_search_title
+                SubtitleProvider.OPENSUBTITLES -> R.string.os_search_title
+                null -> R.string.opensubtitles_search_title
             }
             headerTitle.setText(titleRes)
             return
@@ -360,7 +356,7 @@ internal class OpenSubtitlesSearchDialog(
             val outcome = runCatching { selectDownload(cached, result, currentQuery) }
             post(ticket, onRejected = {
                 outcome.getOrNull()?.takeIf { it.newlyOwned }?.let {
-                    OpenSubtitlesDownloadUi.discard(it.download.file, activity.cacheDir)
+                    SubtitleCache.discard(it.download.file)
                 }
             }) {
                 renderBusy(false)
@@ -396,7 +392,7 @@ internal class OpenSubtitlesSearchDialog(
         }
         val downloaded = multiService.download(result, activity.cacheDir, query)
         if (!validFile(downloaded.file)) {
-            OpenSubtitlesDownloadUi.discard(downloaded.file, activity.cacheDir)
+            SubtitleCache.discard(downloaded.file)
             error("Invalid subtitle download")
         }
         return DownloadSelection(downloaded, newlyOwned = true)
@@ -549,8 +545,7 @@ internal class OpenSubtitlesSearchDialog(
     ) {
         val failure = error as? OpenSubtitlesException
         android.util.Log.w("mpv", "Online subtitles ${if (downloading) "download" else "search"} failed: " +
-            "reason=${failure?.reason?.name ?: "UNKNOWN"}, status=${failure?.status ?: "none"}, " +
-            "stage=${failure?.stage?.name ?: "none"}")
+            "reason=${failure?.reason?.name ?: "UNKNOWN"}, status=${failure?.status ?: "none"}")
         val signedIn = openSubtitlesTargeted && OpenSubtitlesSettings.isAvailable(activity) &&
             !OpenSubtitlesSettings.credentials(activity)?.token.isNullOrBlank()
         showStatus(openSubtitlesSearchFailureMessage(
@@ -563,12 +558,7 @@ internal class OpenSubtitlesSearchDialog(
         }
     }
 
-    private fun safeText(value: String): String {
-        var cleaned = value
-        // Retain redactions across account changes without decrypting settings for each row.
-        for (secret in redactions) cleaned = cleaned.replace(secret, "[redacted]")
-        return cleaned.filter { !it.isISOControl() }.take(MAX_DISPLAY_LENGTH)
-    }
+    private fun safeText(value: String): String = value.filter { !it.isISOControl() }.take(MAX_DISPLAY_LENGTH)
 
     private companion object {
         const val VISIBLE_RESULTS = 3

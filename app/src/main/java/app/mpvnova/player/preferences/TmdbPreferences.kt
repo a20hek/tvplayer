@@ -27,19 +27,20 @@ internal fun PreferenceFragmentCompat.bindTmdbPreferences() {
         showSettingsInputDialog(
             title = getString(R.string.tmdb_token_title),
             message = getString(R.string.tmdb_token_help),
-            initialValue = TmdbSettings.token(requireContext()),
+            initialValue = TmdbSettings.key(requireContext()),
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            secure = true,
             validate = { value ->
-                if (TmdbSettings.validApiKeyInput(TmdbSettings.normalizeToken(value))) null
+                if (TmdbSettings.validApiKeyInput(value.trim())) null
                 else getString(R.string.tmdb_token_invalid)
             },
         ) { value ->
-            val token = TmdbSettings.normalizeToken(value)
+            val token = value.trim()
             val message = if (!TmdbSettings.validApiKeyInput(token)) {
                 R.string.tmdb_token_invalid
             } else {
                 try {
-                    TmdbSettings.saveToken(requireContext(), token)
+                    TmdbSettings.saveKey(requireContext(), token)
                     verification.verifyKey(token)
                     if (token.isEmpty()) R.string.tmdb_token_removed else R.string.tmdb_key_checking
                 } catch (_: IOException) {
@@ -65,15 +66,15 @@ private class TmdbPreferenceVerification(
 
     fun restoreOrVerify() {
         refreshSummary()
-        val key = TmdbSettings.token(context)
-        if (key.isNotEmpty() && TmdbSettings.verificationResult() == null) verifyKey(key)
+        val key = TmdbSettings.key(context)
+        if (key.isNotEmpty() && TmdbSettings.verificationResult(context) == null) verifyKey(key)
     }
 
     private fun refreshSummary() {
-        val key = TmdbSettings.token(context)
+        val key = TmdbSettings.key(context)
         preference.setSummary(
             if (key.isEmpty()) R.string.tmdb_token_missing
-            else TmdbSettings.verificationResult()?.summaryRes() ?: R.string.tmdb_token_saved,
+            else TmdbSettings.verificationResult(context)?.summaryRes() ?: R.string.tmdb_token_saved,
         )
     }
 

@@ -99,11 +99,6 @@ internal fun MPVActivity.setTrackForMemory(
     type: String, mpvId: Int, title: String, score: Double, exact: Boolean
 ) {
     selectTrackForFile(type, mpvId)
-    android.util.Log.v(
-        MPV_ACTIVITY_TAG,
-        "track-memory: restored $type track #$mpvId " +
-                "(title='$title', exact=$exact, score=$score)"
-    )
 }
 
 private fun trackMemoryKeys(type: String): Pair<String, String> = when (type) {

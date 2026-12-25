@@ -9,26 +9,22 @@
     <string name="wyzie_settings_enable">Enable Wyzie Subs</string>
     <string name="wyzie_settings_enable_summary">Search and download subtitles using Wyzie Subs.</string>
     <string name="wyzie_settings_key_help">Wyzie Subs API key (from sub.wyzie.io/redeem)</string>
-    <string name="wyzie_settings_get_key">Get Wyzie API key</string>
     <string name="wyzie_settings_key_rejected">Wyzie Subs rejected this API key.</string>
     <string name="subdl_settings_title">SubDL</string>
     <string name="subdl_settings_enable">Enable SubDL</string>
     <string name="subdl_settings_enable_summary">Search and download subtitles from SubDL.</string>
     <string name="subdl_settings_key_help">SubDL API key (from subdl.com/panel/api)</string>
-    <string name="subdl_settings_get_key">Get SubDL API key</string>
     <string name="subdl_settings_key_rejected">SubDL rejected this API key.</string>
     <string name="os_settings_api_key">API key</string>
-    <string name="os_settings_key_help">OpenSubtitles.com API Consumers key</string>
+    <string name="os_settings_key_help">OpenSubtitles.com API key (from opensubtitles.com/en/consumers)</string>
     <string name="os_settings_key_missing">Not configured</string>
     <string name="os_settings_key_saved">Verified</string>
-    <string name="os_settings_key_unverified">Saved (not verified)</string>
     <string name="os_settings_key_invalid">Enter a valid API key.</string>
     <string name="os_settings_checking">Checking API key…</string>
     <string name="os_settings_account">Account</string>
     <string name="os_settings_guest">Not signed in. Guest download limits apply.</string>
     <string name="os_settings_signed_in">Signed in as %1$s</string>
     <string name="os_settings_sign_out">Sign out</string>
-    <string name="os_settings_get_key">Open API Consumers page</string>
     <string name="os_settings_username">Username</string>
     <string name="os_settings_password">Password</string>
     <string name="os_settings_sign_in">Sign in</string>
@@ -48,5 +44,4 @@
     <string name="sub_settings_request_failed">Subtitle provider request failed. Try again later.</string>
     <string name="sub_settings_save_failed">Could not save subtitle provider settings.</string>
     <string name="sub_settings_quota">Subtitle provider quota reached. Try again later.</string>
-    <string name="os_settings_browser_unavailable">No browser is available.</string>
 </resources>

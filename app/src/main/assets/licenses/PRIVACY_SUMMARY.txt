@@ -1,57 +1,27 @@
-mpvNova Privacy Summary (Effective December 14, 2026)
+Privacy
 
-mpvNova does not require an mpvNova account, contains no ads, and
-includes no analytics, telemetry, or automatic remote crash reporting.
-No usage data or personal information is collected by or sent to the
-project maintainers.
+No account, no ads, no analytics and no crash reports. Nothing is
+collected or sent to whoever made the app.
 
-Network Connections
--------------------
-mpvNova connects directly from your device to:
+When the app goes online
+------------------------
+Films and playlists are only ever opened from the TV's own storage or a
+USB drive. The app contacts these services, always over HTTPS, and only
+when you ask it to:
 
-* App update checks (GitHub):
-  Automatically checks api.github.com in the background for new
-  mpvNova releases (sending the app version in User-Agent). An update
-  APK is downloaded (from github.com / *.githubusercontent.com) only
-  when you choose to install it.
+* OpenSubtitles.com, SubDL and Wyzie
+  When you save a key for one of them, or search for subtitles. They
+  receive your key, the title or IMDb number, season, episode and
+  language. OpenSubtitles.com also receives a fingerprint of the video
+  file to find an exact match, and your login if you sign in.
 
-* Media, subtitle, and shader URLs you open:
-  Direct connection to the stream, subtitle, or custom GPU shader URL
-  you provide.
+* The Movie Database (TMDB)
+  When you save a TMDB key, and while title lookup is on. It receives
+  your key, the cleaned title, year, season and episode.
 
-* Network shares & media servers (SMB, WebDAV, HTTP, FTP/FTPS, SFTP,
-  NFS, DLNA/UPnP, Jellyfin/Emby) & LAN discovery:
-  When you browse or play from a saved server in the Network tab,
-  mpvNova connects directly to the host you configured and streams
-  playback through a loopback-only local proxy (127.0.0.1) on your
-  device. SFTP host key fingerprints are pinned locally (trust-on-
-  first-use) in no-backup storage. When you tap Scan LAN, mpvNova
-  queries local mDNS/DNS-SD services, SSDP/UPnP multicast, Jellyfin
-  LAN UDP broadcast (port 7359), and probes your local subnet for SMB
-  (port 445) hosts; no scan results or server details leave your device.
-
-* Optional TMDB title lookup (disabled by default):
-  Saving a TMDB API key verifies it against api.themoviedb.org. When
-  title lookup is enabled, cleaned titles, known release year, and
-  season/episode numbers (not stream URLs, file paths, or playback
-  positions) are sent to api.themoviedb.org using your key.
-
-* Optional OpenSubtitles.com search (disabled by default):
-  Saving an OpenSubtitles.com API key verifies it against
-  api.opensubtitles.com. Searching or downloading subtitles contacts
-  api.opensubtitles.com (or vip-api.opensubtitles.com for VIP accounts)
-  and OpenSubtitles download hosts (dl.opensubtitles.com /
-  dl.opensubtitles.org) with language list requests, your query,
-  optional local file hash, and credentials.
-
-Local Diagnostics, Credentials & Exports
-----------------------------------------
-Optional API keys, account tokens, and saved network share addresses
-and credentials are stored in Android's app-private no-backup storage
-(with saved network passwords encrypted at rest via Android Keystore)
-and are excluded from Android Auto Backup, full backups, and support
-bundles.
-
-Sanitized mpv logs and crash reports are stored locally on your device
-only so they can be included if you explicitly choose to copy debug info
-or export a support bundle. Nothing is ever uploaded automatically.
+What stays on the TV
+--------------------
+Keys and logins are encrypted with a key held by Android's Keystore.
+Those, the list of recent films and the places you stopped at are left
+out of backups and device transfers. The app never changes, moves or
+deletes your files.

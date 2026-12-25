@@ -6,15 +6,6 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import app.mpvnova.player.databinding.DialogSettingsChoiceBinding
 import java.io.File
-import java.util.concurrent.Executors
-
-private val SUBTITLE_REMOVAL_WORKER = Executors.newSingleThreadExecutor { task ->
-    Thread(task, "OpenSubtitles-Remove").apply { isDaemon = true }
-}
-
-internal fun discardOpenSubtitlesDownload(file: File, cacheDir: File) {
-    SUBTITLE_REMOVAL_WORKER.execute { OpenSubtitlesDownloadUi.discard(file, cacheDir) }
-}
 
 internal fun openSubtitlesFirstTrackId(file: File): Int? {
     val count = mpvGetPropertyInt("track-list/count") ?: return null
@@ -33,9 +24,8 @@ internal fun MPVActivity.completeOpenSubtitlesAdd(requestId: Long, status: Long)
     openSubtitles.pendingAdds.remove(file)
     if (status < 0L) {
         openSubtitles.clearFileState(file)
-        discardOpenSubtitlesDownload(file, cacheDir)
+        SubtitleCache.discard(file)
         if (!isFinishing && !isDestroyed) showToast(getString(R.string.os_downloads_load_failed))
-    } else {
     }
     finishOpenSubtitlesRemovals()
     refreshSubPickerAfterTrackChange()
@@ -58,7 +48,7 @@ internal fun MPVActivity.finishOpenSubtitlesRemovals() {
     }
     for (file in removed) {
         openSubtitles.clearFileState(file)
-        discardOpenSubtitlesDownload(file, cacheDir)
+        SubtitleCache.discard(file)
     }
 }
 

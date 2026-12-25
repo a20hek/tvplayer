@@ -66,7 +66,6 @@ internal class MediaPickerDialog {
         val initialSubPosState: ValueState = ValueState("", active = false),
         val initialSecondaryPosState: ValueState = ValueState("", active = false),
         val initialSecondarySubState: ValueState = ValueState("", active = false),
-        val showOnlineSubtitleSearch: Boolean = false,
         val showOnlineSubtitleDownloads: Boolean = false,
         val autoFocusInitialSelection: Boolean = true,
     )
@@ -109,10 +108,7 @@ internal class MediaPickerDialog {
     var downloadedSubtitlesVisible: Boolean = false
         set(value) {
             field = value
-            subBinding?.let { sub ->
-                sub.onlineSubtitleDownloads.isVisible = value
-                sub.onlineSubtitleActions.isVisible = value || sub.onlineSubtitleSearch.isVisible
-            }
+            subBinding?.onlineSubtitleDownloads?.isVisible = value
         }
 
     fun preinflate(
@@ -160,9 +156,7 @@ internal class MediaPickerDialog {
 
         binding.bindHeader(options)
         sub?.let {
-            it.onlineSubtitleActions.isVisible = options.showSubFilters &&
-                (options.showOnlineSubtitleSearch || options.showOnlineSubtitleDownloads)
-            it.onlineSubtitleSearch.isVisible = options.showSubFilters && options.showOnlineSubtitleSearch
+            it.onlineSubtitleActions.isVisible = options.showSubFilters
             it.onlineSubtitleDownloads.isVisible = options.showSubFilters && options.showOnlineSubtitleDownloads
         }
         configureList(options)

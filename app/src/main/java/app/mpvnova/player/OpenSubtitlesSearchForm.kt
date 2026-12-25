@@ -1,7 +1,5 @@
 package app.mpvnova.player
 
-import java.io.File
-import java.io.IOException
 import java.text.ParsePosition
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -44,18 +42,6 @@ internal class OpenSubtitlesRequestGate {
 }
 
 internal object OpenSubtitlesDownloadUi {
-    fun discard(file: File, cacheDir: File) {
-        releaseOpenSubtitlesDownload(file)
-        try {
-            val root = cacheDir.canonicalPath + File.separator
-            if (file.canonicalPath.startsWith(root) && file.isFile) file.delete()
-        } catch (_: IOException) {
-            // Best effort; never delete outside the download cache or expose a local path.
-        } catch (_: SecurityException) {
-            // A revoked cache grant must not prevent dismissal.
-        }
-    }
-
     fun resetDate(value: String?): Date? {
         if (value == null || !RESET_PATTERN.matches(value)) return null
         val pattern = if (value.contains('.')) "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'" else "yyyy-MM-dd'T'HH:mm:ss'Z'"

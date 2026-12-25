@@ -72,7 +72,6 @@ private fun MPVActivity.subPickerOptions(
         initialSubPosState = currentSubPosState(),
         initialSecondaryPosState = currentSecondaryPosState(),
         initialSecondarySubState = currentSecondarySubState(),
-        showOnlineSubtitleSearch = SubtitleProviderSettings.isAnyProviderAvailable(this),
         showOnlineSubtitleDownloads = openSubtitles.hasDownloads,
         autoFocusInitialSelection = autoFocusInitialSelection,
     )

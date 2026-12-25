@@ -102,7 +102,7 @@ public class MPVFilePickerFragment extends FilePickerFragment {
 
     /** Lists folders and only the files ending in one of these. */
     public void setAllowedExtensions(@NonNull Set<String> extensions) {
-        setFilterPredicate(file -> file.isDirectory() || LocalMediaKt.hasExtensionIn(file, extensions));
+        setFilterPredicate(file -> LocalMedia.INSTANCE.isListed(file, extensions));
     }
 
     public void setSearchQuery(@Nullable String query) {
