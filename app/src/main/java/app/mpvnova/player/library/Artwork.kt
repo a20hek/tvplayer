@@ -7,6 +7,7 @@ import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.LruCache
 import android.view.View
 import app.mpvnova.player.HttpsCall
@@ -20,7 +21,7 @@ import java.io.IOException
 import java.io.OutputStream
 import java.security.MessageDigest
 import java.util.WeakHashMap
-import java.util.concurrent.LinkedBlockingDeque
+import java.util.concurrent.PriorityBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import kotlin.math.min
@@ -46,21 +47,32 @@ internal sealed interface Picture {
 /** Something done to a picture before it is shown, under a name of its own. */
 internal class Finish(val name: String, val draw: (Bitmap) -> Bitmap)
 
-/** Finds pictures off the main thread, newest wish first, and keeps them in memory and on disk. */
+/**
+ * Something to find. What fills the screen comes first. Then come the wishes of the latest [moment], which are for what
+ * is looked at now, in the order they were made.
+ */
+private class Wish(val large: Boolean, val moment: Int, val number: Int, val work: () -> Unit) :
+    Runnable, Comparable<Wish> {
+    override fun run() = work()
+    override fun compareTo(other: Wish) = compareValuesBy(this, other, { !it.large }, { -it.moment }, { it.number })
+}
+
+/** Finds pictures off the main thread and keeps them in memory and on disk. */
 internal object Artwork {
     private const val WORKERS = 3
     private const val MEMORY_SHARE = 6
     private const val MAX_DISK_BYTES = 200L * 1024 * 1024
     private const val JPEG_QUALITY = 88
+    private const val SAME_MOMENT_MS = 60L
     private val main = Handler(Looper.getMainLooper())
     private val tickets = WeakHashMap<View, Ticket>()
     private val memory = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / MEMORY_SHARE).toInt()) {
         override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
     }
-    private val newestFirst = object : LinkedBlockingDeque<Runnable>() {
-        override fun offer(element: Runnable) = offerFirst(element)
-    }
-    private val workers = ThreadPoolExecutor(WORKERS, WORKERS, 1, TimeUnit.MINUTES, newestFirst) { task ->
+    private var wishes = 0
+    private var moment = 0
+    private var lastWishMs = 0L
+    private val workers = ThreadPoolExecutor(WORKERS, WORKERS, 1, TimeUnit.MINUTES, PriorityBlockingQueue()) { task ->
         Thread(task, "artwork").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }
     }
     private val decoder = Any()
@@ -70,12 +82,14 @@ internal object Artwork {
     /**
      * Gives [put] the first picture of [choose] that can be had, or null. A newer call for the same [target]
      * replaces this one. [choose] gets what TMDB knows about [title], and [finish] may draw the picture anew.
+     * [large] is for the one picture that fills the screen.
      */
     fun show(
         target: View,
         title: Title?,
         choose: (Details?) -> List<Picture>,
         finish: Finish? = null,
+        large: Boolean = false,
         put: (Bitmap?) -> Unit,
     ) {
         tickets.remove(target)?.live = false
@@ -85,9 +99,7 @@ internal object Artwork {
             val first = choose(lookup?.details).firstOrNull() ?: return put(null)
             memory[first.key + finish?.name.orEmpty()]?.let { return put(it) }
         }
-        val ticket = Ticket().also { tickets[target] = it }
-        workers.execute {
-            if (!ticket.live) return@execute
+        find(target, large) { ticket ->
             val details = title?.let { DetailsStore.get(context, it) }?.details
             val found = choose(details).firstNotNullOfOrNull { picture ->
                 val plain = if (ticket.live) load(context, picture) else null
@@ -103,9 +115,7 @@ internal object Artwork {
         tickets.remove(target)?.live = false
         DetailsStore.peek(title)?.let { return work(it.details) }
         val context = target.context.applicationContext
-        val ticket = Ticket().also { tickets[target] = it }
-        workers.execute {
-            if (!ticket.live) return@execute
+        find(target) { ticket ->
             val details = DetailsStore.get(context, title)?.details
             main.post { if (ticket.live) work(details) }
         }
@@ -114,12 +124,19 @@ internal object Artwork {
     /** Runs [read] off the main thread and hands the result to [work], with the same rule. */
     fun <T> later(target: View, read: () -> T, work: (T) -> Unit) {
         tickets.remove(target)?.live = false
-        val ticket = Ticket().also { tickets[target] = it }
-        workers.execute {
-            if (!ticket.live) return@execute
+        find(target) { ticket ->
             val result = read()
             main.post { if (ticket.live) work(result) }
         }
+    }
+
+    /** Runs [work] on a worker unless [target] was given something else by then. */
+    private fun find(target: View, large: Boolean = false, work: (Ticket) -> Unit) {
+        val ticket = Ticket().also { tickets[target] = it }
+        val now = SystemClock.uptimeMillis()
+        if (now - lastWishMs > SAME_MOMENT_MS) moment++
+        lastWishMs = now
+        workers.execute(Wish(large, moment, wishes++) { if (ticket.live) work(ticket) })
     }
 
     /** Drops the longest unused pictures once they take up too much room. Blocking. */

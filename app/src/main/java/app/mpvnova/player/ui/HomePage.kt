@@ -102,6 +102,8 @@ internal class HomePage(private val browser: Browser) : Page(browser.stage) {
             .map { playFirst(it, browser.history) }).take(HEROES)
         hero = heroes.indexOfFirst { it.title.id == before && row > 0 }.coerceAtLeast(0)
         if (lit) light(false)
+        // Before the shelves, so its picture is the first to be made.
+        if (heroes.isNotEmpty()) showHero(turned = false)
         // With only a handful of titles, the shelf of new ones has shown them all.
         val (series, movies) = shelf.titles.takeIf { it.size > POSTER.visible }.orEmpty().partition { it.isShow }
         rows = listOfNotNull(
@@ -120,7 +122,6 @@ internal class HomePage(private val browser: Browser) : Page(browser.stage) {
         val empty = heroes.isEmpty()
         nothing.show(empty)
         column.visibility = if (empty) INVISIBLE else VISIBLE
-        if (!empty) showHero(turned = false)
         settle()
         if (lit) light(true)
     }
@@ -132,7 +133,7 @@ internal class HomePage(private val browser: Browser) : Page(browser.stage) {
         play.title(if (shown.progress != null) "Resume" else "Play")
         lead.show(shown.title, standing(shown))
         if (turned) lead.slideIn()
-        Artwork.show(scene, shown.title, { Pictures.hero(shown.title, it) }, put = scene::show)
+        Artwork.show(scene, shown.title, { Pictures.hero(shown.title, it) }, large = true, put = scene::show)
     }
 
     private fun bindWide(card: Card, item: NextUp) {

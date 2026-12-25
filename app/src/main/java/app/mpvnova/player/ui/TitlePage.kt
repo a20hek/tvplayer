@@ -85,7 +85,7 @@ internal class TitlePage(private val browser: Browser) : Page(browser.stage) {
         play.title(playLabel(shown, upNext))
         lead.show(shown, lengthOf(shown, null))
         lead.signs(emptyList())
-        Artwork.show(scene, shown, { Pictures.hero(shown, it) }, put = scene::show)
+        Artwork.show(scene, shown, { Pictures.hero(shown, it) }, large = true, put = scene::show)
         episodes.visibility = if (shown.isShow) View.VISIBLE else View.GONE
         facts.forEach { it.visibility = if (shown.isShow) View.GONE else View.VISIBLE }
         if (shown.isShow) {
