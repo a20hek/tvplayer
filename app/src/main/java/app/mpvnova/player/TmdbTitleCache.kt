@@ -145,11 +145,7 @@ internal class TmdbTitleCache(
         LinkedHashMap(INITIAL_CAPACITY, LOAD_FACTOR, true)
 
     private fun <K, V> trimToCapacity(map: LinkedHashMap<K, V>, maxEntries: Int) {
-        val iterator = map.entries.iterator()
-        while (map.size > maxEntries && iterator.hasNext()) {
-            iterator.next()
-            iterator.remove()
-        }
+        while (map.size > maxEntries) map.remove(map.keys.first())
     }
 
     companion object {
