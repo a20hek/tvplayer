@@ -92,3 +92,16 @@ private fun openSubtitlesReasonMessage(
     OpenSubtitlesFailureReason.TIMEOUT -> R.string.os_search_timeout
     else -> fallback
 }
+
+/** What went wrong, in words for the screen. */
+internal fun subtitleFailureText(error: IOException): String = when ((error as? OpenSubtitlesException)?.reason) {
+    OpenSubtitlesFailureReason.AUTHENTICATION -> "The key or sign-in wasn't accepted."
+    OpenSubtitlesFailureReason.QUOTA -> "No downloads are left for today."
+    OpenSubtitlesFailureReason.RATE_LIMIT -> "Too many requests. Try again in a minute."
+    OpenSubtitlesFailureReason.NETWORK -> "The service can't be reached."
+    OpenSubtitlesFailureReason.TIMEOUT -> "The service took too long to answer."
+    OpenSubtitlesFailureReason.UNSUPPORTED_SUBTITLE -> "This isn't a subtitle file the player can show."
+    OpenSubtitlesFailureReason.SIZE_LIMIT -> "The file is too large for subtitles."
+    OpenSubtitlesFailureReason.CACHE -> "There is no room to save the subtitles."
+    else -> "Something went wrong. Try again."
+}
