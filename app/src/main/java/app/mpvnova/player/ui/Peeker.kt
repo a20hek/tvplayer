@@ -10,6 +10,7 @@ import app.mpvnova.player.library.frameAt
 import app.mpvnova.player.library.letGo
 import app.mpvnova.player.library.openRetriever
 import app.mpvnova.player.library.orNull
+import app.mpvnova.player.library.quickFrame
 import java.util.concurrent.Executors
 
 /**
@@ -43,8 +44,7 @@ internal class Peeker(private val found: (Bitmap?) -> Unit) {
         seen[step]?.let { return found(it) }
         worker.execute {
             if (step != wish) return@execute
-            val source = retriever ?: openRetriever(from.path)?.also { retriever = it }
-            val picture = source?.let { orNull { frameAt(it, step * STEP_MS, WIDTH) } }
+            val picture = pictureAt(step * STEP_MS, from)
             main.post {
                 if (picture != null) seen.put(step, picture)
                 if (step == wish) found(picture)
@@ -61,6 +61,13 @@ internal class Peeker(private val found: (Bitmap?) -> Unit) {
     fun close() {
         rest()
         worker.shutdown()
+    }
+
+    /** Once a file had to be opened the usual way it stays open, and the next pictures come fast. */
+    private fun pictureAt(atMs: Long, video: Video): Bitmap? {
+        if (retriever == null) quickFrame(video.file, WIDTH) { atMs }?.let { return it }
+        val source = retriever ?: openRetriever(video.path)?.also { retriever = it }
+        return source?.let { orNull { frameAt(it, atMs, WIDTH) } }
     }
 
     private fun shut() {
