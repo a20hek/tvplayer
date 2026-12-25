@@ -6,75 +6,6 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical">
-    <LinearLayout
-        android:id="@+id/persistSubFiltersRow"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@drawable/bg_tv_track_row"
-        android:clickable="true"
-        android:focusable="true"
-        android:minHeight="76dp"
-        android:orientation="horizontal"
-        android:paddingStart="12dp"
-        android:paddingTop="10dp"
-        android:paddingEnd="12dp"
-        android:paddingBottom="10dp"
-        android:visibility="gone"
-        tools:visibility="visible">
-
-        <FrameLayout
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:layout_gravity="center_vertical"
-            android:background="@drawable/bg_tv_icon_chip">
-
-            <ImageView
-                android:contentDescription="@null"
-                android:importantForAccessibility="no"
-                android:layout_width="18dp"
-                android:layout_height="18dp"
-                android:layout_gravity="center"
-                android:src="@drawable/ic_filter_alt_24dp"
-                app:tint="@color/tv_text" />
-        </FrameLayout>
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_vertical"
-            android:layout_marginStart="10dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/pref_persist_sub_filters_title"
-                android:textColor="@color/tv_text"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:maxLines="2"
-                android:ellipsize="end"
-                android:text="@string/dialog_persist_sub_filters_summary"
-                android:textColor="@color/tv_text_dim"
-                android:textSize="10sp" />
-        </LinearLayout>
-
-        <ImageView
-            android:id="@+id/persistSubFiltersCheck"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:layout_gravity="center_vertical"
-            android:layout_marginStart="10dp"
-            android:contentDescription="@string/accessibility_selected"
-            android:src="@drawable/ic_tv_check"
-            android:visibility="invisible" />
-    </LinearLayout>
 
     <LinearLayout
         android:id="@+id/onlineSubtitleActions"
@@ -90,9 +21,7 @@
             android:layout_width="0dp"
             android:layout_height="48dp"
             android:layout_weight="1"
-            android:nextFocusUp="@id/persistSubFiltersRow"
             android:nextFocusRight="@id/onlineSubtitleDownloads"
-            android:nextFocusDown="@id/delayRow"
             android:text="@string/opensubtitles_search_title" />
 
         <Button
@@ -102,180 +31,9 @@
             android:layout_height="48dp"
             android:layout_marginStart="8dp"
             android:layout_weight="1"
-            android:nextFocusUp="@id/persistSubFiltersRow"
             android:nextFocusLeft="@id/onlineSubtitleSearch"
-            android:nextFocusDown="@id/delayRow"
             android:text="@string/os_downloads_action"
             android:visibility="gone" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/subStyleRow"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:background="@drawable/bg_tv_track_row"
-        android:clickable="true"
-        android:focusable="true"
-        android:minHeight="76dp"
-        android:orientation="horizontal"
-        android:paddingStart="12dp"
-        android:paddingTop="10dp"
-        android:paddingEnd="12dp"
-        android:paddingBottom="10dp"
-        android:visibility="gone">
-
-        <FrameLayout
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:layout_gravity="center_vertical"
-            android:background="@drawable/bg_tv_icon_chip">
-
-            <ImageView
-                android:contentDescription="@null"
-                android:importantForAccessibility="no"
-                android:layout_width="18dp"
-                android:layout_height="18dp"
-                android:layout_gravity="center"
-                android:src="@drawable/ic_sub_style_24dp"
-                app:tint="@color/tv_text" />
-        </FrameLayout>
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_vertical"
-            android:layout_marginStart="10dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/sub_style_title"
-                android:textColor="@color/tv_text"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:maxLines="2"
-                android:ellipsize="end"
-                android:text="@string/sub_style_row_summary"
-                android:textColor="@color/tv_text_dim"
-                android:textSize="10sp" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/subStyleValue"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_vertical"
-            android:layout_marginStart="10dp"
-            android:layout_marginEnd="14dp"
-            android:gravity="end"
-            android:textColor="@color/tv_text"
-            android:textSize="15sp"
-            android:textStyle="bold"
-            tools:text="Off" />
-    </LinearLayout>
-
-    <!-- Saved preset quick-cycle (shown only when presets exist) -->
-    <LinearLayout
-        android:id="@+id/subPresetRow"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:background="@drawable/bg_tv_panel_card"
-        android:minHeight="76dp"
-        android:orientation="horizontal"
-        android:paddingStart="12dp"
-        android:paddingTop="10dp"
-        android:paddingEnd="12dp"
-        android:paddingBottom="10dp"
-        android:visibility="gone">
-
-        <FrameLayout
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:layout_gravity="center_vertical"
-            android:background="@drawable/bg_tv_icon_chip">
-
-            <ImageView
-                android:contentDescription="@null"
-                android:importantForAccessibility="no"
-                android:layout_width="18dp"
-                android:layout_height="18dp"
-                android:layout_gravity="center"
-                android:src="@drawable/ic_sub_preset_24dp"
-                app:tint="@color/tv_text" />
-        </FrameLayout>
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_vertical"
-            android:layout_marginStart="10dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/sub_style_preset"
-                android:textColor="@color/tv_text"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:maxLines="2"
-                android:ellipsize="end"
-                android:text="@string/sub_style_preset_summary"
-                android:textColor="@color/tv_text_dim"
-                android:textSize="10sp" />
-        </LinearLayout>
-
-        <ImageButton
-            android:id="@+id/subPresetMinusBtn"
-            style="@style/MpvPlayer.ButtonBarIconButton"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:layout_gravity="center_vertical"
-            android:contentDescription="@string/btn_decrease"
-            android:minWidth="34dp"
-            android:minHeight="34dp"
-            app:srcCompat="@drawable/ic_remove_24dp"
-            app:tint="@color/tv_text" />
-
-        <TextView
-            android:id="@+id/subPresetValue"
-            android:layout_width="92dp"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_vertical"
-            android:ellipsize="end"
-            android:gravity="center"
-            android:maxLines="1"
-            android:textColor="@color/tv_text"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            tools:text="Crunchyroll" />
-
-        <ImageButton
-            android:id="@+id/subPresetPlusBtn"
-            style="@style/MpvPlayer.ButtonBarIconButton"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:layout_gravity="center_vertical"
-            android:contentDescription="@string/btn_increase"
-            android:minWidth="34dp"
-            android:minHeight="34dp"
-            app:srcCompat="@drawable/ic_add_24dp"
-            app:tint="@color/tv_text" />
     </LinearLayout>
 
     <LinearLayout
@@ -304,7 +62,7 @@
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:layout_gravity="center"
-                android:src="@drawable/ic_style_size"
+                android:src="@drawable/ic_text_size"
                 app:tint="@color/tv_text" />
         </FrameLayout>
 
@@ -490,7 +248,7 @@
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:layout_gravity="center"
-                android:src="@drawable/ic_style_layers"
+                android:src="@drawable/ic_layers"
                 app:tint="@color/tv_text" />
         </FrameLayout>
 
@@ -546,99 +304,6 @@
 
         <ImageButton
             android:id="@+id/secondaryPosPlusBtn"
-            style="@style/MpvPlayer.ButtonBarIconButton"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:layout_gravity="center_vertical"
-            android:contentDescription="@string/btn_increase"
-            android:minWidth="34dp"
-            android:minHeight="34dp"
-            app:srcCompat="@drawable/ic_add_24dp"
-            app:tint="@color/tv_text" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/subWidthRow"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:background="@drawable/bg_tv_panel_card"
-        android:minHeight="76dp"
-        android:orientation="horizontal"
-        android:paddingStart="12dp"
-        android:paddingTop="10dp"
-        android:paddingEnd="12dp"
-        android:paddingBottom="10dp"
-        android:visibility="gone">
-
-        <FrameLayout
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:layout_gravity="center_vertical"
-            android:background="@drawable/bg_tv_icon_chip">
-
-            <ImageView
-                android:contentDescription="@null"
-                android:importantForAccessibility="no"
-                android:layout_width="18dp"
-                android:layout_height="18dp"
-                android:layout_gravity="center"
-                android:src="@drawable/ic_sub_width_24dp"
-                app:tint="@color/tv_text" />
-        </FrameLayout>
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_vertical"
-            android:layout_marginStart="10dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/btn_sub_width"
-                android:textColor="@color/tv_text"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:maxLines="2"
-                android:ellipsize="end"
-                android:text="@string/btn_sub_width_summary"
-                android:textColor="@color/tv_text_dim"
-                android:textSize="10sp" />
-        </LinearLayout>
-
-        <ImageButton
-            android:id="@+id/subWidthMinusBtn"
-            style="@style/MpvPlayer.ButtonBarIconButton"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:layout_gravity="center_vertical"
-            android:contentDescription="@string/btn_decrease"
-            android:minWidth="34dp"
-            android:minHeight="34dp"
-            app:srcCompat="@drawable/ic_remove_24dp"
-            app:tint="@color/tv_text" />
-
-        <TextView
-            android:id="@+id/subWidthValue"
-            android:layout_width="72dp"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_vertical"
-            android:gravity="center"
-            android:textColor="@color/tv_text"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            tools:text="Default" />
-
-        <ImageButton
-            android:id="@+id/subWidthPlusBtn"
             style="@style/MpvPlayer.ButtonBarIconButton"
             android:layout_width="34dp"
             android:layout_height="34dp"

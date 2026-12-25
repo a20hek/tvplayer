@@ -1,12 +1,10 @@
 package app.mpvnova.player
 
-import android.os.Build
 import android.os.Looper
 import android.util.Log
 import android.view.View
 import android.view.WindowManager
 import androidx.core.content.ContextCompat
-import app.mpvnova.player.network.JellyfinPlaybackReporter
 import kotlin.math.roundToInt
 
 internal fun MPVActivity.updatePlaybackDuration(durationMs: Long) {
@@ -37,55 +35,6 @@ internal fun MPVActivity.handlePauseUi(paused: Boolean) {
         controlsOverlayAutoPaused = false
         hideControlsFade()
     }
-    onScreensaverPauseChanged(paused)
-    reportJellyfinPauseState(paused)
-    if (paused) triggerSilentAppUpdateCheckNow()
-}
-
-internal fun MPVActivity.syncJellyfinProgressOrStop(
-    networkRef: String,
-    positionMs: Long,
-    isStop: Boolean,
-    completed: Boolean,
-) {
-    val playSessionId = playbackSession.jellyfinPlaySessionId ?: return
-    if (playbackSession.jellyfinStoppedSent) return
-    if (isStop) {
-        playbackSession.jellyfinStoppedSent = true
-        JellyfinPlaybackReporter.reportStoppedAsync(
-            context = applicationContext,
-            networkRef = networkRef,
-            positionMs = positionMs,
-            completed = completed,
-            playSessionId = playSessionId,
-        )
-    } else {
-        JellyfinPlaybackReporter.reportProgressAsync(
-            context = applicationContext,
-            networkRef = networkRef,
-            positionMs = positionMs,
-            isPaused = psc.pause,
-            playSessionId = playSessionId,
-        )
-    }
-}
-
-private fun MPVActivity.reportJellyfinPauseState(paused: Boolean) {
-    if (!playbackSession.initialFileLoadApplied ||
-        playbackSession.playbackEnded ||
-        playbackSession.jellyfinStoppedSent
-    ) {
-        return
-    }
-    val ref = playbackSession.jellyfinStartedRef ?: return
-    val playSessionId = playbackSession.jellyfinPlaySessionId ?: return
-    JellyfinPlaybackReporter.reportProgressAsync(
-        context = applicationContext,
-        networkRef = ref,
-        positionMs = psc.position.coerceAtLeast(0L),
-        isPaused = paused,
-        playSessionId = playSessionId,
-    )
 }
 
 internal fun MPVActivity.togglePauseFromUser() {
@@ -111,12 +60,11 @@ internal fun MPVActivity.updatePlaybackStatus(paused: Boolean) {
         lastPlayButtonIconRes = r
     }
 
-    updatePiPParams()
     if (paused) {
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (keepControlsVisibleWhilePaused && binding.controls.visibility == View.VISIBLE)
             fadeHandler.removeCallbacks(fadeRunnable)
-        else if (keepControlsVisibleWhilePaused && !screensaver.active)
+        else if (keepControlsVisibleWhilePaused)
             showControls()
     } else {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -137,11 +85,11 @@ internal fun MPVActivity.updateDecoderButton() {
     }
     val mode = currentDecoderUiMode()
     val activeHwdec = when (mode) {
-        MPVView.DECODER_MODE_SW, MPVView.DECODER_MODE_MPV_CONF -> null
+        MPVView.DECODER_MODE_SW -> null
         else -> psc.hwdecCurrent.ifBlank { null }
     }
     val requestedHwdec = when {
-        mode == MPVView.DECODER_MODE_SW || mode == MPVView.DECODER_MODE_MPV_CONF -> null
+        mode == MPVView.DECODER_MODE_SW -> null
         activeHwdec.isNullOrBlank() -> normalizedHwdecOption()
         else -> null
     }
@@ -153,10 +101,9 @@ internal fun MPVActivity.updateDecoderButton() {
         MPVView.DECODER_MODE_HW -> hardwareDecoderBadge("HW", activeHwdec, hardwareRejected)
         MPVView.DECODER_MODE_GNEXT,
         MPVView.DECODER_MODE_GNEXT_DIRECT,
-        MPVView.DECODER_MODE_SHIELD_H10P ->
+        MPVView.DECODER_MODE_GNEXT_SW ->
             gpuNextDecoderBadge(activeHwdec, hardwareRejected, requestedHwdec)
         MPVView.DECODER_MODE_SW -> "SW"
-        MPVView.DECODER_MODE_MPV_CONF -> "CFG"
         else -> "HW"
     }
     binding.cycleDecoderBtn.setTextIfChanged(decoderText)
@@ -205,10 +152,8 @@ private fun MPVActivity.shouldApplyHi10pFallback(currentMode: String): Boolean {
 
 private const val HI10P_FALLBACK_RESUME_TIMEOUT_MS = 2_500L
 
-internal fun MPVActivity.clearPendingHi10pFallbackResync(resumePlayback: Boolean = false) {
-    decoderFallback.clearPendingResync(eventUiHandler, resumePlayback) {
-        mpvSetPropertyBoolean("pause", false)
-    }
+internal fun MPVActivity.clearPendingHi10pFallbackResync() {
+    decoderFallback.clearPendingResync(eventUiHandler)
 }
 
 internal fun MPVActivity.handleHi10pFallbackResumeTimeout() {
@@ -216,8 +161,8 @@ internal fun MPVActivity.handleHi10pFallbackResumeTimeout() {
     decoderFallback.hi10pFallbackSkipResyncSeek = false
     val shouldResume = decoderFallback.hi10pFallbackResumeAfter
     decoderFallback.hi10pFallbackResumeAfter = false
-    if (shouldResume && (activityIsForeground || didResumeBackgroundPlayback)) {
-        Log.w(MPV_ACTIVITY_TAG, "shield fallback: timed out waiting for restart; resuming")
+    if (shouldResume && activityIsForeground) {
+        Log.w(MPV_ACTIVITY_TAG, "software fallback: timed out waiting for restart; resuming")
         mpvSetPropertyBoolean("pause", false)
     }
 }
@@ -228,11 +173,11 @@ internal fun MPVActivity.handleHi10pFallbackResync() {
     decoderFallback.hi10pFallbackSkipResyncSeek = false
     val shouldResume = decoderFallback.hi10pFallbackResumeAfter
     decoderFallback.hi10pFallbackResumeAfter = false
-    if (!activityIsForeground && !didResumeBackgroundPlayback) return
+    if (!activityIsForeground) return
     if (!skipSeek) {
         val pos = mpvGetPropertyDouble("time-pos/full")
         if (pos != null) {
-            Log.v(MPV_ACTIVITY_TAG, "shield fallback: realigning A/V at $pos")
+            Log.v(MPV_ACTIVITY_TAG, "software fallback: realigning A/V at $pos")
             mpvCommand(arrayOf("seek", pos.toString(), "absolute+exact"))
         }
     }
@@ -241,7 +186,7 @@ internal fun MPVActivity.handleHi10pFallbackResync() {
     }
 }
 
-private fun MPVActivity.shieldSoftwareFallbackWillReinitVideo(): Boolean {
+private fun MPVActivity.softwareFallbackWillReinitVideo(): Boolean {
     val requestedHwdec = normalizedHwdecOption()
     val requestedVo = player.requestedVideoOutput.trim().lowercase()
     return requestedHwdec != MPV_VIEW_HWDEC_NONE ||
@@ -255,11 +200,7 @@ internal fun MPVActivity.maybeApplyHi10pFallback() {
     ) {
         return
     }
-    if (decoderFallback.sessionDecoderMode == MPVView.DECODER_MODE_MPV_CONF ||
-        decoderFallback.sessionDecoderMode == MPVView.DECODER_MODE_SW
-    ) {
-        return
-    }
+    if (decoderFallback.sessionDecoderMode == MPVView.DECODER_MODE_SW) return
     if (player.isHi10pFallbackModeActive()) {
         decoderFallback.sessionDecoderMode = null
         syncSoftwareFallbackCodecSettings()
@@ -273,14 +214,14 @@ internal fun MPVActivity.maybeApplyHi10pFallback() {
     // (VDCTRL_REINIT) mid-GOP without seeking when video_pts is still unset.
     if (player.isAlreadyRunningHi10pDefaultSoftwareFallback()) {
         player.decoderState.implicitHi10pDefaultSoftwareActive = true
-        player.applyNativeDecoderFallbackPolicy(MPVView.DECODER_MODE_SHIELD_H10P)
+        player.applyNativeDecoderFallbackPolicy(MPVView.DECODER_MODE_GNEXT_SW)
         decoderFallback.sessionDecoderMode = null
         syncSoftwareFallbackCodecSettings()
         updateDecoderButton()
         return
     }
 
-    applyShieldSoftwareFallbackWithResync(interlaced = false)
+    applySoftwareFallbackWithResync(interlaced = false)
 }
 
 internal fun MPVActivity.maybeApplyInterlacedFallback() {
@@ -305,11 +246,11 @@ internal fun MPVActivity.maybeApplyInterlacedFallback() {
         return
     }
 
-    Log.v(MPV_ACTIVITY_TAG, "shield fallback: interlaced video detected at runtime, switching to G-Next SW")
-    applyShieldSoftwareFallbackWithResync(interlaced = true)
+    Log.v(MPV_ACTIVITY_TAG, "software fallback: interlaced video detected at runtime, switching to G-Next SW")
+    applySoftwareFallbackWithResync(interlaced = true)
 }
 
-private fun MPVActivity.applyShieldSoftwareFallbackWithResync(interlaced: Boolean) {
+private fun MPVActivity.applySoftwareFallbackWithResync(interlaced: Boolean) {
     if (!playbackSession.initialFileLoadApplied) {
         if (interlaced) {
             player.applyInterlacedFallback()
@@ -322,7 +263,7 @@ private fun MPVActivity.applyShieldSoftwareFallbackWithResync(interlaced: Boolea
         updateDecoderButton()
         return
     }
-    val willReinitVideo = shieldSoftwareFallbackWillReinitVideo()
+    val willReinitVideo = softwareFallbackWillReinitVideo()
     val canSeek = willReinitVideo && mpvGetPropertyBoolean("seekable") != false
     // seeking == false iff playback_initialized && restart_complete (real frame rendered).
     val hasRenderedFrame = canSeek && mpvGetPropertyBoolean("seeking") == false
@@ -390,19 +331,10 @@ internal fun MPVActivity.applySessionDecoderModeIfNeeded() {
     }
     if (mode == null) {
         return
-    } else if (mode == MPVView.DECODER_MODE_MPV_CONF && sessionMode == null) {
-        updateDecoderButton()
     } else {
         player.applyDecoderMode(mode)
         updateDecoderButton()
     }
-}
-
-// Top-level (not an MPVActivity extension): MPVView's startup options need it too.
-internal fun isNvidiaShieldDevice(): Boolean {
-    return Build.MANUFACTURER.contains("NVIDIA", ignoreCase = true) ||
-            Build.MODEL.contains("SHIELD", ignoreCase = true) ||
-            Build.PRODUCT.contains("shield", ignoreCase = true)
 }
 
 internal fun MPVActivity.updateSpeedButton() {

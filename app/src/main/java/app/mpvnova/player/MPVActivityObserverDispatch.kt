@@ -85,11 +85,6 @@ private fun MPVActivity.runTrackListUiUpdate() {
     player.invalidateHi10pH264Cache()
     player.loadTracks()
     refreshSubPickerAfterTrackChange(tracksChanged = true)
-    if (playbackSession.initialFileLoadApplied) {
-        refreshCompanionSubtitleStyle()
-        refreshSubWidthAssOverrides()
-    }
-    applyFireTvVideoEdgeCropIfNeeded()
     maybeApplyHi10pFallback()
 }
 
@@ -114,24 +109,16 @@ internal fun MPVActivity.cancelTrackListUiRefresh() {
     eventUiHandler.removeCallbacks(coalescer.runnable)
 }
 
-private fun MPVActivity.handleSidPropertyUi() {
-    if (playbackSession.initialFileLoadApplied) {
-        refreshCompanionSubtitleStyle()
-        refreshSubWidthAssOverrides()
-    }
-    refreshSubPickerAfterTrackChange()
-}
-
 private val METADATA_UI_HANDLERS: Map<String, MPVActivity.() -> Unit> = mapOf(
     "demuxer-cache-time" to { updatePlaybackBuffer() },
     "current-tracks/audio/selected" to {
-        updateAudioUI()
+        updatePlayerControlVisibility()
         maybeApplyHi10pFallback()
     },
-    "sid" to { handleSidPropertyUi() },
+    "sid" to { refreshSubPickerAfterTrackChange() },
     "secondary-sid" to { refreshSubPickerAfterTrackChange() },
     "current-tracks/video/image" to {
-        updateAudioUI()
+        updatePlayerControlVisibility()
         maybeApplyHi10pFallback()
     },
     "hwdec-current" to {
@@ -144,27 +131,20 @@ private val METADATA_UI_HANDLERS: Map<String, MPVActivity.() -> Unit> = mapOf(
 )
 
 private val LONG_UI_HANDLERS: Map<String, MPVActivity.() -> Unit> = mapOf(
-    "video-dec-params/w" to { applyFireTvVideoEdgeCropIfNeeded() },
-    "video-dec-params/h" to { applyFireTvVideoEdgeCropIfNeeded() },
-    "playlist-pos" to { updatePlaylistButtons() },
-    "playlist-count" to { updatePlaylistButtons() },
 )
 
 private val DOUBLE_UI_HANDLERS: Map<String, MPVActivity.() -> Unit> = mapOf(
     // time-pos/full is intentionally absent — coalesced via timePosUiRunnable
     // to keep the SW decoder from being preempted by per-frame UI dispatches.
     "duration/full" to { updatePlaybackDuration(psc.duration) },
-    "video-params/aspect" to { updatePiPParams() },
-    "video-params/rotate" to { updatePiPParams() },
 )
 
 private val STRING_UI_HANDLERS: Map<String, MPVActivity.() -> Unit> = mapOf(
     "speed" to { updateSpeedButton() },
-    "sid" to { handleSidPropertyUi() },
+    "sid" to { refreshSubPickerAfterTrackChange() },
     "secondary-sid" to { refreshSubPickerAfterTrackChange() },
-    "video-params/gamma" to { applyFireTvVideoEdgeCropIfNeeded() },
     "current-tracks/video/image" to {
-        updateAudioUI()
+        updatePlayerControlVisibility()
         maybeApplyHi10pFallback()
     },
     "hwdec-current" to {
@@ -183,11 +163,6 @@ private val STRING_UI_HANDLERS: Map<String, MPVActivity.() -> Unit> = mapOf(
 private val BOOLEAN_UI_HANDLERS: Map<String, MPVActivity.(Boolean) -> Unit> = mapOf(
     // pause has value-dependent behavior (overlay auto-close on unpause).
     "pause" to { paused -> handlePauseUi(paused) },
-    "paused-for-cache" to { value ->
-        playbackSession.streamCacheLoading = value
-        refreshLoadingOverlay()
-    },
-    "mute" to { _ -> updateAudioUI() },
     "video-frame-info/interlaced" to { interlaced ->
         player.decoderState.videoInterlaced = interlaced
         if (interlaced) maybeApplyInterlacedFallback()
@@ -232,11 +207,7 @@ internal fun MPVActivity.scheduleMetadataUiRefresh() {
 }
 
 internal fun MPVActivity.maybeApplyGpuNextRenderFallback(prefix: String, level: Int, text: String) {
-    if (!decoderFallback.autoDecoderFallback ||
-        decoderFallback.sessionDecoderMode == MPVView.DECODER_MODE_MPV_CONF
-    ) {
-        return
-    }
+    if (!decoderFallback.autoDecoderFallback) return
     val renderError = level <= MpvLogLevel.MPV_LOG_LEVEL_ERROR && isGpuNextRenderFailure(prefix, text)
     if (!renderError ||
         !player.requestedVideoOutput.trim().startsWith("gpu-next", ignoreCase = true)

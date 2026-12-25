@@ -1,10 +1,9 @@
 package app.mpvnova.player
 
-import android.os.Build
 import androidx.annotation.StringRes
 
 internal fun MPVActivity.pickSpeed() {
-    if (rejectAudioFilterWhilePassthrough()) return
+    if (rejectSpeedWhilePassthrough()) return
     val picker = dialogCache.speedPickerDialog ?: SpeedPickerDialog().also {
         dialogCache.speedPickerDialog = it
     }
@@ -14,18 +13,6 @@ internal fun MPVActivity.pickSpeed() {
         reopenDrawerIfPending()
     }
 }
-
-internal fun MPVActivity.goIntoPiP() {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-    // External (trampoline) launches don't support PiP — it traps input behind the caller.
-    if (intent.getBooleanExtra(EXTRA_EXTERNAL_PLAYER_RESULT, false)) return
-    enterPictureInPictureMode(buildPiPParams())
-}
-
-internal fun MPVActivity.isPictureInPictureActionAvailable(): Boolean =
-    Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-        packageManager.hasSystemFeature("android.software.picture_in_picture") &&
-        !intent.getBooleanExtra(EXTRA_EXTERNAL_PLAYER_RESULT, false)
 
 internal fun MPVActivity.genericPickerDialog(
     picker: PickerDialog,

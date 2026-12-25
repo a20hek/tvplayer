@@ -40,7 +40,7 @@ internal class ShellPaneSettingsOverviewFragment :
         binding.shellSettingsOverviewGrid.setHasFixedSize(true)
         binding.shellSettingsOverviewGrid.itemAnimator = null
         val iconTintList = ColorStateList.valueOf(
-            resolveAttrOrColor(requireContext(), R.attr.mpvAccentHot, R.color.tv_purple_hot),
+            requireContext().themedColor(R.attr.mpvAccentHot),
         )
         binding.shellSettingsOverviewGrid.adapter = OverviewAdapter(
             iconTintList = iconTintList,

@@ -77,12 +77,6 @@ internal object StorageVolumesHelper {
             label = context.getString(R.string.shell_place_videos),
             dir = File(primaryRoot, "Videos"),
         )
-        addNonEmptyShortcutIfReadable(
-            places = places,
-            id = "music",
-            label = context.getString(R.string.shell_place_music),
-            dir = resolvePublicShortcutDir(primaryRoot, Environment.DIRECTORY_MUSIC),
-        )
 
         val internalLabel = context.getString(R.string.shell_place_internal)
         addVolumePlaces(places, volumes, primaryRaw, primaryCanonical, internalLabel)

@@ -1,7 +1,6 @@
 package app.mpvnova.player
 
 import android.content.res.Configuration
-import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.HorizontalScrollView
@@ -20,12 +19,9 @@ import androidx.preference.PreferenceGroup
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import app.mpvnova.player.databinding.ActivityMainBinding
+import app.mpvnova.player.preferences.AboutPreference
 import app.mpvnova.player.preferences.AdvancePreference
-import app.mpvnova.player.preferences.AppearancePreference
-import app.mpvnova.player.preferences.DeveloperPreference
 import app.mpvnova.player.preferences.GeneralPreference
-import app.mpvnova.player.preferences.NetworkPreference
-import app.mpvnova.player.preferences.SupportPreference
 import app.mpvnova.player.preferences.UIPreference
 import app.mpvnova.player.preferences.VideoPreference
 
@@ -60,17 +56,13 @@ internal object ShellSettingsHost {
     private const val DIVIDER_MARGIN_COMPACT_DP = 16
     private const val SETTINGS_PREF_H_PAD_DP = 18
     private const val SETTINGS_PREF_B_PAD_DP = 10
-    private const val APPEARANCE_H_PAD_DP = 24
-    private const val APPEARANCE_B_PAD_DP = 10
     private const val FOCUS_RETRY_MAX_ATTEMPTS = 4
     private val PREF_LIST_CATEGORIES = setOf(
         SettingsCategory.GENERAL,
         SettingsCategory.VIDEO,
-        SettingsCategory.NETWORK,
         SettingsCategory.PLAYER_UI,
-        SettingsCategory.DEVELOPER,
         SettingsCategory.ADVANCED,
-        SettingsCategory.SUPPORT_DIAGNOSTICS,
+        SettingsCategory.ABOUT,
     )
 
     fun isCompactConfiguration(config: Configuration): Boolean {
@@ -85,24 +77,15 @@ internal object ShellSettingsHost {
     ): Fragment = when (section) {
         MainSection.RECENT -> ShellPaneRecentFragment()
         MainSection.STORAGE -> ShellPaneStorageFragment()
-        MainSection.NETWORK -> ShellPaneNetworkFragment()
-        MainSection.OPEN_URL -> ShellPaneOpenUrlFragment()
         MainSection.SETTINGS -> ShellPaneSettingsOverviewFragment.newInstance(focusSettingsCategory)
     }
 
     fun createSettingsFragment(category: SettingsCategory): Fragment = when (category) {
-        SettingsCategory.APPEARANCE -> AppearancePreference()
         SettingsCategory.GENERAL -> GeneralPreference()
         SettingsCategory.VIDEO -> VideoPreference()
-        SettingsCategory.NETWORK -> NetworkPreference()
         SettingsCategory.PLAYER_UI -> UIPreference()
-        SettingsCategory.DEVELOPER -> DeveloperPreference()
         SettingsCategory.ADVANCED -> AdvancePreference()
-        SettingsCategory.SUPPORT_DIAGNOSTICS -> SupportPreference()
-        SettingsCategory.APP_UPDATES -> ShellSettingsAppUpdatesFragment()
-        SettingsCategory.RELEASE_NOTES_HISTORY -> ShellSettingsReleaseNotesFragment()
-        SettingsCategory.SUPPORT_MPVNOVA -> ShellSettingsSupportMpvNovaFragment()
-        SettingsCategory.ABOUT_MPVNOVA -> ShellSettingsAboutFragment()
+        SettingsCategory.ABOUT -> AboutPreference()
     }
 
     fun applyResponsiveLayout(
@@ -162,8 +145,8 @@ internal object ShellSettingsHost {
         var activePill: View? = null
 
         if (container.childCount == entries.size) {
-            val activeColor = resolveAttrOrColor(context, R.attr.mpvTextPrimary, R.color.tv_text)
-            val dimColor = resolveAttrOrColor(context, R.attr.mpvTextDim, R.color.tv_text_dim)
+            val activeColor = context.themedColor(R.attr.mpvTextPrimary)
+            val dimColor = context.themedColor(R.attr.mpvTextDim)
             entries.forEachIndexed { index, entry ->
                 val pill = container.getChildAt(index)
                 val active = entry.section == state.mainSection
@@ -186,7 +169,6 @@ internal object ShellSettingsHost {
                 if (active) activePill = pill
                 container.addView(pill)
             }
-            applyShellTextTreatment(container)
         }
         activePill?.let { target ->
             scrollCompactPillIntoView(binding.shellCompactRailScroll, target)
@@ -197,7 +179,6 @@ internal object ShellSettingsHost {
         if (fragment == null || !fragment.isAdded) return false
         return when (fragment) {
             is ShellFocusablePane -> fragment.focusFirstPaneTarget()
-            is AppearancePreference -> fragment.focusInitialTarget()
             is PreferenceFragmentCompat -> focusFirstPreferenceRow(fragment)
             else -> false
         }
@@ -393,20 +374,12 @@ internal object ShellSettingsHost {
     fun applyPaneContainerPadding(binding: ActivityMainBinding, state: ShellUiState) {
         val context = binding.root.context
         val category = if (state.mainSection == MainSection.SETTINGS) state.activeSettingsCategory else null
-        val isPrefList = category != null && category in PREF_LIST_CATEGORIES
-        val isAppearance = category == SettingsCategory.APPEARANCE
-        when {
-            isPrefList -> {
-                val h = SETTINGS_PREF_H_PAD_DP.dpToPx(context)
-                val b = SETTINGS_PREF_B_PAD_DP.dpToPx(context)
-                binding.shellPaneContainer.setPadding(h, 0, h, b)
-            }
-            isAppearance -> {
-                val h = APPEARANCE_H_PAD_DP.dpToPx(context)
-                val b = APPEARANCE_B_PAD_DP.dpToPx(context)
-                binding.shellPaneContainer.setPadding(h, 0, h, b)
-            }
-            else -> binding.shellPaneContainer.setPadding(0, 0, 0, 0)
+        if (category != null && category in PREF_LIST_CATEGORIES) {
+            val h = SETTINGS_PREF_H_PAD_DP.dpToPx(context)
+            val b = SETTINGS_PREF_B_PAD_DP.dpToPx(context)
+            binding.shellPaneContainer.setPadding(h, 0, h, b)
+        } else {
+            binding.shellPaneContainer.setPadding(0, 0, 0, 0)
         }
     }
 
@@ -551,19 +524,6 @@ internal object ShellSettingsHost {
         }
     }
 
-    fun showDebugMenu(activity: android.app.Activity) {
-        if (!BuildConfig.DEBUG) return
-        val items = arrayOf("CodecInfoActivity")
-        androidx.appcompat.app.AlertDialog.Builder(activity)
-            .setItems(items) { dialog, idx ->
-                dialog.dismiss()
-                val intent = android.content.Intent(android.content.Intent.ACTION_MAIN)
-                    .setClassName(activity, "${activity.packageName}.${items[idx]}")
-                activity.startActivity(intent)
-            }
-            .show()
-    }
-
     @Suppress("LongParameterList")
     fun bindRememberTabToggle(
         binding: ActivityMainBinding,
@@ -582,9 +542,9 @@ internal object ShellSettingsHost {
         fun renderState(enabled: Boolean) {
             toggle.isChecked = enabled
             val color = if (enabled) {
-                resolveAttrOrColor(context, R.attr.mpvTextPrimary, R.color.tv_text)
+                context.themedColor(R.attr.mpvTextPrimary)
             } else {
-                resolveAttrOrColor(context, R.attr.mpvTextDim, R.color.tv_text_dim)
+                context.themedColor(R.attr.mpvTextDim)
             }
             label.setTextColor(color)
         }
@@ -654,11 +614,7 @@ internal object ShellSettingsHost {
             stateListAnimator = null
             setBackgroundResource(R.drawable.bg_shell_chip)
             setTextColor(
-                resolveAttrOrColor(
-                    context,
-                    if (active) R.attr.mpvTextPrimary else R.attr.mpvTextDim,
-                    if (active) R.color.tv_text else R.color.tv_text_dim,
-                ),
+                context.themedColor(if (active) R.attr.mpvTextPrimary else R.attr.mpvTextDim),
             )
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,

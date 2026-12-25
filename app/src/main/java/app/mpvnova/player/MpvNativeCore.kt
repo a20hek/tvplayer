@@ -1,7 +1,6 @@
 package app.mpvnova.player
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.view.Surface
 
 internal fun ensureNativeLibrariesLoaded() {
@@ -74,9 +73,4 @@ internal fun mpvLoadReplacementFile(filepath: String): Long {
 fun mpvSetOptionString(name: String, value: String): Int {
     ensureNativeLibrariesLoaded()
     return MPVLib.setOptionString(name, value)
-}
-
-fun mpvGrabThumbnail(dimension: Int): Bitmap? {
-    ensureNativeLibrariesLoaded()
-    return MPVLib.grabThumbnail(dimension)
 }

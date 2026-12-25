@@ -9,14 +9,9 @@
 .cxx/
 **/*.iml
 **/build/
-backups/
 app/default/release/
 logs/
 qa-artifacts/
-# Local test files stay ignored.
-/app/src/test/**
-app/src/androidTest/
-
 # Local agent/tool scratch
 .claude/
 .codex/

@@ -22,7 +22,6 @@ internal class OpenSubtitlesResultsAdapter(
     private var downloadedIds: Set<Int> = emptySet()
     var showProviderTag: Boolean = false
     private var cachedRowHeight = 0
-    private var cachedFontKey: String? = null
     private var unnamedLabel: String? = null
     private var downloadedLabel: String? = null
     private var hearingImpairedLabel: String? = null
@@ -46,13 +45,11 @@ internal class OpenSubtitlesResultsAdapter(
     override fun getItemId(position: Int): Long = getItem(position).fileId.toLong()
 
     fun measureRowHeight(parent: ViewGroup): Int {
-        val fontKey = UiFont.currentValue(parent.context)
-        if (cachedRowHeight > 0 && cachedFontKey == fontKey) return cachedRowHeight
+        if (cachedRowHeight > 0) return cachedRowHeight
         val probe = LayoutInflater.from(parent.context)
             .inflate(R.layout.row_opensubtitles_result, parent, false)
         val holder = createHolder(probe)
         cachedRowHeight = computeRowHeight(probe, holder)
-        cachedFontKey = fontKey
         return cachedRowHeight
     }
 
@@ -80,10 +77,8 @@ internal class OpenSubtitlesResultsAdapter(
         holder.release.setVisibilityIfChanged(if (releaseText.isEmpty()) View.INVISIBLE else View.VISIBLE)
         holder.meta.setTextIfChanged(formatMeta(item))
 
-        val fontKey = UiFont.currentValue(context)
-        if (cachedRowHeight <= 0 || cachedFontKey != fontKey) {
+        if (cachedRowHeight <= 0) {
             cachedRowHeight = computeRowHeight(row, holder)
-            cachedFontKey = fontKey
         }
         val currentLp = row.layoutParams
         if (currentLp !is AbsListView.LayoutParams || currentLp.height != cachedRowHeight) {

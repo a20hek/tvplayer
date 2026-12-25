@@ -34,7 +34,7 @@
                 android:layout_height="18dp"
                 android:layout_marginEnd="8dp"
                 android:importantForAccessibility="no"
-                app:srcCompat="@drawable/ic_network_folder"
+                app:srcCompat="@drawable/ic_folder"
                 app:tint="?attr/mpvAccentHot" />
 
             <TextView
@@ -76,62 +76,55 @@
 
                 <androidx.appcompat.widget.AppCompatImageButton
                     android:id="@+id/shellStorageUpBtn"
-                    style="@style/NetworkToolbarButton"
-                    android:contentDescription="@string/network_folder_up"
-                    app:srcCompat="@drawable/ic_network_corner_left_up" />
+                    style="@style/ToolbarButton"
+                    android:contentDescription="@string/folder_up"
+                    app:srcCompat="@drawable/ic_folder_up" />
 
                 <View
                     android:id="@+id/shellStorageTopDivider"
-                    style="@style/NetworkToolbarDivider" />
+                    style="@style/ToolbarDivider" />
 
                 <androidx.appcompat.widget.AppCompatImageButton
                     android:id="@+id/shellStorageTopBtn"
-                    style="@style/NetworkToolbarButton"
-                    android:contentDescription="@string/network_jump_top"
-                    app:srcCompat="@drawable/ic_network_arrow_up_to_line" />
+                    style="@style/ToolbarButton"
+                    android:contentDescription="@string/jump_top"
+                    app:srcCompat="@drawable/ic_jump_top" />
 
                 <androidx.appcompat.widget.AppCompatImageButton
                     android:id="@+id/shellStorageBottomBtn"
-                    style="@style/NetworkToolbarButton"
-                    android:contentDescription="@string/network_jump_bottom"
-                    app:srcCompat="@drawable/ic_network_arrow_down_to_line" />
+                    style="@style/ToolbarButton"
+                    android:contentDescription="@string/jump_bottom"
+                    app:srcCompat="@drawable/ic_jump_bottom" />
 
                 <View
                     android:id="@+id/shellStorageNavDivider"
-                    style="@style/NetworkToolbarDivider" />
+                    style="@style/ToolbarDivider" />
 
                 <androidx.appcompat.widget.AppCompatTextView
                     android:id="@+id/shellStorageSortBtn"
-                    style="@style/NetworkToolbarValue"
+                    style="@style/ToolbarValue"
                     android:contentDescription="@string/shell_sort_name"
                     android:visibility="visible"
-                    app:drawableStartCompat="@drawable/ic_network_arrow_up_down" />
-
-                <androidx.appcompat.widget.AppCompatTextView
-                    android:id="@+id/shellStorageFilterBtn"
-                    style="@style/NetworkToolbarValue"
-                    android:contentDescription="@string/shell_filter_all"
-                    android:visibility="visible"
-                    app:drawableStartCompat="@drawable/ic_network_list_filter" />
+                    app:drawableStartCompat="@drawable/ic_sort" />
 
                 <View
                     android:id="@+id/shellStorageSearchDivider"
-                    style="@style/NetworkToolbarDivider"
+                    style="@style/ToolbarDivider"
                     android:visibility="visible" />
 
                 <androidx.appcompat.widget.AppCompatImageButton
                     android:id="@+id/shellStorageSearchBtn"
-                    style="@style/NetworkToolbarButton"
+                    style="@style/ToolbarButton"
                     android:contentDescription="@string/shell_search_chip"
                     android:visibility="visible"
-                    app:srcCompat="@drawable/ic_network_search" />
+                    app:srcCompat="@drawable/ic_search" />
 
                 <androidx.appcompat.widget.AppCompatImageButton
                     android:id="@+id/shellStorageRefreshBtn"
-                    style="@style/NetworkToolbarButton"
-                    android:contentDescription="@string/network_refresh"
+                    style="@style/ToolbarButton"
+                    android:contentDescription="@string/refresh"
                     android:visibility="visible"
-                    app:srcCompat="@drawable/ic_network_refresh_cw" />
+                    app:srcCompat="@drawable/ic_refresh" />
             </LinearLayout>
         </app.mpvnova.player.TvSmoothHorizontalScrollView>
     </androidx.constraintlayout.widget.ConstraintLayout>
@@ -142,7 +135,7 @@
         android:layout_height="2dp"
         android:layoutDirection="ltr"
         android:layout_marginTop="4dp"
-        android:background="@drawable/bg_appearance_color_scrollbar_track"
+        android:background="@drawable/bg_scrollbar_track_horizontal"
         android:visibility="gone">
 
         <View
@@ -150,7 +143,7 @@
             android:layout_width="48dp"
             android:layout_height="match_parent"
             android:layout_gravity="start"
-            android:background="@drawable/bg_appearance_color_scrollbar_thumb"
+            android:background="@drawable/bg_scrollbar_thumb_horizontal"
             android:importantForAccessibility="no" />
     </FrameLayout>
 
@@ -203,7 +196,7 @@
         android:layout_height="2dp"
         android:layoutDirection="ltr"
         android:layout_marginTop="4dp"
-        android:background="@drawable/bg_appearance_color_scrollbar_track"
+        android:background="@drawable/bg_scrollbar_track_horizontal"
         android:visibility="gone">
 
         <View
@@ -211,7 +204,7 @@
             android:layout_width="48dp"
             android:layout_height="match_parent"
             android:layout_gravity="start"
-            android:background="@drawable/bg_appearance_color_scrollbar_thumb"
+            android:background="@drawable/bg_scrollbar_thumb_horizontal"
             android:importantForAccessibility="no" />
     </FrameLayout>
 
@@ -233,7 +226,7 @@
             android:layout_width="18dp"
             android:layout_height="18dp"
             android:importantForAccessibility="no"
-            app:srcCompat="@drawable/ic_network_search"
+            app:srcCompat="@drawable/ic_search"
             app:tint="?attr/mpvTextDim" />
 
         <EditText
@@ -259,14 +252,14 @@
             android:id="@+id/shellStorageSearchClearBtn"
             android:layout_width="36dp"
             android:layout_height="36dp"
-            android:background="@drawable/bg_network_toolbar_button"
+            android:background="@drawable/bg_toolbar_button"
             android:contentDescription="@string/shell_search_close"
             android:focusable="true"
             android:padding="0dp"
             android:scaleType="center"
             android:stateListAnimator="@null"
-            app:srcCompat="@drawable/ic_network_close"
-            app:tint="@color/network_toolbar_icon" />
+            app:srcCompat="@drawable/ic_close"
+            app:tint="@color/toolbar_icon" />
     </LinearLayout>
 
     <FrameLayout

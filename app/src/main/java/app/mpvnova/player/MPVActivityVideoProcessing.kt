@@ -14,138 +14,11 @@ private const val VIDEO_PROCESSING_ROW_TITLE_LINES = 2
 private const val VIDEO_PROCESSING_ROW_DETAIL_LINES = 3
 private const val VIDEO_PROCESSING_LIST_VIEW_CACHE_SIZE = 10
 
-private val GPU_NEXT_UNSUPPORTED_SPATIAL_SCALERS = setOf(
-    "ewa_lanczossoft",
-    "haasnsoft",
-    "bartlett",
-    "tukey",
-)
-
-private val TEMPORAL_FILTER_DETAIL_RES = mapOf(
-    "oversample" to R.string.video_filter_temporal_oversample_detail,
-    "linear" to R.string.video_filter_temporal_linear_detail,
-    "catmull_rom" to R.string.video_filter_temporal_catmull_rom_detail,
-    "mitchell" to R.string.video_filter_temporal_mitchell_detail,
-    "gaussian" to R.string.video_filter_temporal_gaussian_detail,
-    "bicubic" to R.string.video_filter_temporal_bicubic_detail,
-)
-
-private val SPATIAL_FILTER_DETAIL_RES = mapOf(
-    "bilinear" to R.string.video_filter_bilinear_detail,
-    "bicubic_fast" to R.string.video_filter_bicubic_fast_detail,
-    "oversample" to R.string.video_filter_oversample_detail,
-    "spline16" to R.string.video_filter_spline16_detail,
-    "spline36" to R.string.video_filter_spline36_detail,
-    "spline64" to R.string.video_filter_spline64_detail,
-    "sinc" to R.string.video_filter_sinc_detail,
-    "lanczos" to R.string.video_filter_lanczos_detail,
-    "ginseng" to R.string.video_filter_ginseng_detail,
-    "jinc" to R.string.video_filter_jinc_detail,
-    "ewa_lanczos" to R.string.video_filter_ewa_lanczos_detail,
-    "ewa_hanning" to R.string.video_filter_ewa_hanning_detail,
-    "ewa_ginseng" to R.string.video_filter_ewa_ginseng_detail,
-    "ewa_lanczossharp" to R.string.video_filter_ewa_lanczossharp_detail,
-    "ewa_lanczos4sharpest" to R.string.video_filter_ewa_lanczos4sharpest_detail,
-    "ewa_lanczossoft" to R.string.video_filter_ewa_lanczossoft_detail,
-    "haasnsoft" to R.string.video_filter_haasnsoft_detail,
-    "bicubic" to R.string.video_filter_bicubic_detail,
-    "hermite" to R.string.video_filter_hermite_detail,
-    "catmull_rom" to R.string.video_filter_catmull_rom_detail,
-    "mitchell" to R.string.video_filter_mitchell_detail,
-    "robidoux" to R.string.video_filter_robidoux_detail,
-    "robidouxsharp" to R.string.video_filter_robidouxsharp_detail,
-    "ewa_robidoux" to R.string.video_filter_ewa_robidoux_detail,
-    "ewa_robidouxsharp" to R.string.video_filter_ewa_robidouxsharp_detail,
-    "box" to R.string.video_filter_box_detail,
-    "nearest" to R.string.video_filter_nearest_detail,
-    "triangle" to R.string.video_filter_triangle_detail,
-    "gaussian" to R.string.video_filter_gaussian_detail,
-    "bartlett" to R.string.video_filter_bartlett_detail,
-    "cosine" to R.string.video_filter_cosine_detail,
-    "tukey" to R.string.video_filter_tukey_detail,
-    "hamming" to R.string.video_filter_hamming_detail,
-    "quadric" to R.string.video_filter_quadric_detail,
-    "welch" to R.string.video_filter_welch_detail,
-    "kaiser" to R.string.video_filter_kaiser_detail,
-    "blackman" to R.string.video_filter_blackman_detail,
-    "sphinx" to R.string.video_filter_sphinx_detail,
-)
-
 internal data class PlayerPanelChoice(
     val value: String,
     val title: String,
     val detail: String = "",
 )
-
-internal fun MPVActivity.pickVideoScaler(setting: VideoScalerSetting) {
-    val prefs = PreferenceManager.getDefaultSharedPreferences(applicationContext)
-    val selected = prefs.getString(setting.preferenceKey, VIDEO_PROCESSING_DEFAULT_VALUE)
-        .orEmpty()
-    val usingGpuNext = (mpvGetPropertyString("current-vo")?.takeIf { it.isNotBlank() } ?: player.requestedVideoOutput)
-        .trim()
-        .lowercase()
-        .startsWith(MPV_VIEW_VO_GPU_NEXT)
-    val choices = buildList {
-        add(
-            PlayerPanelChoice(
-                VIDEO_PROCESSING_DEFAULT_VALUE,
-                getString(R.string.video_processing_default),
-                getString(R.string.video_processing_default_detail),
-            )
-        )
-        resources.getStringArray(setting.entriesRes).forEach { value ->
-            val unsupportedOnGpuNext = setting != VideoScalerSetting.TEMPORAL &&
-                usingGpuNext &&
-                value in GPU_NEXT_UNSUPPORTED_SPATIAL_SCALERS &&
-                value != selected
-            if (!unsupportedOnGpuNext) {
-                add(
-                    PlayerPanelChoice(
-                        value,
-                        value.videoFilterDisplayName(),
-                        getString(value.videoFilterDetailRes(setting)),
-                    )
-                )
-            }
-        }
-    }
-    openPlayerChoicePanel(
-        eyebrowRes = R.string.drawer_section_processing,
-        titleRes = setting.titleRes,
-        summaryRes = setting.summaryRes,
-        choices = choices,
-        selectedValue = selected,
-    ) { value -> setVideoScaler(setting, value) }
-}
-
-internal fun MPVActivity.pickVideoDebanding() {
-    val prefs = PreferenceManager.getDefaultSharedPreferences(applicationContext)
-    val selected = prefs.getString("video_debanding", VIDEO_PROCESSING_DEFAULT_VALUE).orEmpty()
-    val choices = listOf(
-        PlayerPanelChoice(
-            VIDEO_PROCESSING_DEFAULT_VALUE,
-            getString(R.string.video_processing_disabled),
-            getString(R.string.video_processing_deband_disabled_detail),
-        ),
-        PlayerPanelChoice(
-            "gradfun",
-            getString(R.string.video_processing_deband_cpu),
-            getString(R.string.video_processing_deband_cpu_detail),
-        ),
-        PlayerPanelChoice(
-            "gpu",
-            getString(R.string.video_processing_deband_gpu),
-            getString(R.string.video_processing_deband_gpu_detail),
-        ),
-    )
-    openPlayerChoicePanel(
-        eyebrowRes = R.string.drawer_section_processing,
-        titleRes = R.string.pref_video_debanding_title,
-        summaryRes = R.string.pref_video_debanding_summary,
-        choices = choices,
-        selectedValue = selected,
-    ) { value -> setVideoDebanding(value) }
-}
 
 internal fun MPVActivity.pickVideoDeinterlacing() {
     val prefs = PreferenceManager.getDefaultSharedPreferences(applicationContext)
@@ -158,47 +31,12 @@ internal fun MPVActivity.pickVideoDeinterlacing() {
         )
     }
     openPlayerChoicePanel(
-        eyebrowRes = R.string.drawer_section_processing,
+        eyebrowRes = R.string.drawer_section_video,
         titleRes = R.string.pref_video_deinterlace_title,
         summaryRes = R.string.pref_video_deinterlace_summary,
         choices = choices,
         selectedValue = selected.prefValue,
     ) { value -> setVideoDeinterlace(VideoDeinterlaceMode.fromPref(value)) }
-}
-
-internal fun MPVActivity.pickVideoInterpolation() {
-    val prefs = PreferenceManager.getDefaultSharedPreferences(applicationContext)
-    val enabled = prefs.getBoolean("video_interpolation", false)
-    val sync = prefs.getString("video_sync", getString(R.string.pref_video_interpolation_sync_default))
-        ?: getString(R.string.pref_video_interpolation_sync_default)
-    val selected = if (enabled && sync.startsWith("display-")) sync else VIDEO_PROCESSING_OFF_VALUE
-    val choices = buildList {
-        add(
-            PlayerPanelChoice(
-                VIDEO_PROCESSING_OFF_VALUE,
-                getString(R.string.video_processing_disabled),
-                getString(R.string.video_processing_interpolation_disabled_detail),
-            )
-        )
-        resources.getStringArray(R.array.video_sync)
-            .filter { it.startsWith("display-") }
-            .forEach { mode ->
-                add(
-                    PlayerPanelChoice(
-                        mode,
-                        mode.videoFilterDisplayName(),
-                        getString(mode.interpolationModeDetailRes()),
-                    )
-                )
-            }
-    }
-    openPlayerChoicePanel(
-        eyebrowRes = R.string.drawer_section_processing,
-        titleRes = R.string.pref_video_interpolation_title,
-        summaryRes = R.string.pref_video_interpolation_message,
-        choices = choices,
-        selectedValue = selected,
-    ) { value -> setVideoInterpolation(value) }
 }
 
 internal fun MPVActivity.ensureChoicePanelBinding(): DialogVideoProcessingBinding =
@@ -234,9 +72,7 @@ internal fun MPVActivity.openPlayerChoicePanel(
     @StringRes summaryRes: Int,
     choices: List<PlayerPanelChoice>,
     selectedValue: String,
-    chrome: PlayerDialogChrome = PlayerDialogChrome.HIDE_ALL,
     dismissOnSelection: Boolean = false,
-    refreshFontOnChange: Boolean = false,
     onSelected: (String) -> Unit,
 ) {
     val restore = keepPlaybackForDialog()
@@ -255,7 +91,6 @@ internal fun MPVActivity.openPlayerChoicePanel(
     adapter.submit(
         choices = choices,
         selectedValue = selectedValue,
-        refreshFontOnChange = refreshFontOnChange,
         onSelected = { value ->
             onSelected(value)
             if (dismissOnSelection) dialog.dismiss()
@@ -269,7 +104,7 @@ internal fun MPVActivity.openPlayerChoicePanel(
         reopenDrawerIfPending()
     }
     binding.videoProcessingDoneBtn.setOnClickListener { dialog.dismiss() }
-    showWidePlayerDialog(dialog, VIDEO_PROCESSING_DIALOG_LAYOUT, chrome)
+    showWidePlayerDialog(dialog, VIDEO_PROCESSING_DIALOG_LAYOUT)
     focusInitialChoiceRow(binding.videoProcessingList, choices, selectedValue)
 }
 
@@ -295,18 +130,15 @@ private class PlayerChoicePanelAdapter(
 ) : RecyclerView.Adapter<PlayerChoicePanelAdapter.ChoiceViewHolder>() {
     private var choices: List<PlayerPanelChoice> = emptyList()
     private var currentSelected: String = ""
-    private var refreshFontOnChange: Boolean = false
     private var onSelected: (String) -> Unit = {}
 
     fun submit(
         choices: List<PlayerPanelChoice>,
         selectedValue: String,
-        refreshFontOnChange: Boolean,
         onSelected: (String) -> Unit,
     ) {
         this.choices = choices
         this.currentSelected = selectedValue
-        this.refreshFontOnChange = refreshFontOnChange
         this.onSelected = onSelected
         notifyDataSetChanged()
     }
@@ -330,12 +162,6 @@ private class PlayerChoicePanelAdapter(
         if (previousIndex >= 0 && previousIndex != position) notifyItemChanged(previousIndex)
         if (previousIndex != position) notifyItemChanged(position)
         onSelected(value)
-        if (refreshFontOnChange) {
-            UiFont.applyToViewTree(binding.root)
-            binding.videoProcessingList.setItemViewCacheSize(0)
-            binding.videoProcessingList.setItemViewCacheSize(VIDEO_PROCESSING_LIST_VIEW_CACHE_SIZE)
-            binding.videoProcessingList.recycledViewPool.clear()
-        }
     }
 
     inner class ChoiceViewHolder(
@@ -358,38 +184,6 @@ private class PlayerChoicePanelAdapter(
             itemBinding.optionDetailText.setVisibilityIfChanged(if (hasDetail) View.VISIBLE else View.GONE)
             if (hasDetail) itemBinding.optionDetailText.setTextIfChanged(choice.detail)
             itemBinding.optionCheck.setVisibilityIfChanged(if (selected) View.VISIBLE else View.INVISIBLE)
-            if (refreshFontOnChange) {
-                UiFont.applyToTextView(itemBinding.optionTitleText)
-                if (hasDetail) UiFont.applyToTextView(itemBinding.optionDetailText)
-            }
         }
     }
-}
-
-private fun String.videoFilterDisplayName(): String {
-    return replace('_', ' ').replace('-', ' ').replaceFirstChar { it.uppercase() }
-}
-
-@StringRes
-private fun String.videoFilterDetailRes(setting: VideoScalerSetting): Int {
-    val details = if (setting == VideoScalerSetting.TEMPORAL) {
-        TEMPORAL_FILTER_DETAIL_RES
-    } else {
-        SPATIAL_FILTER_DETAIL_RES
-    }
-    val fallback = if (setting == VideoScalerSetting.TEMPORAL) {
-        R.string.video_filter_temporal_generic_detail
-    } else {
-        R.string.video_filter_generic_detail
-    }
-    return details[this] ?: fallback
-}
-
-@StringRes
-private fun String.interpolationModeDetailRes(): Int = when (this) {
-    "display-resample" -> R.string.video_sync_display_resample_detail
-    "display-resample-vdrop" -> R.string.video_sync_display_resample_vdrop_detail
-    "display-vdrop" -> R.string.video_sync_display_vdrop_detail
-    "display-adrop" -> R.string.video_sync_display_adrop_detail
-    else -> R.string.video_processing_interpolation_mode_detail
 }

@@ -7,56 +7,37 @@ internal fun MPVActivity.updatePlayerTitleOverlay() {
     val title = currentVideoTitle?.trim().orEmpty()
     if (!shouldShowPlayerTitleOverlay(title)) {
         hidePlayerTitleOverlay()
-        if (shouldPrefetchPlayerTitle(title)) {
+        if (!playbackSession.playbackEnded && title.isNotBlank())
             resolvePlayerTitlePresentation(title, prefetchOnly = true)
-        }
         return
     }
 
-    val presentation = resolvePlayerTitlePresentation(title)
     val wasHidden = !binding.playerTitleOverlay.isVisible
-    val contentChanged = bindPlayerTitlePresentation(presentation)
-    val styleChanged = appliedPlayerTitleStyle != playerTitleStyle
-    applyPlayerTitleStyle()
-    if (contentChanged || styleChanged || binding.playerTitlePrimary.maxWidth == Int.MAX_VALUE) {
-        updatePlayerTitleWidth()
-    }
+    val contentChanged = bindPlayerTitlePresentation(resolvePlayerTitlePresentation(title))
     binding.playerTitleOverlay.alpha = 1f
     binding.playerTitleOverlay.setVisibilityIfChanged(View.VISIBLE)
-    syncPlayerTitleCombinedPanel()
     if (wasHidden)
         updatePlayerToastPlacement()
     if (wasHidden || contentChanged)
         schedulePlayerTitleToastPlacement()
 }
 
-private fun MPVActivity.shouldPrefetchPlayerTitle(title: String): Boolean =
-    !playbackSession.playbackEnded && !useAudioUI && showMediaTitle && title.isNotBlank()
+private fun MPVActivity.shouldShowPlayerTitleOverlay(title: String): Boolean =
+    !playbackSession.playbackEnded &&
+        title.isNotBlank() &&
+        !overlayChrome.hasOpenDialog &&
+        (binding.controls.isVisible || shouldShowTitleWhileControlsHidden())
 
-private fun MPVActivity.shouldShowPlayerTitleOverlay(title: String): Boolean {
-    val playbackAllowsTitle =
-        !playbackSession.playbackEnded && !inPictureInPicture() && !isStatsOverlayVisible()
-    val contentAllowsTitle = !useAudioUI && showMediaTitle && title.isNotBlank()
-    val playerAllowsTitle = playbackAllowsTitle && contentAllowsTitle
-    val dialogAllowsTitle =
-        !overlayChrome.hasOpenDialog || playerTextStylePreviewActive
-    val controlsAllowTitle = binding.controls.isVisible || shouldShowTitleWhileControlsHidden()
-    return playerAllowsTitle && dialogAllowsTitle && controlsAllowTitle
-}
-
-internal fun MPVActivity.shouldShowTitleWhileControlsHidden(): Boolean {
-    val playbackAllowsTitle =
-        !playbackSession.playbackEnded && !inPictureInPicture() && !isStatsOverlayVisible()
-    val pausedTitleEnabled = showTitleOnPause && psc.pause && !decoderFallback.hi10pFallbackResumeAfter
-    val dialogAllowsTitle =
-        !overlayChrome.hasOpenDialog || playerTextStylePreviewActive
-    return playbackAllowsTitle && pausedTitleEnabled && dialogAllowsTitle
-}
+internal fun MPVActivity.shouldShowTitleWhileControlsHidden(): Boolean =
+    !playbackSession.playbackEnded &&
+        showTitleOnPause &&
+        psc.pause &&
+        !decoderFallback.hi10pFallbackResumeAfter &&
+        !overlayChrome.hasOpenDialog
 
 private fun MPVActivity.hidePlayerTitleOverlay() {
     val wasVisible = binding.playerTitleOverlay.isVisible
     binding.playerTitleOverlay.setVisibilityIfChanged(View.GONE)
-    syncPlayerTitleCombinedPanel()
     if (wasVisible)
         updatePlayerToastPlacement()
 }
@@ -67,7 +48,6 @@ private fun MPVActivity.resolvePlayerTitlePresentation(
 ): PlayerTitlePresentation = tmdbTitleController.resolveInputs(
     inputs = OverlayTitleInputs(
         display = title,
-        source = currentPlayerTitleSource,
         media = psc.meta.mediaTitle,
         filename = currentFileName,
     ),
@@ -77,7 +57,6 @@ private fun MPVActivity.resolvePlayerTitlePresentation(
 
 internal data class OverlayTitleInputs(
     val display: String,
-    val source: String?,
     val media: String?,
     val filename: String?,
 )
@@ -94,27 +73,28 @@ internal class OverlayTitleCache {
     }
 }
 
-private fun MPVActivity.bindPlayerTitlePresentation(
-    presentation: PlayerTitlePresentation,
-): Boolean {
-    binding.playerTitleOverlay.setTag(R.id.player_title_presentation, presentation)
-    val (season, episodeNumber) = playerTitleMetadataText(presentation)
-    val contentChanged = playerTitleContentChanged(presentation, season, episodeNumber)
-    binding.playerTitleSeason.setTextIfChanged(season)
-    binding.playerTitleEpisodeNumber.setTextIfChanged(episodeNumber)
-    binding.playerTitlePrimary.setTextIfChanged(presentation.title)
-    binding.playerTitleSecondary.setTextIfChanged(presentation.episodeTitle)
-    return contentChanged
+private fun MPVActivity.bindPlayerTitlePresentation(presentation: PlayerTitlePresentation): Boolean {
+    val season = presentation.season?.let { getString(R.string.player_title_season, it) }
+    val episode = presentation.episode?.let { getString(R.string.player_title_episode_number, it) }
+    val texts = listOf(
+        binding.playerTitleSeason to season,
+        binding.playerTitleEpisodeNumber to episode,
+        binding.playerTitlePrimary to presentation.title,
+        binding.playerTitleSecondary to presentation.episodeTitle,
+    )
+    val changed = texts.any { (view, text) -> view.text.toString() != text.orEmpty() }
+    texts.forEach { (view, text) ->
+        view.setTextIfChanged(text)
+        view.setVisibilityIfChanged(if (text.isNullOrBlank()) View.GONE else View.VISIBLE)
+    }
+    binding.playerTitleContextSeparator.setVisibilityIfChanged(
+        if (season != null && episode != null) View.VISIBLE else View.GONE,
+    )
+    binding.playerTitleContextRow.setVisibilityIfChanged(
+        if (season != null || episode != null) View.VISIBLE else View.GONE,
+    )
+    return changed
 }
-
-private fun MPVActivity.playerTitleContentChanged(
-    presentation: PlayerTitlePresentation,
-    season: String?,
-    episodeNumber: String?,
-): Boolean = binding.playerTitleSeason.text.toString() != season.orEmpty() ||
-    binding.playerTitleEpisodeNumber.text.toString() != episodeNumber.orEmpty() ||
-    binding.playerTitlePrimary.text.toString() != presentation.title ||
-    binding.playerTitleSecondary.text.toString() != presentation.episodeTitle.orEmpty()
 
 private fun MPVActivity.schedulePlayerTitleToastPlacement() {
     binding.playerTitleOverlay.post {

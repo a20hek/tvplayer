@@ -21,15 +21,11 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.PreferenceViewHolder
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import app.mpvnova.player.AppearanceTheme
-import app.mpvnova.player.OutlinedButton
-import app.mpvnova.player.OutlinedTextView
 import app.mpvnova.player.R
 import app.mpvnova.player.StableScrollbarMetrics
 import app.mpvnova.player.StableScrollbarMetricsProvider
 import app.mpvnova.player.TvScrollbars
 import app.mpvnova.player.TvWeightedLinearLayoutManager
-import app.mpvnova.player.UiFont
 
 internal class VerticalSpaceDecoration(private val verticalSpace: Int) : RecyclerView.ItemDecoration() {
     override fun getItemOffsets(
@@ -154,11 +150,9 @@ internal class StyledPreferenceAdapter(
             }
             title.setTextSize(TypedValue.COMPLEX_UNIT_SP, PREF_TITLE_TEXT_SP)
             title.setTypeface(title.typeface, Typeface.BOLD)
-            UiFont.applyToTextView(title)
         }
         itemView.findViewById<TextView>(android.R.id.summary)?.let { summary ->
             summary.setTextSize(TypedValue.COMPLEX_UNIT_SP, PREF_SUMMARY_TEXT_SP)
-            UiFont.applyToTextView(summary)
         }
     }
 
@@ -341,8 +335,6 @@ internal fun PreferenceFragmentCompat.showStyledMultiSelectListPreferenceDialog(
 }
 
 private fun View.applyPreferenceTextTreatment() {
-    UiFont.applyToViewTree(this)
-    AppearanceTheme.applyTextPaletteToViewTree(this)
 }
 
 private fun PreferenceFragmentCompat.dp(value: Int): Int = TypedValue.applyDimension(

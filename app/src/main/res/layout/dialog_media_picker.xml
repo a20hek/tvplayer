@@ -30,7 +30,7 @@
             style="@style/MpvTv.TextSmallCaps"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/mpv_activity"
+            android:text="@string/app_name"
             android:textColor="?attr/mpvAccentHot" />
 
         <TextView
@@ -137,12 +137,6 @@
                     android:orientation="vertical"
                     android:paddingEnd="10dp"
                     android:paddingStart="0dp">
-
-                    <ViewStub
-                        android:id="@+id/audioFiltersStub"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout="@layout/dialog_media_picker_audio_filters" />
 
                     <ViewStub
                         android:id="@+id/subFiltersStub"

@@ -1,7 +1,6 @@
 package app.mpvnova.player
 
 import android.content.SharedPreferences
-import org.json.JSONObject
 
 internal fun SharedPreferences.getStringIfTyped(key: String): String? = try {
     getString(key, null)
@@ -9,5 +8,4 @@ internal fun SharedPreferences.getStringIfTyped(key: String): String? = try {
     null
 }
 
-internal fun JSONObject.nullableString(key: String): String? =
-    optString(key).takeIf { has(key) && it.isNotEmpty() }
+internal fun String?.trimmedOrNull(): String? = this?.trim()?.takeIf { it.isNotEmpty() }

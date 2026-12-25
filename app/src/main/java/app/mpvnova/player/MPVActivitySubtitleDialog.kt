@@ -2,7 +2,6 @@ package app.mpvnova.player
 
 import android.view.LayoutInflater
 import androidx.appcompat.app.AlertDialog
-import androidx.preference.PreferenceManager.getDefaultSharedPreferences
 import kotlin.math.roundToLong
 
 internal fun MPVActivity.configureSubPickerCallbacks(
@@ -10,24 +9,15 @@ internal fun MPVActivity.configureSubPickerCallbacks(
     dismissDialog: () -> Unit
 ) {
     impl.onItemClick = { index -> handleSubPickerItemClick(impl, index, dismissDialog) }
-    impl.onSubPresetAdjust = { delta ->
-        val presetName = cycleSubtitleStylePreset(delta)
-        MediaPickerDialog.SubPresetState(
-            presetName = presetName,
-            subStyleStateText = subtitleStyleToggleText(),
-        )
-    }
     impl.onSubScaleAdjust = { delta -> adjustSubScale(delta) }
     impl.onSubPosAdjust = { delta -> adjustSubPos(delta) }
     impl.onSecondaryPosAdjust = { delta -> adjustSecondaryPos(delta) }
-    impl.onSubWidthAdjust = { delta -> adjustSubWidth(delta) }
     impl.onSecondarySubAdjust = { delta -> handleSecondarySubAdjust(impl, delta) }
     impl.onSecondarySubSwap = {
         swapPrimaryAndSecondarySub()
         impl.updateItems(buildSubItems())
     }
     impl.onSubFilterStatesRefresh = { currentSubFilterStates() }
-    impl.onPersistSubClick = { togglePersistSubFilters() }
 }
 
 private fun MPVActivity.handleSubPickerItemClick(
@@ -51,18 +41,6 @@ private fun MPVActivity.handleSecondarySubAdjust(
     return state
 }
 
-private fun MPVActivity.togglePersistSubFilters() {
-    subtitleState.persistSubFilters = !subtitleState.persistSubFilters
-    if (subtitleState.persistSubFilters) {
-        saveUserTrackPick("sub", psc.sid)
-    }
-    writeSettings()
-    showToast(
-        getString(R.string.pref_persist_sub_filters_title),
-        getString(if (subtitleState.persistSubFilters) R.string.status_on else R.string.status_off)
-    )
-}
-
 internal fun MPVActivity.createSubPickerDialog(
     impl: MediaPickerDialog,
     restore: StateRestoreCallback,
@@ -84,7 +62,6 @@ private fun MPVActivity.subPickerOptions(
     delayValue: String,
     autoFocusInitialSelection: Boolean,
 ): MediaPickerDialog.Options {
-    val presets = loadSubtitleStylePresets(getDefaultSharedPreferences(applicationContext))
     return MediaPickerDialog.Options(
         title = getString(R.string.dialog_title_subs),
         items = buildSubItems(),
@@ -94,12 +71,7 @@ private fun MPVActivity.subPickerOptions(
         initialSubScaleState = currentSubScaleState(),
         initialSubPosState = currentSubPosState(),
         initialSecondaryPosState = currentSecondaryPosState(),
-        initialSubWidthState = currentSubWidthState(),
         initialSecondarySubState = currentSecondarySubState(),
-        persistSubFiltersOn = subtitleState.persistSubFilters,
-        subStyleStateText = subtitleStyleToggleText(),
-        showSubPresetCycler = presets.isNotEmpty(),
-        initialSubPresetName = currentSubtitleStylePresetName(presets),
         showOnlineSubtitleSearch = SubtitleProviderSettings.isAnyProviderAvailable(this),
         showOnlineSubtitleDownloads = openSubtitles.hasDownloads,
         autoFocusInitialSelection = autoFocusInitialSelection,
@@ -123,11 +95,3 @@ internal fun MPVActivity.refreshSubPickerAfterTrackChange(tracksChanged: Boolean
         picker.focusInitialSelection()
     }
 }
-
-private fun MPVActivity.subtitleStyleToggleText(): String = getString(
-    when {
-        subtitleState.subStylePreservingCompanionTrack -> R.string.sub_style_original_auto
-        subtitleState.customSubStyleEnabled -> R.string.status_on
-        else -> R.string.status_off
-    }
-)

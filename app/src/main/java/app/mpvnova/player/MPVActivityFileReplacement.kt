@@ -1,31 +1,31 @@
 package app.mpvnova.player
 
 import android.content.Intent
+import java.io.File
 
-internal fun MPVActivity.applyNewIntentReplacement(
-    intent: Intent,
-    filepath: String,
-    nextResumeSource: String?,
-) = synchronized(playbackSession.fileReplacementLock) {
-    // Do not save the same outgoing snapshot under an unplayed intermediate intent.
-    val replacementWasPending = playbackSession.suppressEndFileFinishForReplace
-    if (!replacementWasPending) saveResumePosition()
-    playbackSession.fileReplacementGeneration++
-    playbackSession.suppressEndFileFinishForReplace = true
-    playbackSession.pendingReplacementEntryId = null
-    playbackSession.currentResumeSource = nextResumeSource
-    prepareMediaTitleFromIntent(intent, filepath)
-    parseIntentExtras(intent.extras)
+internal fun MPVActivity.handleNewIntent(intent: Intent) {
+    val file = playableFileFrom(intent) ?: return
+    synchronized(playbackSession.fileReplacementLock) {
+        // Store the outgoing file once, not again under an intent that never got to play.
+        if (!playbackSession.suppressEndFileFinishForReplace) closePlaybackProgress()
+        playbackSession.fileReplacementGeneration++
+        playbackSession.suppressEndFileFinishForReplace = true
+        playbackSession.pendingReplacementEntryId = null
+        prepareStartPosition(intent)
+    }
+    applySavedSubtitleDefaults()
+    applySavedDelayDefaults()
+    prepareDecoderForFileLoad(file.path)
+    loadReplacementFile(file)
 }
 
-internal fun MPVActivity.loadReplacementFile(sourceIntent: Intent, filepath: String) =
+private fun MPVActivity.loadReplacementFile(file: File) =
     synchronized(playbackSession.fileReplacementLock) {
         player.clearPendingPlayFile()
-        prepareLocalAutoNext(filepath)
+        prepareLocalAutoNext(file)
         applyPreLoadResumePlaybackPolicy()
         // Read the command result atomically, before redirects can change the playlist.
-        playbackSession.pendingReplacementEntryId = mpvLoadReplacementFile(filepath)
-        appendNetworkAutoNextQueue(sourceIntent)
+        playbackSession.pendingReplacementEntryId = mpvLoadReplacementFile(file.path)
     }
 
 internal fun MPVActivity.shouldHandleMpvStartFile(entryId: Long?): Boolean =

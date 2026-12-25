@@ -16,11 +16,7 @@ internal class PlayerDialogCache {
     var subtitlePickerDialog: MediaPickerDialog? = null
     var decoderPickerDialog: MediaPickerDialog? = null
     var preferredDecoderPickerDialog: MediaPickerDialog? = null
-    var subtitleStyleDialog: SubtitleStyleDialog? = null
     var playlistDialog: PlaylistDialog? = null
-    val videoAdjustmentDialogs = mutableMapOf<String, VideoAdjustmentDialog>()
-    var playerBrightnessDialog: VideoAdjustmentDialog? = null
-    var cachedActiveFilterColor: Int? = null
     var panelsPrewarmScheduled = false
     var panelsPrewarmGeneration = 0
 
@@ -38,10 +34,6 @@ internal class PlayerDialogCache {
         subtitlePickerDialog = null
         decoderPickerDialog = null
         preferredDecoderPickerDialog = null
-        subtitleStyleDialog = null
         playlistDialog = null
-        videoAdjustmentDialogs.clear()
-        playerBrightnessDialog = null
-        cachedActiveFilterColor = null
     }
 }

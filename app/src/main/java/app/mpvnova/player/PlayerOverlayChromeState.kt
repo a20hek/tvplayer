@@ -39,8 +39,6 @@ internal class PlayerOverlayChromeState(
     var drawerReopenScheduled = false
     var currentDrawerDialog: AlertDialog? = null
     var trackPanelChildTransition = false
-    var subtitleStyleReturnAction: (() -> Unit)? = null
-    var subtitleStyleNavigationPending = false
 
     val hasOpenDialog: Boolean
         get() = playerDialogStack.any { it.isShowing }
@@ -72,18 +70,6 @@ internal class PlayerOverlayChromeState(
         overlayToastSolid = null
     }
 
-    fun dismissAllForScreensaver() {
-        drawerReopenPending = false
-        drawerReopenScheduled = false
-        dismissOverlayToastDialog()
-        playerToastHiding = false
-        playerToastTargetX = null
-        playerToastTargetY = null
-        playerDialogStack.toList().forEach { it.dismiss() }
-        playerDialogStack.clear()
-        topPlayerDialog = null
-    }
-
     fun onDestroy(fadeHandler: Handler) {
         fadeHandler.removeCallbacks(playerToastHideRunnable)
         overlayToastHideRunnable?.let(fadeHandler::removeCallbacks)
@@ -97,6 +83,5 @@ internal class PlayerOverlayChromeState(
         topPlayerDialog = null
         currentDrawerDialog = null
         playerChromeSnapshot = null
-        subtitleStyleReturnAction = null
     }
 }

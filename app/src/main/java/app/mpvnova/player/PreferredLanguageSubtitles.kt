@@ -1,20 +1,10 @@
 package app.mpvnova.player
 
-import android.content.SharedPreferences
 import androidx.preference.PreferenceManager.getDefaultSharedPreferences
 import java.util.Locale
 import java.util.MissingResourceException
 
 internal const val PREF_LIMIT_PREFERRED_LANGUAGE_SUBTITLES = "limit_preferred_language_subtitles"
-
-internal fun SharedPreferences.migratePreferredSubtitleOptIn() = synchronized(this) {
-    if (!getBoolean(PREF_SUBTITLE_OPT_IN_RESET, false)) {
-        edit().putBoolean(PREF_LIMIT_PREFERRED_LANGUAGE_SUBTITLES, false)
-            .putBoolean(PREF_SUBTITLE_OPT_IN_RESET, true).apply()
-    }
-}
-
-private const val PREF_SUBTITLE_OPT_IN_RESET = "preferred_subtitles_opt_in_reset_v1"
 
 // Run once at file load, after restoring audio. Never fight a later manual subtitle selection.
 @Suppress("ReturnCount") // Disabled policy and non-preferred audio keep the existing behavior.

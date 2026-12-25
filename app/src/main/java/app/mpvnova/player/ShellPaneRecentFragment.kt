@@ -16,6 +16,7 @@ import app.mpvnova.player.databinding.ShellPaneRecentBinding
 import app.mpvnova.player.preferences.SettingsChoiceItem
 import app.mpvnova.player.preferences.showSettingsChoiceDialog
 import app.mpvnova.player.preferences.showSettingsConfirmationDialog
+import java.io.File
 
 internal interface ShellFocusablePane {
     fun focusFirstPaneTarget(): Boolean
@@ -59,7 +60,6 @@ internal class ShellPaneRecentFragment :
         }
         binding.shellRecentClearBtn.onFocusChangeListener = focusNotifier
         binding.shellRecentEmptyStorageBtn.onFocusChangeListener = focusNotifier
-        binding.shellRecentEmptyUrlBtn.onFocusChangeListener = focusNotifier
 
         binding.shellRecentClearBtn.setOnClickListener { confirmClearAll() }
         binding.shellRecentClearBtn.setOnKeyListener { _, keyCode, event ->
@@ -90,23 +90,6 @@ internal class ShellPaneRecentFragment :
                 }
                 KeyEvent.KEYCODE_DPAD_UP -> (activity as? MainActivity)?.isCompactLayout() != true
                 KeyEvent.KEYCODE_DPAD_DOWN -> true
-                else -> false
-            }
-        }
-        binding.shellRecentEmptyUrlBtn.setOnClickListener {
-            (activity as? MainActivity)?.navigateToMainSection(MainSection.OPEN_URL, enterPane = true)
-        }
-        binding.shellRecentEmptyUrlBtn.setOnKeyListener { _, keyCode, event ->
-            if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
-            when (keyCode) {
-                KeyEvent.KEYCODE_DPAD_LEFT -> {
-                    binding.shellRecentEmptyStorageBtn.requestFocus()
-                    true
-                }
-                KeyEvent.KEYCODE_DPAD_UP -> (activity as? MainActivity)?.isCompactLayout() != true
-                KeyEvent.KEYCODE_DPAD_DOWN,
-                KeyEvent.KEYCODE_DPAD_RIGHT,
-                -> true
                 else -> false
             }
         }
@@ -204,35 +187,19 @@ internal class ShellPaneRecentFragment :
         if (isLaunching) return
         val host = activity as? MainActivity ?: return
         isLaunching = true
-        verifyRecentTargetPlayableAsync(host, item) { playable ->
-            if (!isAdded || host.isFinishing || host.isDestroyed) {
-                isLaunching = false
-                return@verifyRecentTargetPlayableAsync
-            }
-            if (playable) {
-                ShellPlaybackLauncher.launchRecentItem(
-                    context = host,
-                    item = item,
-                    playFromStart = playFromStart,
-                    onUnavailable = { isLaunching = false },
-                ) { intent ->
-                    if (!isAdded || host.isFinishing || host.isDestroyed) {
-                        isLaunching = false
-                        return@launchRecentItem
-                    }
-                    host.launchPlayerIntent(intent)
-                }
-            } else {
-                isLaunching = false
-                Toast.makeText(host, R.string.shell_recent_unavailable, Toast.LENGTH_SHORT).show()
-                showSettingsConfirmationDialog(
-                    title = getString(R.string.shell_recent_remove_unavailable_title),
-                    message = getString(R.string.shell_recent_remove_unavailable_message),
-                    confirmText = getString(R.string.shell_recent_remove),
-                ) {
-                    removeItem(item)
-                }
-            }
+        val file = File(item.path)
+        if (file.isFile) {
+            host.launchPlayer(file, playFromStart)
+            return
+        }
+        isLaunching = false
+        Toast.makeText(host, R.string.shell_recent_unavailable, Toast.LENGTH_SHORT).show()
+        showSettingsConfirmationDialog(
+            title = getString(R.string.shell_recent_remove_unavailable_title),
+            message = getString(R.string.shell_recent_remove_unavailable_message),
+            confirmText = getString(R.string.shell_recent_remove),
+        ) {
+            removeItem(item)
         }
     }
 
@@ -253,11 +220,11 @@ internal class ShellPaneRecentFragment :
 
     private fun removeItem(item: RecentHistoryItem) {
         val context = context ?: return
-        val removedIndex = items.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
-        RecentHistoryStore.removeAsync(context, item.id, clearWatchProgress = true) { remaining ->
+        val removedIndex = items.indexOfFirst { it.path == item.path }.coerceAtLeast(0)
+        RecentHistoryStore.removeAsync(context, item.path, clearWatchProgress = true) { remaining ->
             if (!isAdded || _binding == null) return@removeAsync
             val hadPaneFocus = (activity as? MainActivity)?.isSettingsPaneFocused == true
-            val currentIndex = items.indexOfFirst { it.id == item.id }
+            val currentIndex = items.indexOfFirst { it.path == item.path }
             val singleRemoved = currentIndex >= 0 && remaining.size == items.size - 1
             if (remaining.isNotEmpty() && hadPaneFocus) {
                 // Park focus invisibly on the body container so detaching the row never flashes "Clear".
@@ -296,7 +263,7 @@ internal class ShellPaneRecentFragment :
             confirmText = getString(R.string.dialog_clear_all),
         ) {
             val context = context ?: return@showSettingsConfirmationDialog
-            RecentHistoryStore.clearAllAsync(context, clearWatchProgress = true) {
+            RecentHistoryStore.clearAllAsync(context) {
                 if (!isAdded || _binding == null) return@clearAllAsync
                 items = emptyList()
                 renderItems()
@@ -352,7 +319,7 @@ internal class ShellPaneRecentFragment :
 
         override fun getItemCount(): Int = entries.size
 
-        override fun getItemId(position: Int): Long = entries[position].id.hashCode().toLong()
+        override fun getItemId(position: Int): Long = entries[position].path.hashCode().toLong()
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
             val view = LayoutInflater.from(parent.context)

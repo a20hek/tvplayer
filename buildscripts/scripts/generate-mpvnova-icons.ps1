@@ -5,7 +5,6 @@ $ErrorActionPreference = "Stop"
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 $resRoot = Join-Path $repoRoot "app\src\main\res"
 $drawableRoot = Join-Path $resRoot "drawable-nodpi"
-$fastlaneImageRoot = Join-Path $repoRoot "fastlane\metadata\android\en-US\images"
 $buildRoot = Join-Path $repoRoot "build\icon-render"
 $iconSizes = @{
     "mdpi" = 48
@@ -15,8 +14,6 @@ $iconSizes = @{
     "xxxhdpi" = 192
 }
 $tvBannerPath = Join-Path $resRoot "mipmap-xhdpi\ic_banner.png"
-$storeIconPath = Join-Path $fastlaneImageRoot "icon.png"
-$storeBannerPath = Join-Path $fastlaneImageRoot "tvBanner.png"
 
 function Get-SourceSvgPath {
     $candidates = @(
@@ -345,7 +342,6 @@ $foregroundBitmap = New-AlphaBitmap -BlackRenderPath $blackPngPath -WhiteRenderP
 $monochromeBitmap = New-MonochromeBitmap -SourceBitmap $foregroundBitmap
 $iconBitmap = New-IconBitmap -ForegroundBitmap $foregroundBitmap
 $bannerBitmap = New-BannerBitmap -ForegroundBitmap $foregroundBitmap
-$storeBannerBitmap = New-BannerBitmap -ForegroundBitmap $foregroundBitmap -Width 1280 -Height 720 -HorizontalPadding 208.0 -VerticalPadding 136.0
 
 foreach ($density in $iconSizes.Keys) {
     $size = $iconSizes[$density]
@@ -356,11 +352,8 @@ $drawableSize = 768
 Save-ScaledBitmap -SourceBitmap $foregroundBitmap -Size $drawableSize -Destination (Join-Path $drawableRoot "mpv_logo.png")
 Save-ScaledBitmap -SourceBitmap $monochromeBitmap -Size $drawableSize -Destination (Join-Path $drawableRoot "mpv_monochrome.png")
 $bannerBitmap.Save($tvBannerPath, [System.Drawing.Imaging.ImageFormat]::Png)
-Save-ScaledBitmap -SourceBitmap $iconBitmap -Size 512 -Destination $storeIconPath
-$storeBannerBitmap.Save($storeBannerPath, [System.Drawing.Imaging.ImageFormat]::Png)
 
 $foregroundBitmap.Dispose()
 $monochromeBitmap.Dispose()
 $iconBitmap.Dispose()
 $bannerBitmap.Dispose()
-$storeBannerBitmap.Dispose()

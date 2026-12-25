@@ -18,7 +18,7 @@
     <FrameLayout
         android:layout_width="44dp"
         android:layout_height="44dp"
-        android:background="@drawable/bg_pill_purple">
+        android:background="@drawable/bg_pill">
 
         <ImageView
             android:id="@+id/item_icon"
@@ -30,7 +30,7 @@
             android:adjustViewBounds="true"
             android:scaleType="fitCenter"
             android:visibility="visible"
-            app:srcCompat="@drawable/ic_network_folder"
+            app:srcCompat="@drawable/ic_folder"
             app:tint="@color/tv_text" />
     </FrameLayout>
 

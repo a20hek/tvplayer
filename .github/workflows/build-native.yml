@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arch: ${{ fromJSON(inputs.architecture == 'arm64' && '["arm64"]' || '["armv7l", "arm64", "x86", "x86_64"]') }}
+        arch: ${{ fromJSON(inputs.architecture == 'arm64' && '["arm64"]' || '["armv7l", "arm64"]') }}
     steps:
       - uses: actions/checkout@v6
 
@@ -73,14 +73,6 @@ jobs:
             ndk-build -C app/src/main -j$(nproc) \
               PREFIX64="$prefix/arm64" \
               APP_ABI=arm64-v8a
-          elif [ "$arch" = "x86" ]; then
-            ndk-build -C app/src/main -j$(nproc) \
-              PREFIX_X86="$prefix/x86" \
-              APP_ABI=x86
-          elif [ "$arch" = "x86_64" ]; then
-            ndk-build -C app/src/main -j$(nproc) \
-              PREFIX_X64="$prefix/x86_64" \
-              APP_ABI=x86_64
           fi
 
       - name: Verify subtitle assembly (${{ matrix.arch }})
@@ -126,8 +118,6 @@ jobs:
 
           if [ "$arch" = "armv7l" ]; then abi="armeabi-v7a"
           elif [ "$arch" = "arm64" ]; then abi="arm64-v8a"
-          elif [ "$arch" = "x86" ]; then abi="x86"
-          elif [ "$arch" = "x86_64" ]; then abi="x86_64"
           fi
 
           cp buildscripts/prefix/$arch/lib/*.so collected/
@@ -154,7 +144,7 @@ jobs:
           echo "ELF dynamic checks passed (${{ matrix.arch }})"
 
       - name: Verify 16 KB ELF and RELRO alignment (${{ matrix.arch }})
-        if: matrix.arch == 'arm64' || matrix.arch == 'x86_64'
+        if: matrix.arch == 'arm64'
         run: |
           NDK_DIR=$(echo buildscripts/sdk/android-ndk-*)
           readelf="$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
@@ -196,16 +186,14 @@ jobs:
 
       - name: Organize by ABI
         run: |
-          mkdir -p jniLibs/armeabi-v7a jniLibs/arm64-v8a jniLibs/x86 jniLibs/x86_64
+          mkdir -p jniLibs/armeabi-v7a jniLibs/arm64-v8a
           cp all-libs/native-libs-armv7l/*.so jniLibs/armeabi-v7a/
           cp all-libs/native-libs-arm64/*.so jniLibs/arm64-v8a/
-          cp all-libs/native-libs-x86/*.so jniLibs/x86/
-          cp all-libs/native-libs-x86_64/*.so jniLibs/x86_64/
 
       - name: Upload combined jniLibs
         uses: actions/upload-artifact@v7
         with:
-          name: jniLibs-all-abis
+          name: jniLibs
           path: jniLibs/
 
       - uses: actions/setup-java@v5

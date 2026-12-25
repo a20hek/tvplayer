@@ -1,5 +1,6 @@
 package app.mpvnova.player
 
+import android.graphics.Typeface
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -86,7 +87,7 @@ internal class OptionPickerDialog(
                 optionDetailText.setVisibilityIfChanged(if (hasDetail) View.VISIBLE else View.GONE)
                 if (hasDetail) optionDetailText.setTextIfChanged(item.detail)
                 optionCheck.setVisibilityIfChanged(if (item.selected) View.VISIBLE else View.GONE)
-                UiFont.applyWeight(optionTitleText, bold = item.selected)
+                optionTitleText.setTypeface(null, if (item.selected) Typeface.BOLD else Typeface.NORMAL)
             }
         }
 

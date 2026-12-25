@@ -3,16 +3,12 @@ package app.mpvnova.player
 enum class MainSection(val prefValue: String) {
     RECENT("recent"),
     STORAGE("storage"),
-    NETWORK("network"),
-    OPEN_URL("open_url"),
     SETTINGS("settings");
 
     companion object {
         fun fromStartupTarget(target: StartupTabTarget): MainSection = when (target) {
             StartupTabTarget.RECENT -> RECENT
             StartupTabTarget.STORAGE -> STORAGE
-            StartupTabTarget.NETWORK -> NETWORK
-            StartupTabTarget.OPEN_URL -> OPEN_URL
             StartupTabTarget.SETTINGS -> SETTINGS
         }
     }
@@ -21,18 +17,11 @@ enum class MainSection(val prefValue: String) {
 enum class FocusZone { RAIL, PANE }
 
 enum class SettingsCategory(val index: Int) {
-    APPEARANCE(0),
-    GENERAL(1),
-    VIDEO(2),
-    NETWORK(3),
-    PLAYER_UI(4),
-    DEVELOPER(5),
-    ADVANCED(6),
-    SUPPORT_DIAGNOSTICS(7),
-    APP_UPDATES(8),
-    RELEASE_NOTES_HISTORY(9),
-    SUPPORT_MPVNOVA(10),
-    ABOUT_MPVNOVA(11);
+    GENERAL(0),
+    VIDEO(1),
+    PLAYER_UI(2),
+    ADVANCED(3),
+    ABOUT(4);
 
     companion object {
         fun fromIndexOrNull(index: Int): SettingsCategory? =
@@ -57,73 +46,12 @@ enum class StorageSortMode(val prefValue: String) {
     }
 }
 
-enum class StorageFilterMode(val prefValue: String) {
-    ALL("all"),
-    VIDEO("video"),
-    AUDIO("audio"),
-    MEDIA("media");
-
-    fun next(): StorageFilterMode = when (this) {
-        ALL -> VIDEO
-        VIDEO -> AUDIO
-        AUDIO -> MEDIA
-        MEDIA -> ALL
-    }
-
-    fun labelRes(): Int = when (this) {
-        ALL -> R.string.shell_filter_all
-        VIDEO -> R.string.shell_filter_video
-        AUDIO -> R.string.shell_filter_audio
-        MEDIA -> R.string.shell_filter_media
-    }
-
-    fun matchesExtension(ext: String): Boolean = when (this) {
-        ALL -> true
-        VIDEO -> ext in Utils.VIDEO_EXTENSIONS
-        AUDIO -> ext in Utils.AUDIO_EXTENSIONS
-        MEDIA -> ext in Utils.MEDIA_EXTENSIONS
-    }
-
-    fun toFileFilter(): java.io.FileFilter? = if (this == ALL) {
-        null
-    } else {
-        java.io.FileFilter { file ->
-            file.isDirectory || matchesExtension(file.extension.lowercase())
-        }
-    }
-
-    companion object {
-        const val PREF_KEY = "storage_file_filter_mode"
-        const val LEGACY_BOOLEAN_KEY = "MainActivity_filter_state"
-
-        fun readFromPrefs(prefs: android.content.SharedPreferences): StorageFilterMode {
-            val saved = prefs.getString(PREF_KEY, null)
-            if (saved != null) {
-                return fromPrefValueOrDefault(saved)
-            }
-            return if (prefs.getBoolean(LEGACY_BOOLEAN_KEY, false)) MEDIA else ALL
-        }
-
-        fun fromPrefValueOrDefault(value: String?): StorageFilterMode =
-            entries.firstOrNull { it.prefValue == value } ?: ALL
-
-        fun writeToPrefs(prefs: android.content.SharedPreferences, mode: StorageFilterMode) {
-            prefs.edit()
-                .putString(PREF_KEY, mode.prefValue)
-                .putBoolean(LEGACY_BOOLEAN_KEY, mode != ALL)
-                .apply()
-        }
-    }
-}
-
 data class ShellUiState(
     val mainSection: MainSection = MainSection.RECENT,
     val activeSettingsCategory: SettingsCategory? = null,
     val focusZone: FocusZone = FocusZone.RAIL,
     val settingsSubFragmentDepth: Int = 0,
     val storageDirectoryDepth: Int = 0,
-    val networkServerActive: Boolean = false,
-    val networkDirectoryDepth: Int = 0,
 )
 
 enum class ShellNavAction {
@@ -141,8 +69,6 @@ sealed interface ShellEffect {
     data object PopSettingsSubScreen : ShellEffect
     data class CloseSettingsCategory(val closedCategory: SettingsCategory) : ShellEffect
     data object StorageGoUp : ShellEffect
-    data object NetworkGoUp : ShellEffect
-    data object CloseNetworkServer : ShellEffect
     data class PersistLastUsedMainTab(val section: MainSection) : ShellEffect
 }
 
@@ -185,8 +111,6 @@ object ShellNavigationState {
             focusZone = if (enter) FocusZone.PANE else FocusZone.RAIL,
             settingsSubFragmentDepth = state.settingsSubFragmentDepth,
             storageDirectoryDepth = if (sectionChanged) 0 else state.storageDirectoryDepth,
-            networkServerActive = if (sectionChanged) false else state.networkServerActive,
-            networkDirectoryDepth = if (sectionChanged) 0 else state.networkDirectoryDepth,
         )
         return ShellTransition(nextState, persistEffect)
     }
@@ -233,15 +157,6 @@ object ShellNavigationState {
     fun withStorageDirectoryDepth(state: ShellUiState, depth: Int): ShellUiState =
         state.copy(storageDirectoryDepth = depth.coerceAtLeast(0))
 
-    fun withNetworkBrowserState(
-        state: ShellUiState,
-        active: Boolean,
-        depth: Int = 0,
-    ): ShellUiState = state.copy(
-        networkServerActive = active,
-        networkDirectoryDepth = if (active) depth.coerceAtLeast(0) else 0,
-    )
-
     private fun reduceMainRail(state: ShellUiState, action: ShellNavAction): ShellTransition {
         val sections = MainSection.entries
         return when (action) {
@@ -284,18 +199,6 @@ object ShellNavigationState {
                 state.copy(storageDirectoryDepth = state.storageDirectoryDepth - 1),
                 ShellEffect.StorageGoUp,
             )
-        state.mainSection == MainSection.NETWORK && state.networkServerActive ->
-            if (state.networkDirectoryDepth > 0) {
-                ShellTransition(
-                    state.copy(networkDirectoryDepth = state.networkDirectoryDepth - 1),
-                    ShellEffect.NetworkGoUp,
-                )
-            } else {
-                ShellTransition(
-                    state.copy(networkServerActive = false, networkDirectoryDepth = 0),
-                    ShellEffect.CloseNetworkServer,
-                )
-            }
         else -> ShellTransition(returnToRail(state))
     }
 

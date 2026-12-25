@@ -1,6 +1,5 @@
 package app.mpvnova.player
 
-import android.os.SystemClock
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 
@@ -84,14 +83,14 @@ internal class MpvActivityEventObserver(private val activity: MPVActivity) : Mpv
         if (psc.update(property, value)) updateMediaSession()
         if (!activityIsForeground) return
         // time-pos/full fires at frame rate — coalesce to ~5 UI/sec and skip
-        // completely when no timeline overlay or skip segment needs updates.
+        // completely when no timeline overlay needs updates.
         if (property == "demuxer-cache-time") {
             if (isTimelineOverlayVisible && !bufferUiPending) {
                 bufferUiPending = true
                 eventUiHandler.postDelayed(bufferUiRunnable, TIME_POS_UI_COALESCE_DELAY_MS)
             }
         } else if (property == "time-pos/full") {
-            if ((isTimelineOverlayVisible || skipSegments.hasActiveSegments) && !timePosUiPending) {
+            if (isTimelineOverlayVisible && !timePosUiPending) {
                 timePosUiPending = true
                 eventUiHandler.postDelayed(timePosUiRunnable, TIME_POS_UI_COALESCE_DELAY_MS)
             }
@@ -105,7 +104,6 @@ internal class MpvActivityEventObserver(private val activity: MPVActivity) : Mpv
         val metaUpdated = psc.update(property, value)
         if (metaUpdated) updateMediaSession()
         if (property == "aid") {
-            updateDiagnosticAudioTrack()
             if (value == "no" || value == "false") {
                 audioPassthroughBypass.clearPendingForLoad()
                 reconcileAudioPassthroughForCurrentTrack()
@@ -113,7 +111,7 @@ internal class MpvActivityEventObserver(private val activity: MPVActivity) : Mpv
         }
         if (property == "audio-params/format" && value.isNotBlank()) {
             // Track switches change this between pcm and spdif-* without
-            // triggering a file load. Reconcile filters, speed and video sync.
+            // triggering a file load. Reconcile speed and pitch.
             audioPassthroughBypass.clearPendingForLoad()
             reconcileAudioPassthroughForCurrentTrack()
         }
@@ -127,11 +125,6 @@ internal class MpvActivityEventObserver(private val activity: MPVActivity) : Mpv
         val fileEntryId = pendingFileEntryId
         pendingEndFileReason = null
         pendingFileEntryId = null
-        if (eventId == MpvEvent.MPV_EVENT_END_FILE) {
-            activity.recordPlaybackDiagnostic(
-                "end-file reason=${playbackEndReason(endFileReason)} entry=$fileEntryId"
-            )
-        }
         if (eventId == MpvEvent.MPV_EVENT_END_FILE &&
             endFileReason == END_REASON_REDIRECT
         ) return
@@ -151,29 +144,9 @@ internal class MpvActivityEventObserver(private val activity: MPVActivity) : Mpv
     private fun MPVActivity.dispatchEventThreadMetadata(property: String) {
         when (property) {
             CHAPTER_LIST_PROPERTY -> invalidateChapterSnapshot()
-            "aid" -> updateDiagnosticAudioTrack()
             "current-tracks/audio/selected" -> {
-                updateDiagnosticAudioTrack()
                 updateAudioPresence()
-                val reloadTarget = audioFilters.drcDecoderReloadTargetAid
-                if (reloadTarget != null) {
-                    val activeAid = mpvGetPropertyInt("current-tracks/audio/id")
-                        ?: mpvGetPropertyInt("aid")
-                    if (activeAid == reloadTarget) {
-                        audioFilters.drcDecoderReloadTargetAid = null
-                    } else {
-                        return
-                    }
-                } else {
-                    val shouldRebuildAudioFilters =
-                        audioFilters.persistAudioFilters ||
-                            audioFilters.hasAnyActive() ||
-                            audioPassthroughNeedsRuntimeReconcile()
-                    if (shouldRebuildAudioFilters && !audioFilters.audioFiltersAwaitingPostLoadReconcile) {
-                        rebuildAudioFilters()
-                        eventUiHandler.post { refreshAllFilterTints() }
-                    }
-                }
+                reconcileAudioPassthroughForCurrentTrack()
             }
         }
         if (property == "pause" || property == "current-tracks/audio/selected")
@@ -193,14 +166,6 @@ internal class MpvActivityLogObserver(private val activity: MPVActivity) : MpvLo
         if (activityIsDestroying || level > MpvLogLevel.MPV_LOG_LEVEL_WARN) return@run
         maybeReportHardwareDecoderFailure(prefix, text)
         maybeApplyGpuNextRenderFallback(prefix, level, text)
-        maybeShowDynamicsUnderrunHint(prefix, text)
-        maybeRecoverFromAudioFilterFailure(prefix, text)
-    }
-
-    private fun MPVActivity.maybeRecoverFromAudioFilterFailure(prefix: String, text: String) {
-        if (prefix != "cplayer") return
-        if (!text.contains("Audio filter initialized failed", ignoreCase = true)) return
-        recoverFromAudioFilterInitFailure()
     }
 
     private fun MPVActivity.maybeReportHardwareDecoderFailure(prefix: String, text: String) {
@@ -218,30 +183,6 @@ internal class MpvActivityLogObserver(private val activity: MPVActivity) : MpvLo
                     durationMs = HARDWARE_DECODER_ERROR_TOAST_MS,
                 )
             }
-        }
-    }
-
-    /**
-     * Sustained "Audio device underrun" + dynamics filter + non-downmixed surround ->
-     * suggest the downmix toggle (one-shot hint, ignoring startup/transition grace).
-     */
-    private fun MPVActivity.maybeShowDynamicsUnderrunHint(prefix: String, text: String) {
-        val eligible = !audioFilters.dynamicsUnderrunHintShown &&
-            activityIsForeground &&
-            prefix == "cplayer" &&
-            text.contains("Audio device underrun detected", ignoreCase = true) &&
-            isNightModeOn() &&
-            !isDownmixOn() &&
-            currentAudioChannelCount() >= MIN_SURROUND_CHANNELS
-        if (!eligible) return
-        if (!audioFilters.recordDynamicsUnderrunAndShouldShowHint(SystemClock.elapsedRealtime())) {
-            return
-        }
-        eventUiHandler.post {
-            showToast(
-                getString(R.string.btn_night_mode),
-                getString(R.string.toast_audio_norm_surround_hint),
-            )
         }
     }
 }

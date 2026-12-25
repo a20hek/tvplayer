@@ -6,39 +6,22 @@ import androidx.appcompat.app.AlertDialog
 
 internal fun MPVActivity.capturePlayerChrome() = PlayerChromeSnapshot(
     controlsVisibility = binding.controls.visibility,
-    controlsScrimVisibility = binding.controlsScrim.visibility,
     topControlsVisibility = binding.topControls.visibility,
     titleVisibility = binding.playerTitleOverlay.visibility,
     timeInfoVisibility = binding.timeInfoPanel.visibility,
-    statsVisibility = binding.statsTextView.visibility,
-    skipVisibility = binding.skipSegmentBtn.visibility,
     selectedControlId = selectedDpadView(dpadButtons())?.id,
 )
 
-internal fun MPVActivity.applyPlayerDialogChrome(
-    chrome: PlayerDialogChrome,
-    animate: Boolean = false,
-) {
+internal fun MPVActivity.hidePlayerChromeForDialog(animate: Boolean = false) {
     fadeHandler.removeCallbacks(fadeRunnable)
-    cancelSkipButtonAutoHide()
-    val hiddenViews = buildList {
-        add(binding.topControls)
-        add(binding.statsTextView)
-        add(binding.skipSegmentBtn)
-        add(binding.updatePromptBtn)
-        if (chrome != PlayerDialogChrome.CONTROLS_PREVIEW) {
-            add(binding.controls)
-            add(binding.controlsScrim)
-        }
-        if (chrome != PlayerDialogChrome.TITLE_AND_CLOCK_PREVIEW) {
-            add(binding.playerTitleOverlay)
-            add(binding.timeInfoPanel)
-            playerTitleCombinedSurface()?.let(::add)
-        }
-    }
-    hiddenViews.forEach { view ->
+    listOf(
+        binding.topControls,
+        binding.controls,
+        binding.playerTitleOverlay,
+        binding.timeInfoPanel,
+    ).forEach { view ->
         view.animate().setListener(null).cancel()
-        if (animate && view !== binding.controlsScrim && view.visibility == View.VISIBLE) {
+        if (animate && view.visibility == View.VISIBLE) {
             view.animate()
                 .alpha(0f)
                 .setDuration(PLAYER_CHROME_FADE_DURATION_MS)
@@ -50,9 +33,6 @@ internal fun MPVActivity.applyPlayerDialogChrome(
                         syncTimelineOverlayVisible()
                         updateSubtitleControlsPosition()
                     }
-                    if (view === binding.playerTitleOverlay || view === binding.timeInfoPanel) {
-                        syncPlayerTitleCombinedPanel()
-                    }
                 }
                 .start()
         } else {
@@ -61,7 +41,6 @@ internal fun MPVActivity.applyPlayerDialogChrome(
             if (view === binding.controls) syncTimelineOverlayVisible()
         }
     }
-    syncPlayerTitleCombinedPanel()
     updateSubtitleControlsPosition()
 }
 
@@ -78,7 +57,6 @@ internal fun MPVActivity.registerStackedChildDialog(dialog: Dialog) {
         overlayChrome.playerDialogStack += dialog
     }
     overlayChrome.topPlayerDialog = dialog
-    dialog.setOnKeyListener { _, _, _ -> noteScreensaverActivity(); false }
     StackedDialogManager.register(
         context = this,
         dialog = dialog,
@@ -112,47 +90,27 @@ internal fun MPVActivity.onPlayerDialogDetached(dialog: Dialog) {
 internal fun MPVActivity.restorePlayerChromeSnapshotIfIdle() {
     val snapshot = overlayChrome.playerChromeSnapshot ?: return
     overlayChrome.playerChromeSnapshot = null
-    listOfNotNull(
+    listOf(
         binding.controls,
-        binding.controlsScrim,
         binding.topControls,
         binding.playerTitleOverlay,
         binding.timeInfoPanel,
-        binding.statsTextView,
-        binding.skipSegmentBtn,
-        binding.updatePromptBtn,
-        playerTitleCombinedSurface(),
     ).forEach { view ->
         view.animate().setListener(null).cancel()
         if (view.alpha != 1f) view.alpha = 1f
     }
     binding.controls.visibility = snapshot.controlsVisibility
     syncTimelineOverlayVisible()
-    binding.controlsScrim.visibility = snapshot.controlsScrimVisibility
     binding.topControls.visibility = snapshot.topControlsVisibility
     binding.playerTitleOverlay.visibility = snapshot.titleVisibility
     binding.timeInfoPanel.visibility = snapshot.timeInfoVisibility
-    binding.statsTextView.visibility = snapshot.statsVisibility
-    binding.skipSegmentBtn.visibility = if (skipSegments.currentButtonSegment != null) {
-        snapshot.skipVisibility
-    } else {
-        View.GONE
-    }
-    applyPlayerControlOrderAndVisibility()
+    updatePlayerControlVisibility()
     parkPlayerFrameworkFocus()
     updateSubtitleControlsPosition()
     refreshTimeInfoPanelVisibility()
     updatePlayerTitleOverlay()
-    refreshSkipButtonVisibility()
-    syncUpdatePromptVisibility()
     // Track updates can clear the selection while the controls are hidden by a panel.
-    btnSelected = when {
-        snapshot.selectedControlId == binding.skipSegmentBtn.id &&
-            binding.skipSegmentBtn.visibility == View.VISIBLE -> SKIP_BUTTON_SELECTION_INDEX
-        snapshot.selectedControlId == binding.updatePromptBtn.id &&
-            binding.updatePromptBtn.visibility == View.VISIBLE -> UPDATE_BUTTON_SELECTION_INDEX
-        else -> dpadButtons().indexOfFirst { it.id == snapshot.selectedControlId }
-    }
+    btnSelected = dpadButtons().indexOfFirst { it.id == snapshot.selectedControlId }
     updateSelectedDpadButton()
     refreshVisibleControlsTimeout()
 }

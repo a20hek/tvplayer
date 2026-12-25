@@ -1,14 +1,12 @@
 package app.mpvnova.player
 
 import android.content.Context
-import android.content.Intent
 import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.ViewGroup
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
@@ -16,11 +14,9 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceManager
 import app.mpvnova.player.databinding.ActivityMainBinding
-import app.mpvnova.player.preferences.AppUpdateManager
 import app.mpvnova.player.preferences.SettingsHostNavigator
-import app.mpvnova.player.preferences.SupportPreference
+import java.io.File
 
-private const val HOME_UPDATE_CHECK_DELAY_MS = 900L
 private const val RAIL_HOVER_DEBOUNCE_CACHED_MS = 50L
 private const val RAIL_HOVER_DEBOUNCE_COLD_MS = 280L
 private const val SUB_BACKSTACK_TAG = "shell_settings_subscreen"
@@ -29,11 +25,6 @@ private const val STATE_SUB_PREF_KEY = "shell_sub_pref_key"
 private const val STATE_SUB_TITLE = "shell_sub_title"
 private const val STATE_SUB_SUBTITLE = "shell_sub_subtitle"
 private const val STATE_SUB_BACK_LABEL = "shell_sub_back_label"
-
-private val HOME_RECREATE_PREF_KEYS = setOf(
-    UiFont.PREF_KEY,
-    UiScale.PREF_KEY,
-) + AppearanceTheme.RECREATE_PREF_KEYS
 
 @Suppress("TooManyFunctions", "LargeClass")
 class MainActivity :
@@ -50,17 +41,11 @@ class MainActivity :
     private lateinit var preferences: SharedPreferences
     private lateinit var railAdapter: ShellRailAdapter
 
-    private val updateManagerDelegate = lazy { AppUpdateManager(this) }
-    private val updateManager by updateManagerDelegate
-    private var checkedForUpdatesThisSession = false
-    private var homeUpdateRunnable: Runnable? = null
     private var pendingPaneMountRunnable: Runnable? = null
     private var recreateScheduled = false
-    private var appearanceRefreshPending = false
+    private var uiScaleRefreshPending = false
 
-    private var appliedThemeCustomization = ColorThemeCustomization.DEFAULT
     private var appliedUiScale = UiScale.DEFAULT_SCALE_PERCENT
-    private var appliedUiFont = UiFont.DEFAULT_VALUE
 
     private var shellState = ShellUiState()
     private var isCompact = false
@@ -68,24 +53,16 @@ class MainActivity :
     private var lastRenderedPaneKey: String? = null
     private val subScreenStack = ArrayDeque<SubScreenHeaderEntry>()
 
-    private val playerLauncher =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { _ ->
-            // Playback result is persisted directly via RecentHistoryStore inside MPVActivity.
-        }
-
-    private val appearancePreferenceListener =
+    private val uiScaleListener =
         SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key in HOME_RECREATE_PREF_KEYS) {
+            if (key == UiScale.PREF_KEY) {
                 if (isResumedState) {
                     scheduleRecreate()
                 } else {
-                    appearanceRefreshPending = true
+                    uiScaleRefreshPending = true
                 }
             }
         }
-
-    override val settingsDepth: Int
-        get() = shellState.settingsSubFragmentDepth
 
     override val isSettingsPaneFocused: Boolean
         get() = shellState.focusZone == FocusZone.PANE
@@ -97,16 +74,13 @@ class MainActivity :
     override fun onCreate(savedInstanceState: Bundle?) {
         preferences = PreferenceManager.getDefaultSharedPreferences(this)
         appliedUiScale = UiScale.currentScalePercent(this)
-        AppearanceTheme.applyPreferences(this)
-        appliedThemeCustomization = AppearanceTheme.currentCustomization(this)
-        appliedUiFont = UiFont.currentValue(this)
         super.onCreate(savedInstanceState)
 
         enableEdgeToEdge()
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        preferences.registerOnSharedPreferenceChangeListener(appearancePreferenceListener)
+        preferences.registerOnSharedPreferenceChangeListener(uiScaleListener)
         ShellSettingsHost.applyWindowInsets(binding)
 
         isCompact = ShellSettingsHost.isCompactConfiguration(resources.configuration)
@@ -125,21 +99,15 @@ class MainActivity :
     override fun onResume() {
         super.onResume()
         isResumedState = true
-        if (hasPendingAppearanceChange()) {
-            appearanceRefreshPending = false
+        if (hasPendingUiScaleChange()) {
+            uiScaleRefreshPending = false
             recreate()
             return
         }
-        if (updateManagerDelegate.isInitialized()) {
-            updateManager.resumePendingInstallIfAllowed()
-        }
-        scheduleHomeUpdateCheck()
     }
 
     override fun onPause() {
         isResumedState = false
-        homeUpdateRunnable?.let(binding.root::removeCallbacks)
-        homeUpdateRunnable = null
         super.onPause()
     }
 
@@ -167,21 +135,9 @@ class MainActivity :
         }
     }
 
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray,
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        SupportPreference.handleSupportExportPermissionResult(requestCode, grantResults)
-    }
-
     override fun onDestroy() {
-        homeUpdateRunnable?.let(binding.root::removeCallbacks)
-        homeUpdateRunnable = null
         cancelPendingPaneMount()
-        preferences.unregisterOnSharedPreferenceChangeListener(appearancePreferenceListener)
-        SupportPreference.clearPendingSupportExportFlow()
+        preferences.unregisterOnSharedPreferenceChangeListener(uiScaleListener)
         super.onDestroy()
     }
 
@@ -296,14 +252,6 @@ class MainActivity :
         applyTransition(transition, focusRail = false, focusPane = true)
     }
 
-    override fun onMainLongClicked(section: MainSection): Boolean {
-        if (BuildConfig.DEBUG && section == MainSection.SETTINGS) {
-            ShellSettingsHost.showDebugMenu(this)
-            return true
-        }
-        return false
-    }
-
     override fun onRailDpadRight(section: MainSection) {
         cancelPendingPaneMount()
         val transition = ShellNavigationState.selectMainSection(shellState, section, enter = true)
@@ -316,8 +264,8 @@ class MainActivity :
 
     override fun onRailDpadDownFromEnd(): Boolean = binding.shellRememberTabRow.requestFocus()
 
-    internal fun launchPlayerIntent(intent: Intent) {
-        playerLauncher.launch(intent)
+    internal fun launchPlayer(file: File, playFromStart: Boolean) {
+        startActivity(ShellPlaybackLauncher.intentFor(this, file, playFromStart))
     }
 
     internal fun notifyPaneFocused() {
@@ -363,23 +311,7 @@ class MainActivity :
         shellState = ShellNavigationState.withStorageDirectoryDepth(shellState, depth)
     }
 
-    internal fun updateNetworkBrowserState(active: Boolean, depth: Int) {
-        shellState = ShellNavigationState.withNetworkBrowserState(shellState, active, depth)
-    }
-
     internal fun isCompactLayout(): Boolean = isCompact
-
-    internal fun appUpdateManager(): AppUpdateManager = updateManager
-
-    fun checkForHomeUpdatesOnce() {
-        if (checkedForUpdatesThisSession) return
-        checkedForUpdatesThisSession = true
-        updateManager.checkForUpdates(
-            showIfCurrent = false,
-            respectIgnored = true,
-            showProgress = false,
-        )
-    }
 
     private fun restoreOrInitState(savedInstanceState: Bundle?) {
         val restored = savedInstanceState?.readShellState()
@@ -458,19 +390,6 @@ class MainActivity :
                     shellState = transition.state
                 } else {
                     returnFocusToRail()
-                }
-            }
-            ShellEffect.NetworkGoUp,
-            ShellEffect.CloseNetworkServer,
-            -> {
-                val handled = (currentPaneFragment() as? ShellPaneNetworkFragment)?.handleBackAction() == true
-                if (!handled) {
-                    shellState = ShellNavigationState.withNetworkBrowserState(shellState, active = false, depth = 0)
-                    if (isCompact) {
-                        finish()
-                    } else {
-                        returnFocusToRail()
-                    }
                 }
             }
             else -> {
@@ -690,11 +609,8 @@ class MainActivity :
     private fun currentPaneFragment(): Fragment? =
         findVisiblePaneFragment(supportFragmentManager)
 
-    private fun hasPendingAppearanceChange(): Boolean =
-        appearanceRefreshPending ||
-            AppearanceTheme.currentCustomization(this) != appliedThemeCustomization ||
-            UiScale.currentScalePercent(this) != appliedUiScale ||
-            UiFont.currentValue(this) != appliedUiFont
+    private fun hasPendingUiScaleChange(): Boolean =
+        uiScaleRefreshPending || UiScale.currentScalePercent(this) != appliedUiScale
 
     private fun scheduleRecreate() {
         if (recreateScheduled) return
@@ -705,15 +621,6 @@ class MainActivity :
                 recreate()
             }
         }
-    }
-
-    private fun scheduleHomeUpdateCheck() {
-        homeUpdateRunnable?.let(binding.root::removeCallbacks)
-        val runnable = Runnable {
-            if (isResumedState) checkForHomeUpdatesOnce()
-        }
-        homeUpdateRunnable = runnable
-        binding.root.postDelayed(runnable, HOME_UPDATE_CHECK_DELAY_MS)
     }
 }
 

@@ -1,18 +1,8 @@
 package app.mpvnova.player
 
-import android.content.Intent
-import android.net.Uri
+import java.io.File
 
-/** Forward an Activity result from a file picker into mpv. */
-internal fun MPVActivity.addExternalThing(cmd: String, result: Int, data: Intent?) {
-    if (result != RESULT_OK) return
-    val path = data?.getStringExtra("path") ?: return
-    val resolvedPath = if (path.startsWith("content://"))
-        translateContentUri(Uri.parse(path))
-    else
-        path
-    mpvCommand(arrayOf(cmd, resolvedPath, "cached"))
-    if (cmd == "sub-add") {
-        maybeAutoSyncExternalSubtitleAfterAdd()
-    }
+/** Adds a local audio or subtitle file to the playing video. */
+internal fun addExternalTrack(command: String, file: File) {
+    mpvCommand(arrayOf(command, file.path, "cached"))
 }

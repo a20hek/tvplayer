@@ -16,8 +16,7 @@ internal fun MPVActivity.decoderRawItems(currentMode: String): MutableList<Pair<
         items.add(decoderItem(MPVView.DECODER_MODE_GNEXT_DIRECT, currentMode))
     }
     items.add(decoderItem(MPVView.DECODER_MODE_GNEXT, currentMode))
-    items.add(decoderItem(MPVView.DECODER_MODE_SHIELD_H10P, currentMode))
-    items.add(decoderItem(MPVView.DECODER_MODE_MPV_CONF, currentMode))
+    items.add(decoderItem(MPVView.DECODER_MODE_GNEXT_SW, currentMode))
     return items
 }
 

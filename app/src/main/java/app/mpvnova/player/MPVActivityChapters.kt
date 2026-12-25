@@ -1,7 +1,6 @@
 package app.mpvnova.player
 
 import android.view.LayoutInflater
-import android.view.View
 import androidx.appcompat.app.AlertDialog
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
@@ -133,8 +132,7 @@ internal fun MPVActivity.updateChapterMarkers() {
     val chapters = readChapters(refresh = true)
     val hasChapters = chapters.isNotEmpty()
 
-    binding.nextChapterBtn.visibility = if (hasChapters) View.VISIBLE else View.GONE
-    applyPlayerControlOrderAndVisibility()
+    updatePlayerControlVisibility()
 
     if (!hasChapters || duration <= 0) {
         binding.playbackSeekbar.clearChapters()

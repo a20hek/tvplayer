@@ -1,37 +1,6 @@
 apply plugin: 'com.android.application'
 apply plugin: 'dev.detekt'
 import java.util.Properties
-import com.android.build.gradle.internal.tasks.CompileArtProfileTask
-import javax.inject.Inject
-
-abstract class EmbedUpdateDexMetadata extends DefaultTask {
-    @InputFiles
-    @PathSensitive(PathSensitivity.RELATIVE)
-    abstract ConfigurableFileCollection getDexMetadata()
-
-    @OutputDirectory
-    abstract DirectoryProperty getOutputDirectory()
-
-    @Inject
-    abstract FileSystemOperations getFileOperations()
-
-    @TaskAction
-    void embed() {
-        fileOperations.sync {
-            from(dexMetadata) {
-                include 'dex-metadata-map.properties', '*/.dm'
-                includeEmptyDirs = false
-                eachFile {
-                    // AAPT ignores hidden filenames such as AGP's "0/.dm".
-                    if (name == '.dm') path = relativePath.segments[0] + '.dm'
-                }
-            }
-            into(outputDirectory.dir('updater_dm'))
-        }
-    }
-}
-
-ext.appVersionCode = 9061
 
 def releaseKeystoreProperties = new Properties()
 def releaseKeystorePropertiesFile = rootProject.file("keystore.properties")
@@ -58,10 +27,10 @@ android {
     defaultConfig {
         minSdk = 23
         targetSdk = 36
-        applicationId = 'app.mpvnova.player'
+        applicationId = 'app.tvplayer'
 
-        versionCode = project.ext.appVersionCode
-        versionName = "2026-12-15-hotfix2"
+        versionCode = 1
+        versionName = "1.0"
 
         vectorDrawables.useSupportLibrary = true
     }
@@ -98,7 +67,6 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = '.debug'
-            versionNameSuffix = '-libass-test'
         }
         release {
             minifyEnabled = true
@@ -152,45 +120,14 @@ android {
         abi {
             enable = true
             reset()
-            // Include only the ABIs that were actually built.
-            ["armeabi-v7a", "arm64-v8a", "x86", "x86_64"].each { abi ->
-                if (new File(project.projectDir, "src/main/jniLibs/${abi}").exists())
-                    include(abi)
-            }
-            universalApk = true // build an APK with all ABIs too
+            include 'armeabi-v7a', 'arm64-v8a'
+            universalApk = false
         }
     }
 }
 
 if (!hasReleaseSigning) {
     logger.lifecycle("Release signing is not configured. Add keystore.properties or MPVNOVA_* env vars to produce signed release APKs.")
-}
-
-androidComponents {
-    onVariants(selector().withBuildType('release')) { variant ->
-        def variantName = variant.name.capitalize()
-        def embed = tasks.register("embed${variantName}UpdateDexMetadata", EmbedUpdateDexMetadata) {
-            dexMetadata.from(providers.provider {
-                tasks.withType(CompileArtProfileTask)
-                    .matching { it.name == "compile${variantName}ArtProfile" }
-                    .collect { it.dexMetadataDirectory }
-            })
-        }
-        variant.sources.assets.addGeneratedSourceDirectory(embed) { it.outputDirectory }
-    }
-}
-
-tasks.register('prepareReleaseAssets', Sync) {
-    dependsOn 'assembleDefaultRelease'
-    from(layout.buildDirectory.dir('outputs/apk/default/release')) {
-        include 'app-default-*-release.apk', 'app-default-*-release-unsigned.apk'
-    }
-    // Older installed updaters require this filename, not an actual API-29 build.
-    from(layout.buildDirectory.dir('outputs/apk/default/release')) {
-        include 'app-default-universal-release.apk', 'app-default-universal-release-unsigned.apk'
-        rename { name -> name.replace('app-default-', 'app-api29-') }
-    }
-    into layout.buildDirectory.dir('outputs/release')
 }
 
 dependencies {
@@ -210,12 +147,6 @@ dependencies {
     implementation 'androidx.recyclerview:recyclerview:1.4.0'
     implementation 'androidx.preference:preference-ktx:1.2.1'
     implementation 'com.google.android.material:material:1.14.0'
-    implementation 'com.hierynomus:smbj:0.15.0'
-    implementation 'com.hierynomus:sshj:0.39.0'
-    implementation 'org.bouncycastle:bcprov-jdk18on:1.87'
-    implementation 'org.bouncycastle:bcpkix-jdk18on:1.87'
-    implementation 'org.bouncycastle:bcutil-jdk18on:1.87'
-    implementation 'commons-net:commons-net:3.11.1'
 }
 
 detekt {

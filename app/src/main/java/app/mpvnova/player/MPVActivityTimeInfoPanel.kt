@@ -7,23 +7,20 @@ internal fun MPVActivity.markPlaybackEnded() {
     eventUiHandler.post {
         binding.timeInfoPanel.setVisibilityIfChanged(View.GONE)
         binding.playerTitleOverlay.setVisibilityIfChanged(View.GONE)
-        syncPlayerTitleCombinedPanel()
         clockHandler.removeCallbacks(clockRunnable)
     }
 }
 
 internal fun MPVActivity.shouldShowClockWhileControlsHidden(): Boolean {
     return !playbackSession.playbackEnded &&
-        !isStatsOverlayVisible() &&
         showClockOnPause &&
         psc.pause &&
         !decoderFallback.hi10pFallbackResumeAfter
 }
 
 internal fun MPVActivity.refreshTimeInfoPanelVisibility() {
-    if (overlayChrome.hasOpenDialog && !playerTextStylePreviewActive) {
+    if (overlayChrome.hasOpenDialog) {
         binding.timeInfoPanel.setVisibilityIfChanged(View.GONE)
-        syncPlayerTitleCombinedPanel()
         clockHandler.removeCallbacks(clockRunnable)
         return
     }
@@ -37,7 +34,6 @@ internal fun MPVActivity.refreshTimeInfoPanelVisibility() {
         updateClockInfo(force = true)
     }
     binding.timeInfoPanel.setVisibilityIfChanged(if (shouldShow) View.VISIBLE else View.GONE)
-    syncPlayerTitleCombinedPanel()
     if (shouldShow != wasVisible) {
         updatePlayerToastPlacement()
         if (shouldShow) {
@@ -53,10 +49,7 @@ internal fun MPVActivity.refreshTimeInfoPanelVisibility() {
 }
 
 private fun MPVActivity.shouldShowTimeInfoPanel(): Boolean {
-    if (playbackSession.playbackEnded || inPictureInPicture() || isStatsOverlayVisible()) return false
+    if (playbackSession.playbackEnded) return false
     return (binding.controls.visibility == View.VISIBLE && showClockOverlay) ||
         shouldShowClockWhileControlsHidden()
 }
-
-internal fun MPVActivity.isStatsOverlayVisible(): Boolean =
-    statsFPS || activeStatsPage in STATS_PAGE_FIRST..STATS_PAGE_LAST

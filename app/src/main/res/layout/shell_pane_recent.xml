@@ -142,17 +142,6 @@
                     android:text="@string/shell_nav_storage"
                     android:textSize="13sp" />
 
-                <Button
-                    android:id="@+id/shellRecentEmptyUrlBtn"
-                    style="@style/Mpv.SurfaceButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
-                    android:minHeight="44dp"
-                    android:paddingStart="16dp"
-                    android:paddingEnd="16dp"
-                    android:text="@string/shell_nav_open_url"
-                    android:textSize="13sp" />
             </LinearLayout>
         </LinearLayout>
     </FrameLayout>

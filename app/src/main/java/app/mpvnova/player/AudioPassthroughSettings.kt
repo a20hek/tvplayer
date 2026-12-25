@@ -18,7 +18,6 @@ internal const val AUDIO_PASSTHROUGH_OFF = "off"
 internal const val AUDIO_PASSTHROUGH_AUTO = "auto"
 internal const val AUDIO_PASSTHROUGH_MANUAL = "manual"
 internal const val AUDIO_PASSTHROUGH_NORMAL_SPEED = 1.0
-internal const val AUDIO_PASSTHROUGH_VIDEO_SYNC = "audio"
 
 internal val AUDIO_PASSTHROUGH_CODEC_ORDER = listOf("ac3", "eac3", "truehd", "dts", "dts-hd")
 internal val AUDIO_PASSTHROUGH_ALL_CODECS: Set<String> = AUDIO_PASSTHROUGH_CODEC_ORDER.toSet()

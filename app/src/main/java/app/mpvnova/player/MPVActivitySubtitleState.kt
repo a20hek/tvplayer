@@ -1,5 +1,6 @@
 package app.mpvnova.player
 
+import java.util.Locale
 /**
  * Picker UI state snapshots for the subtitle controls (sub scale, sub
  * position, secondary sub position, secondary sub picker). Each value
@@ -46,16 +47,6 @@ internal fun MPVActivity.currentSecondaryPosState(): MediaPickerDialog.ValueStat
     )
 }
 
-internal fun MPVActivity.currentSubWidthState(): MediaPickerDialog.ValueState {
-    val maxLevel = SUB_WIDTH_STEPS.lastIndex
-    return MediaPickerDialog.ValueState(
-        label = getSubWidthLabel(),
-        active = isSubWidthOn(),
-        canDecrease = subtitleState.subWidthLevel > 0,
-        canIncrease = subtitleState.subWidthLevel < maxLevel,
-    )
-}
-
 internal fun MPVActivity.currentSecondarySubState(): MediaPickerDialog.ValueState {
     val available = availableSecondarySubTracks()
     if (available.isEmpty()) {
@@ -85,7 +76,25 @@ internal fun MPVActivity.currentSubFilterStates(): MediaPickerDialog.SubFilterSt
         subScale = currentSubScaleState(),
         subPos = currentSubPosState(),
         secondaryPos = currentSecondaryPosState(),
-        subWidth = currentSubWidthState(),
         secondarySub = currentSecondarySubState(),
     )
 }
+
+internal fun MPVActivity.isSubScaleOn() = SUB_SCALE_STEPS[subtitleState.subScaleLevel] != DEFAULT_SUB_SCALE
+
+internal fun MPVActivity.isSubPosOn() = SUB_POSITION_STEPS[subtitleState.subPosLevel] != DEFAULT_SUB_POSITION_PERCENT
+
+internal fun MPVActivity.isSecondaryPosOn() =
+    SUB_POSITION_STEPS[subtitleState.secondaryPosLevel] != DEFAULT_SECONDARY_SUB_POSITION_PERCENT
+
+internal fun MPVActivity.getSubScaleLabel(): String =
+    if (isSubScaleOn()) String.format(Locale.US, "%.2fx", SUB_SCALE_STEPS[subtitleState.subScaleLevel])
+    else getString(R.string.sub_scale_default)
+
+internal fun MPVActivity.getSubPosLabel(): String =
+    if (isSubPosOn()) "${SUB_POSITION_STEPS[subtitleState.subPosLevel]}%"
+    else getString(R.string.sub_pos_default)
+
+internal fun MPVActivity.getSecondaryPosLabel(): String =
+    if (isSecondaryPosOn()) "${SUB_POSITION_STEPS[subtitleState.secondaryPosLevel]}%"
+    else getString(R.string.sub_pos_default)

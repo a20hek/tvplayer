@@ -36,12 +36,6 @@ internal fun h264CsdCharacteristics(csd: ByteArray): H264SpsCharacteristics {
         }
 }
 
-internal fun h264CsdIndicatesTenBit(csd: ByteArray): Boolean =
-    h264CsdCharacteristics(csd).isTenBit
-
-internal fun h264CsdIndicatesInterlaced(csd: ByteArray): Boolean =
-    h264CsdCharacteristics(csd).isInterlaced
-
 private fun h264NalUnits(data: ByteArray): Sequence<ByteArray> {
     return when {
         data.indices.any { data.annexBStartCodeLengthAt(it) > 0 } -> annexBNalUnits(data)

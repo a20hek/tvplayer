@@ -2,7 +2,6 @@ package app.mpvnova.player
 
 import android.app.ActivityManager
 import android.content.Context
-import android.os.Build
 import android.view.LayoutInflater
 import android.view.View
 import androidx.appcompat.app.AlertDialog
@@ -40,7 +39,6 @@ private val PANEL_PREWARM_STEPS: List<MPVActivity.(PanelPrewarmInflaters) -> Uni
             dialogCache.audioPickerDialog = MediaPickerDialog().apply {
                 preinflate(
                     inflaters.dialogInflater,
-                    showFilters = true,
                     prewarmRowCount = AUDIO_PICKER_PREWARM_ROWS,
                 )
             }
@@ -90,9 +88,6 @@ private val PANEL_PREWARM_STEPS: List<MPVActivity.(PanelPrewarmInflaters) -> Uni
         }
     },
     { inflaters ->
-        if (dialogCache.subtitleStyleDialog == null) {
-            dialogCache.subtitleStyleDialog = SubtitleStyleDialog().apply { preinflate(inflaters.dialogInflater) }
-        }
         if (dialogCache.playlistDialog == null) {
             dialogCache.playlistDialog = PlaylistDialog(player).apply {
                 preinflate(inflaters.dialogInflater, prewarmRowCount = PLAYLIST_PICKER_PREWARM_ROWS)
@@ -195,9 +190,7 @@ private fun MPVActivity.isPrewarmCancelled(generation: Int): Boolean {
 }
 
 private fun MPVActivity.isUiBusyForPanelPrewarm(): Boolean {
-    val inPip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
     return !activityIsForeground ||
-        inPip ||
         binding.controls.visibility == View.VISIBLE ||
         binding.seekOverlay.visibility == View.VISIBLE ||
         userIsOperatingSeekbar ||

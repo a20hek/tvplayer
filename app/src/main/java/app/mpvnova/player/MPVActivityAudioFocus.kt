@@ -67,13 +67,9 @@ internal fun MPVActivity.onAudioFocusChange(type: Int, source: String) {
 }
 
 // If a dialog held the file open past its end, mpv parks on the last frame and
-// won't budge when keep-open flips back, so end it ourselves and hand back to the caller.
+// won't budge when keep-open flips back, so end it ourselves.
 internal fun MPVActivity.endPlaybackIfParkedAtEof() {
-    if (psc.eofReached) {
-        recordPlaybackDiagnostic("dialog-close quit-request reason=eof-reached")
-        capturePlaybackResultSnapshot(updateCompletion = true)
-        mpvCommandFireAndForget("quit")
-    }
+    if (psc.eofReached) mpvCommandFireAndForget("quit")
 }
 
 internal fun MPVActivity.keepPlaybackForDialog(restorePlayback: () -> Boolean = { true }): StateRestoreCallback {
@@ -92,8 +88,6 @@ internal fun MPVActivity.keepPlaybackForDialog(restorePlayback: () -> Boolean = 
                 if (restorePlayback()) {
                     overlayChrome.keepOpenSavedValue?.also { mpvCommandFireAndForget("set", "keep-open", it) }
                     endPlaybackIfParkedAtEof()
-                    // Start the screensaver idle countdown fresh from when the UI closed.
-                    noteScreensaverActivity()
                 } else {
                     // A replacement file still needs its baseline, without probing the old file's EOF.
                     overlayChrome.keepOpenSavedValue?.also { mpvCommandFireAndForget("set", "keep-open", it) }
@@ -106,7 +100,6 @@ internal fun MPVActivity.keepPlaybackForDialog(restorePlayback: () -> Boolean = 
 internal fun MPVActivity.pauseForDialog(): StateRestoreCallback {
     val useKeepOpen = when (noUIPauseMode) {
         "always" -> true
-        "audio-only" -> isPlayingAudioOnly()
         else -> false // "never"
     }
     if (useKeepOpen) {

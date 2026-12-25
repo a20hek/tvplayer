@@ -30,12 +30,6 @@ private fun MPVActivity.audioTrackCodec(prefix: String): String? =
         mpvGetPropertyString("$prefix/$field")?.takeIf { it.isNotBlank() }
     }
 
-internal fun MPVActivity.currentAudioCodecName(): String? {
-    return selectedAudioTrackCodec()
-        ?: mpvGetPropertyString("audio-codec-name")
-        ?: mpvGetPropertyString("audio-codec")
-}
-
 internal fun String?.isEac3CodecName(): Boolean {
     val normalized = this
         ?.trim()

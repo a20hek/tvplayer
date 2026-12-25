@@ -38,8 +38,7 @@ private fun MPVActivity.handlePlayerBackDecision(decision: PlayerBackDecision): 
 
 private fun MPVActivity.continuePlayerExit(notYetPlayed: Int, playlistConfirmsExit: Boolean) {
     if (!playlistConfirmsExit) {
-        recordPlaybackDiagnostic("quit-request source=back")
-        finishWithResult(RESULT_OK, true)
+        closePlayer()
     } else {
         showPlaylistExitConfirmation(notYetPlayed)
     }
@@ -59,8 +58,7 @@ private fun MPVActivity.showPlaylistExitConfirmation(notYetPlayed: Int) {
         setPositiveButton(R.string.dialog_yes) { dialog, _ ->
             restored = true
             dialog.dismiss()
-            recordPlaybackDiagnostic("quit-request source=playlist-confirmation")
-            finishWithResult(RESULT_OK, true)
+            closePlayer()
         }
         setNegativeButton(R.string.dialog_no) { dialog, _ ->
             dialog.dismiss()
@@ -75,9 +73,7 @@ private fun MPVActivity.showPlaylistExitConfirmation(notYetPlayed: Int) {
 private fun MPVActivity.hasDismissiblePlayerControls(): Boolean =
     binding.controls.visibility == View.VISIBLE ||
         binding.topControls.visibility == View.VISIBLE ||
-        binding.controlsScrim.visibility == View.VISIBLE ||
-        (binding.playerTitleOverlay.visibility == View.VISIBLE && !shouldShowTitleWhileControlsHidden()) ||
-        binding.statsTextView.visibility == View.VISIBLE
+        (binding.playerTitleOverlay.visibility == View.VISIBLE && !shouldShowTitleWhileControlsHidden())
 
 internal enum class PlayerBackAction { HIDE_CONTROLS, SHOW_EXIT_HINT, CONTINUE_EXIT }
 

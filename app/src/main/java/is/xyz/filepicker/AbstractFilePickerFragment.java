@@ -10,9 +10,7 @@ import app.mpvnova.player.R;
 import app.mpvnova.player.TvNativeScrollbarRecyclerView;
 
 import android.content.Context;
-import android.content.res.TypedArray;
 import android.graphics.drawable.Drawable;
-import android.net.Uri;
 import android.os.Bundle;
 import android.util.SparseArray;
 import androidx.annotation.NonNull;
@@ -115,7 +113,6 @@ public abstract class AbstractFilePickerFragment<T> extends Fragment
         recyclerView.setItemAnimator(null);
         recyclerView.setItemViewCacheSize(20);
         // Set Item Decoration if exists
-        configureItemDecoration(inflater, recyclerView);
         // Set adapter
         mAdapter = new FileItemAdapter<>(this);
         recyclerView.setAdapter(mAdapter);
@@ -162,22 +159,6 @@ public abstract class AbstractFilePickerFragment<T> extends Fragment
 
     protected View inflateRootView(LayoutInflater inflater, ViewGroup container) {
         return inflater.inflate( R.layout.nnf_fragment_filepicker, container, false);
-    }
-
-    /**
-     * Checks if a divider drawable has been defined in the current theme. If it has, will apply
-     * an item decoration with the divider. If no divider has been specified, then does nothing.
-     */
-    protected void configureItemDecoration(@NonNull LayoutInflater inflater,
-                                           @NonNull RecyclerView recyclerView) {
-        final TypedArray attributes =
-                requireContext().obtainStyledAttributes(new int[]{R.attr.nnf_list_item_divider});
-        Drawable divider = attributes.getDrawable(0);
-        attributes.recycle();
-
-        if (divider != null) {
-            recyclerView.addItemDecoration(new DividerItemDecoration(divider));
-        }
     }
 
     @Override

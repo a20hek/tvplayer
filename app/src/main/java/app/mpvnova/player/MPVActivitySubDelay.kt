@@ -15,7 +15,6 @@ internal fun MPVActivity.showSubDelayPicker(
         dialogCache.subDelayDialog = it
     }
     val syncState = SubDelaySyncState()
-    var autoSyncAvailable = canAutoSyncCurrentSubtitle()
     lateinit var dialog: AlertDialog
 
     fun refresh() {
@@ -30,7 +29,6 @@ internal fun MPVActivity.showSubDelayPicker(
                 savedSeriesDelay = savedSeriesSubDelayForCurrentFile(),
                 voiceHeardMarked = syncState.voiceHeardAtMs != null,
                 textSeenMarked = syncState.textSeenAtMs != null,
-                autoSyncAvailable = autoSyncAvailable,
                 isPaused = psc.pause,
             ),
         )
@@ -41,12 +39,6 @@ internal fun MPVActivity.showSubDelayPicker(
     bindSubDelaySyncActions(impl, syncState, ::refresh)
     impl.onPlayPause = {
         mpvCommandFireAndForget("cycle", "pause")
-    }
-    impl.onAutoSync = {
-        triggerExternalSubtitleAutoSync(manual = true) {
-            autoSyncAvailable = canAutoSyncCurrentSubtitle()
-            refresh()
-        }
     }
     impl.onClose = { dialog.dismiss() }
 
@@ -81,7 +73,6 @@ private class SubDelaySyncState(
 )
 
 private fun MPVActivity.handleSubDelayHudKey(keyCode: Int, event: KeyEvent): Boolean {
-    noteScreensaverActivity()
     if (event.action != KeyEvent.ACTION_DOWN) return false
     return when (keyCode) {
         KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,

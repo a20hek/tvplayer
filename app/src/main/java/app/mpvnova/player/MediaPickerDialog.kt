@@ -1,6 +1,5 @@
 package app.mpvnova.player
 
-import app.mpvnova.player.databinding.DialogMediaPickerAudioFiltersBinding
 import app.mpvnova.player.databinding.DialogMediaPickerBinding
 import app.mpvnova.player.databinding.DialogMediaPickerSubFiltersBinding
 import android.content.res.ColorStateList
@@ -50,52 +49,29 @@ internal class MediaPickerDialog {
         val canDecrease: Boolean = true,
         val canIncrease: Boolean = true,
     )
-    data class FilterStates(
-        val voiceBoost: ValueState,
-        val volumeBoost: ValueState,
-        val nightMode: ValueState,
-        val downmix: ValueState,
-    )
     data class SubFilterStates(
         val subScale: ValueState,
         val subPos: ValueState,
         val secondaryPos: ValueState,
-        val subWidth: ValueState,
         val secondarySub: ValueState,
-    )
-    data class SubPresetState(
-        val presetName: String,
-        val subStyleStateText: String,
     )
     data class Options(
         val title: String,
         val items: List<Item>,
         val showDelay: Boolean = false,
         val delayText: String? = null,
-        val showFilters: Boolean = false,
-        val initialVoiceBoostState: ValueState = ValueState("", active = false),
-        val initialVolumeBoostState: ValueState = ValueState("", active = false),
-        val initialNightModeState: ValueState = ValueState("", active = false),
-        val initialDownmixState: ValueState = ValueState("", active = false),
-        val persistFiltersOn: Boolean = false,
-        val alternativeAudioFiltersOn: Boolean = false,
+        val isAudio: Boolean = false,
         val showSubFilters: Boolean = false,
         val initialSubScaleState: ValueState = ValueState("", active = false),
         val initialSubPosState: ValueState = ValueState("", active = false),
         val initialSecondaryPosState: ValueState = ValueState("", active = false),
-        val initialSubWidthState: ValueState = ValueState("", active = false),
         val initialSecondarySubState: ValueState = ValueState("", active = false),
-        val persistSubFiltersOn: Boolean = false,
-        val subStyleStateText: String = "",
-        val showSubPresetCycler: Boolean = false,
-        val initialSubPresetName: String = "",
         val showOnlineSubtitleSearch: Boolean = false,
         val showOnlineSubtitleDownloads: Boolean = false,
         val autoFocusInitialSelection: Boolean = true,
     )
 
     private lateinit var binding: DialogMediaPickerBinding
-    private var audioBinding: DialogMediaPickerAudioFiltersBinding? = null
     private var subBinding: DialogMediaPickerSubFiltersBinding? = null
     private lateinit var enabledButtonTint: ColorStateList
     private lateinit var disabledButtonTint: ColorStateList
@@ -105,26 +81,11 @@ internal class MediaPickerDialog {
     var items: List<Item> = emptyList()
         private set
     val isAttached: Boolean get() = ::binding.isInitialized && binding.root.isAttachedToWindow
-    private var voiceBoostState = ValueState("", false)
-    private var volumeBoostState = ValueState("", false)
-    private var nightModeState = ValueState("", false)
-    private var downmixState = ValueState("", false)
-    private var persistFiltersEnabled = false
-    private var alternativeAudioFiltersEnabled = false
     private var subScaleState = ValueState("", false)
     private var subPosState = ValueState("", false)
     private var secondaryPosState = ValueState("", false)
-    private var subWidthState = ValueState("", false)
     private var secondarySubState = ValueState("", false)
-    private var persistSubFiltersEnabled = false
-    var displayedDelayValue: CharSequence? = null
-        set(value) {
-            field = value
-            if (::binding.isInitialized && value != null) binding.delayValue.setTextIfChanged(value)
-        }
     var focusDelayRow: () -> Unit = {}
-        private set
-    var focusSubtitleStyleRow: () -> Unit = {}
         private set
     var focusInitialSelection: () -> Unit = {}
         private set
@@ -135,27 +96,14 @@ internal class MediaPickerDialog {
     /** Called when the user clicks the delay tile. */
     var onDelayClick: (() -> Unit)? = null
 
-    /** Called when the user toggles the respective filter (audio only). */
-    var onVoiceBoostAdjust: ((Int) -> ValueState)? = null
-    var onVolumeBoostAdjust: ((Int) -> ValueState)? = null
-    var onNightModeAdjust: ((Int) -> ValueState)? = null
-    var onDownmixAdjust: ((Int) -> ValueState)? = null
-    var onPersistClick: (() -> Unit)? = null
-    var onAlternativeAudioFiltersClick: (() -> Boolean)? = null
-    var onFilterStatesRefresh: (() -> FilterStates)? = null
-
     /** Called when the user adjusts a subtitle filter (subs only). */
     var onSubScaleAdjust: ((Int) -> ValueState)? = null
     var onSubPosAdjust: ((Int) -> ValueState)? = null
     var onSecondaryPosAdjust: ((Int) -> ValueState)? = null
-    var onSubWidthAdjust: ((Int) -> ValueState)? = null
     var onSecondarySubAdjust: ((Int) -> ValueState)? = null
     var onSecondarySubSwap: (() -> Unit)? = null
-    var onPersistSubClick: (() -> Unit)? = null
-    var onSubStyleClick: (() -> Unit)? = null
     var onOnlineSubtitleSearch: (() -> Unit)? = null
     var onOnlineSubtitleDownloads: (() -> Unit)? = null
-    var onSubPresetAdjust: ((Int) -> SubPresetState)? = null
     var onSubFilterStatesRefresh: (() -> SubFilterStates)? = null
 
     var downloadedSubtitlesVisible: Boolean = false
@@ -169,12 +117,10 @@ internal class MediaPickerDialog {
 
     fun preinflate(
         layoutInflater: LayoutInflater,
-        showFilters: Boolean = false,
         showSubFilters: Boolean = false,
         prewarmRowCount: Int = 0,
     ) {
         ensureBaseBinding(layoutInflater)
-        if (showFilters) ensureAudioBinding()
         if (showSubFilters) ensureSubBinding()
         if (binding.list.adapter == null) {
             binding.list.adapter = Adapter(this)
@@ -210,7 +156,6 @@ internal class MediaPickerDialog {
             binding.root.detachFromParent()
         }
 
-        val audio = if (options.showFilters) ensureAudioBinding() else audioBinding
         val sub = if (options.showSubFilters) ensureSubBinding() else subBinding
 
         binding.bindHeader(options)
@@ -221,16 +166,12 @@ internal class MediaPickerDialog {
             it.onlineSubtitleDownloads.isVisible = options.showSubFilters && options.showOnlineSubtitleDownloads
         }
         configureList(options)
-        binding.configurePanelVisibility(options, audio, sub)
-        binding.configureResponsiveSizing(options.showDelay, options.showFilters, options.showSubFilters)
+        binding.configurePanelVisibility(options, sub)
+        binding.configureResponsiveSizing(options.showDelay, options.showSubFilters)
         binding.configureDelay(options)
-        configureAudioFilters(options, audio)
         configureSubtitleFilters(options, sub)
-        binding.positionDelayRow(options, audio, sub)
+        binding.positionDelayRow(options, sub)
         focusDelayRow = { binding.delayRow.post { binding.delayRow.requestFocus() } }
-        focusSubtitleStyleRow = {
-            subBinding?.subStyleRow?.post { subBinding?.subStyleRow?.requestFocus() }
-        }
         focusInitialSelection = {
             if (::binding.isInitialized)
                 binding.requestInitialFocus(items, options.showDelay)
@@ -242,33 +183,12 @@ internal class MediaPickerDialog {
         return binding.root
     }
 
-    private fun ensureAudioBinding(): DialogMediaPickerAudioFiltersBinding {
-        audioBinding?.let { return it }
-        val inflated = DialogMediaPickerAudioFiltersBinding.bind(binding.audioFiltersStub.inflate())
-        audioBinding = inflated
-        bindAudioFilterAdjusters(inflated)
-        inflated.persistFiltersRow.setOnClickListener {
-            onPersistClick?.invoke()
-            persistFiltersEnabled = !persistFiltersEnabled
-            syncFilterChecks()
-        }
-        inflated.alternativeAudioFiltersRow.setOnClickListener {
-            alternativeAudioFiltersEnabled =
-                onAlternativeAudioFiltersClick?.invoke() ?: !alternativeAudioFiltersEnabled
-            refreshFilterStates()
-        }
-        return inflated
-    }
-
     private fun ensureSubBinding(): DialogMediaPickerSubFiltersBinding {
         subBinding?.let { return it }
         val inflated = DialogMediaPickerSubFiltersBinding.bind(binding.subFiltersStub.inflate())
         subBinding = inflated
         inflated.onlineSubtitleSearch.setOnClickListener { onOnlineSubtitleSearch?.invoke() }
         inflated.onlineSubtitleDownloads.setOnClickListener { onOnlineSubtitleDownloads?.invoke() }
-        inflated.subStyleRow.setOnClickListener { onSubStyleClick?.invoke() }
-        inflated.subPresetMinusBtn.setOnClickListener { adjustSubPreset(-1) }
-        inflated.subPresetPlusBtn.setOnClickListener { adjustSubPreset(1) }
         val bindStepper: (View, View, () -> ((Int) -> ValueState)?, (ValueState) -> Unit) -> Unit =
             { minus, plus, adjust, update ->
                 minus.setOnClickListener {
@@ -285,7 +205,6 @@ internal class MediaPickerDialog {
         bindStepper(inflated.secondaryPosMinusBtn, inflated.secondaryPosPlusBtn, { onSecondaryPosAdjust }) {
             secondaryPosState = it
         }
-        bindStepper(inflated.subWidthMinusBtn, inflated.subWidthPlusBtn, { onSubWidthAdjust }) { subWidthState = it }
         bindStepper(inflated.secondarySubMinusBtn, inflated.secondarySubPlusBtn, { onSecondarySubAdjust }) {
             secondarySubState = it
         }
@@ -293,25 +212,11 @@ internal class MediaPickerDialog {
             onSecondarySubSwap?.invoke()
             refreshSubFilterStates()
         }
-        inflated.persistSubFiltersRow.setOnClickListener {
-            onPersistSubClick?.invoke()
-            persistSubFiltersEnabled = !persistSubFiltersEnabled
-            syncSubFilterChecks()
-        }
         return inflated
     }
 
-    private fun adjustSubPreset(delta: Int) {
-        val sub = subBinding ?: return
-        onSubPresetAdjust?.invoke(delta)?.let { state ->
-            sub.subPresetValue.setTextIfChanged(state.presetName)
-            sub.subStyleValue.setTextIfChanged(state.subStyleStateText)
-            refreshSubFilterStates()
-        }
-    }
-
     private fun configureList(options: Options) {
-        val hasFilters = options.showFilters || options.showSubFilters
+        val hasFilters = options.showSubFilters
         binding.list.stopScroll()
         binding.list.clearFocus()
         updateListLayoutParams(options, hasFilters)
@@ -354,101 +259,13 @@ internal class MediaPickerDialog {
         }
     }
 
-    private fun configureAudioFilters(options: Options, audio: DialogMediaPickerAudioFiltersBinding?) {
-        binding.filterGroup.isVisible = options.showFilters || options.showSubFilters || options.showDelay
-        if (options.showFilters && audio != null) {
-            bindAudioFilterStates(options)
-        }
-    }
-
-    private fun bindAudioFilterStates(options: Options) {
-        voiceBoostState = options.initialVoiceBoostState
-        volumeBoostState = options.initialVolumeBoostState
-        nightModeState = options.initialNightModeState
-        downmixState = options.initialDownmixState
-        persistFiltersEnabled = options.persistFiltersOn
-        alternativeAudioFiltersEnabled = options.alternativeAudioFiltersOn
-        syncFilterChecks()
-    }
-
-    private fun bindAudioFilterAdjusters(audio: DialogMediaPickerAudioFiltersBinding) {
-        audio.voiceBoostMinusBtn.setOnClickListener {
-            voiceBoostState = onVoiceBoostAdjust?.invoke(-1) ?: voiceBoostState
-            refreshFilterStates()
-        }
-        audio.voiceBoostPlusBtn.setOnClickListener {
-            voiceBoostState = onVoiceBoostAdjust?.invoke(1) ?: voiceBoostState
-            refreshFilterStates()
-        }
-        audio.volumeBoostMinusBtn.setOnClickListener {
-            volumeBoostState = onVolumeBoostAdjust?.invoke(-1) ?: volumeBoostState
-            refreshFilterStates()
-        }
-        audio.volumeBoostPlusBtn.setOnClickListener {
-            volumeBoostState = onVolumeBoostAdjust?.invoke(1) ?: volumeBoostState
-            refreshFilterStates()
-        }
-        audio.nightModeMinusBtn.setOnClickListener {
-            nightModeState = onNightModeAdjust?.invoke(-1) ?: nightModeState
-            refreshFilterStates()
-        }
-        audio.nightModePlusBtn.setOnClickListener {
-            nightModeState = onNightModeAdjust?.invoke(1) ?: nightModeState
-            refreshFilterStates()
-        }
-        audio.downmixMinusBtn.setOnClickListener {
-            downmixState = onDownmixAdjust?.invoke(-1) ?: downmixState
-            refreshFilterStates()
-        }
-        audio.downmixPlusBtn.setOnClickListener {
-            downmixState = onDownmixAdjust?.invoke(1) ?: downmixState
-            refreshFilterStates()
-        }
-    }
-
     private fun configureSubtitleFilters(options: Options, sub: DialogMediaPickerSubFiltersBinding?) {
         if (!options.showSubFilters || sub == null) return
         subScaleState = options.initialSubScaleState
         subPosState = options.initialSubPosState
         secondaryPosState = options.initialSecondaryPosState
-        subWidthState = options.initialSubWidthState
         secondarySubState = options.initialSecondarySubState
-        persistSubFiltersEnabled = options.persistSubFiltersOn
-        sub.subStyleValue.setTextIfChanged(options.subStyleStateText)
-        sub.subPresetValue.setTextIfChanged(options.initialSubPresetName)
         syncSubFilterChecks()
-    }
-
-    private fun refreshFilterStates() {
-        onFilterStatesRefresh?.invoke()?.let { states ->
-            voiceBoostState = states.voiceBoost
-            volumeBoostState = states.volumeBoost
-            nightModeState = states.nightMode
-            downmixState = states.downmix
-        }
-        syncFilterChecks()
-    }
-
-    private fun syncFilterChecks() {
-        val audio = audioBinding ?: return
-        syncValueRow(audio.voiceBoostRow, audio.voiceBoostValue, voiceBoostState)
-        syncValueRow(audio.volumeBoostRow, audio.volumeBoostValue, volumeBoostState)
-        syncValueRow(audio.nightModeRow, audio.nightModeValue, nightModeState)
-        syncValueRow(audio.downmixRow, audio.downmixValue, downmixState)
-        val onTint = enabledButtonTint
-        val offTint = disabledButtonTint
-        syncAdjustButton(audio.voiceBoostMinusBtn, voiceBoostState.canDecrease, onTint, offTint)
-        syncAdjustButton(audio.voiceBoostPlusBtn, voiceBoostState.canIncrease, onTint, offTint)
-        syncAdjustButton(audio.volumeBoostMinusBtn, volumeBoostState.canDecrease, onTint, offTint)
-        syncAdjustButton(audio.volumeBoostPlusBtn, volumeBoostState.canIncrease, onTint, offTint)
-        syncAdjustButton(audio.nightModeMinusBtn, nightModeState.canDecrease, onTint, offTint)
-        syncAdjustButton(audio.nightModePlusBtn, nightModeState.canIncrease, onTint, offTint)
-        syncAdjustButton(audio.downmixMinusBtn, downmixState.canDecrease, onTint, offTint)
-        syncAdjustButton(audio.downmixPlusBtn, downmixState.canIncrease, onTint, offTint)
-        val persistVis = if (persistFiltersEnabled) View.VISIBLE else View.INVISIBLE
-        audio.persistFiltersCheck.setVisibilityIfChanged(persistVis)
-        val alternativeVis = if (alternativeAudioFiltersEnabled) View.VISIBLE else View.INVISIBLE
-        audio.alternativeAudioFiltersCheck.setVisibilityIfChanged(alternativeVis)
     }
 
     private fun refreshSubFilterStates() {
@@ -456,7 +273,6 @@ internal class MediaPickerDialog {
             subScaleState = states.subScale
             subPosState = states.subPos
             secondaryPosState = states.secondaryPos
-            subWidthState = states.subWidth
             secondarySubState = states.secondarySub
         }
         syncSubFilterChecks()
@@ -478,17 +294,10 @@ internal class MediaPickerDialog {
         syncAdjustButton(sub.secondaryPosMinusBtn, secondaryPosState.canDecrease, onTint, offTint)
         syncAdjustButton(sub.secondaryPosPlusBtn, secondaryPosState.canIncrease, onTint, offTint)
 
-        syncValueRow(sub.subWidthRow, sub.subWidthValue, subWidthState)
-        syncAdjustButton(sub.subWidthMinusBtn, subWidthState.canDecrease, onTint, offTint)
-        syncAdjustButton(sub.subWidthPlusBtn, subWidthState.canIncrease, onTint, offTint)
-
         syncValueRow(sub.secondarySubRow, sub.secondarySubValue, secondarySubState)
         syncAdjustButton(sub.secondarySubMinusBtn, secondarySubState.canDecrease, onTint, offTint)
         syncAdjustButton(sub.secondarySubPlusBtn, secondarySubState.canIncrease, onTint, offTint)
         syncAdjustButton(sub.secondarySubSwapBtn, secondarySubState.active, onTint, offTint)
-
-        val persistSubVis = if (persistSubFiltersEnabled) View.VISIBLE else View.INVISIBLE
-        sub.persistSubFiltersCheck.setVisibilityIfChanged(persistSubVis)
     }
 
     /** Swap in a new row list and rebuild the RecyclerView. Used when the
@@ -508,7 +317,6 @@ internal class MediaPickerDialog {
             private val textView: CheckedTextView = ViewCompat.requireViewById(view, android.R.id.text1)
             init {
                 textView.setTextColor(ContextCompat.getColor(textView.context, R.color.tv_text))
-                AppearanceTheme.applyTextPalette(textView)
                 view.setOnClickListener {
                     val position = bindingAdapterPosition
                     if (position != RecyclerView.NO_POSITION && parent.items[position].enabled)
@@ -542,12 +350,12 @@ internal class MediaPickerDialog {
 private fun DialogMediaPickerBinding.bindHeader(options: MediaPickerDialog.Options) {
     pickerTitle.setTextIfChanged(options.title)
     val subtitleRes = when {
-        options.showFilters -> R.string.dialog_picker_subtitle_audio
+        options.isAudio -> R.string.dialog_picker_subtitle_audio
         options.showDelay || options.showSubFilters -> R.string.dialog_picker_subtitle_subs
         else -> R.string.dialog_picker_subtitle_decoder
     }
     pickerSubtitle.setTextIfChanged(root.context.getString(subtitleRes))
-    val sectionRes = if (options.showFilters || options.showDelay || options.showSubFilters) {
+    val sectionRes = if (options.showDelay || options.showSubFilters) {
         R.string.dialog_section_tracks
     } else {
         R.string.dialog_section_modes
@@ -557,30 +365,17 @@ private fun DialogMediaPickerBinding.bindHeader(options: MediaPickerDialog.Optio
 
 private fun DialogMediaPickerBinding.configurePanelVisibility(
     options: MediaPickerDialog.Options,
-    audio: DialogMediaPickerAudioFiltersBinding?,
     sub: DialogMediaPickerSubFiltersBinding?,
 ) {
-    val hasFilters = options.showFilters || options.showSubFilters
-    sidePanel.isVisible = options.showDelay || hasFilters
-    filterScroll.isVisible = hasFilters || options.showDelay
-    audio?.let {
-        it.root.isVisible = options.showFilters
-        it.persistFiltersRow.isVisible = options.showFilters
-        it.voiceBoostRow.isVisible = options.showFilters
-        it.volumeBoostRow.isVisible = options.showFilters
-        it.nightModeRow.isVisible = options.showFilters
-        it.downmixRow.isVisible = options.showFilters
-        it.alternativeAudioFiltersRow.isVisible = options.showFilters
-    }
+    val hasSidePanel = options.showDelay || options.showSubFilters
+    sidePanel.isVisible = hasSidePanel
+    filterScroll.isVisible = hasSidePanel
+    filterGroup.isVisible = hasSidePanel
     sub?.let {
         it.root.isVisible = options.showSubFilters
-        it.persistSubFiltersRow.isVisible = options.showSubFilters
-        it.subStyleRow.isVisible = options.showSubFilters
-        it.subPresetRow.isVisible = options.showSubFilters && options.showSubPresetCycler
         it.subScaleRow.isVisible = options.showSubFilters
         it.subPosRow.isVisible = options.showSubFilters
         it.secondaryPosRow.isVisible = options.showSubFilters
-        it.subWidthRow.isVisible = options.showSubFilters
         it.secondarySubRow.isVisible = options.showSubFilters
     }
 }
@@ -588,9 +383,9 @@ private fun DialogMediaPickerBinding.configurePanelVisibility(
 private fun DialogMediaPickerBinding.configureDelay(options: MediaPickerDialog.Options) {
     delayRow.isVisible = options.showDelay
     if (options.showDelay) {
-        delayTitle.setText(if (options.showFilters) R.string.audio_delay else R.string.sub_delay)
+        delayTitle.setText(if (options.isAudio) R.string.audio_delay else R.string.sub_delay)
         delaySummary.setText(
-            if (options.showFilters) R.string.dialog_audio_timing_summary else R.string.dialog_section_timing_summary
+            if (options.isAudio) R.string.dialog_audio_timing_summary else R.string.dialog_section_timing_summary
         )
         delayValue.setTextIfChanged(options.delayText ?: "0.00 s")
     }
@@ -598,13 +393,12 @@ private fun DialogMediaPickerBinding.configureDelay(options: MediaPickerDialog.O
 
 private fun DialogMediaPickerBinding.configureResponsiveSizing(
     showDelay: Boolean,
-    showFilters: Boolean,
     showSubFilters: Boolean
 ) {
     val context = root.context
     val metrics = context.resources.displayMetrics
     val headerPad = Utils.convertDp(context, HEADER_PADDING_DP)
-    if (showFilters || showSubFilters) {
+    if (showSubFilters) {
         val trackHeight = (metrics.heightPixels * FILTER_TRACK_HEIGHT_RATIO).roundToInt()
             .coerceAtMost(Utils.convertDp(context, FILTER_TRACK_MAX_HEIGHT_DP))
             .coerceAtLeast(Utils.convertDp(context, FILTER_TRACK_MIN_HEIGHT_DP))

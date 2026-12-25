@@ -24,7 +24,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="14dp"
-        android:background="@drawable/bg_app_update_notes"
+        android:background="@drawable/bg_text_viewer"
         android:clipToOutline="true"
         android:fadeScrollbars="false"
         android:fadingEdgeLength="18dp"
@@ -73,6 +73,6 @@
             android:nextFocusUp="@id/viewerScroll"
             android:paddingStart="14dp"
             android:paddingEnd="14dp"
-            android:text="@string/support_license_close" />
+            android:text="@string/license_close" />
     </LinearLayout>
 </LinearLayout>

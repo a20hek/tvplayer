@@ -1,6 +1,6 @@
 package app.mpvnova.player
 
-import android.net.Uri
+import android.graphics.Typeface
 import android.util.Log
 import android.util.SparseArray
 import android.view.LayoutInflater
@@ -12,7 +12,6 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import app.mpvnova.player.databinding.DialogPlaylistBinding
-import app.mpvnova.player.network.NetworkStreamProxy
 
 internal class PlaylistDialog(private val player: MPVView) {
     private lateinit var binding: DialogPlaylistBinding
@@ -24,7 +23,6 @@ internal class PlaylistDialog(private val player: MPVView) {
 
     interface Listeners {
         fun pickFile()
-        fun openUrl()
         fun onItemPicked(item: MPVView.PlaylistItem)
     }
 
@@ -54,7 +52,6 @@ internal class PlaylistDialog(private val player: MPVView) {
             TvScrollbars.bind(binding.list, binding.playlistScrollbarThumb)
 
             binding.fileBtn.setOnClickListener { listeners?.pickFile() }
-            binding.urlBtn.setOnClickListener { listeners?.openUrl() }
             binding.cancelBtn.setOnClickListener { onCancelClick?.invoke() }
 
             binding.shuffleBtn.setOnClickListener {
@@ -125,11 +122,7 @@ internal class PlaylistDialog(private val player: MPVView) {
             }
         }
 
-        val accent = AppearanceTheme.resolveColor(
-            context,
-            R.attr.mpvAccentHot,
-            ContextCompat.getColor(context, R.color.accent),
-        )
+        val accent = context.themedColor(R.attr.mpvAccentHot)
         val normal = ContextCompat.getColor(context, R.color.tv_text)
         val disabled = ContextCompat.getColor(context, R.color.tv_text_dim)
         val shuffleState = player.getShuffle()
@@ -158,11 +151,7 @@ internal class PlaylistDialog(private val player: MPVView) {
     }
 
     private fun refreshRepeatButton(
-        accent: Int = AppearanceTheme.resolveColor(
-            binding.root.context,
-            R.attr.mpvAccentHot,
-            ContextCompat.getColor(binding.root.context, R.color.accent),
-        ),
+        accent: Int = binding.root.context.themedColor(R.attr.mpvAccentHot),
         normal: Int = ContextCompat.getColor(binding.root.context, R.color.tv_text),
     ) {
         val repeatState = player.getRepeat()
@@ -179,23 +168,9 @@ internal class PlaylistDialog(private val player: MPVView) {
     }
 
     private fun resolvedFilename(item: MPVView.PlaylistItem): String =
-        resolvedNames[item.index] ?: resolveDisplayName(item.filename).also {
+        resolvedNames[item.index] ?: MediaTitleResolver.fileNameFromPath(item.filename).orEmpty().also {
             resolvedNames.put(item.index, it)
         }
-
-    private fun resolveDisplayName(filename: String): String {
-        val proxyName = NetworkStreamProxy.lookupMetadataForProxyUrl(filename)?.fileName
-            ?.takeIf { it.isNotBlank() }
-        val contentName = if (proxyName == null && filename.startsWith("content://", ignoreCase = true)) {
-            runCatching { Uri.parse(filename).lastPathSegment }.getOrNull()
-                ?.substringAfterLast(':')
-                ?.substringAfterLast('/')
-                ?.takeIf { it.isNotBlank() }
-        } else {
-            null
-        }
-        return proxyName ?: contentName ?: Utils.fileBasename(filename)
-    }
 
     class CustomAdapter(private val parent: PlaylistDialog) :
         RecyclerView.Adapter<CustomAdapter.ViewHolder>() {
@@ -226,7 +201,7 @@ internal class PlaylistDialog(private val player: MPVView) {
                 )
                 textView.setTextIfChanged(title)
                 if (itemView.isActivated != selected) itemView.isActivated = selected
-                UiFont.applyWeight(textView, bold = selected)
+                textView.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
 
                 val subtitle = if (!item.title.isNullOrBlank() && item.title != filename) filename else ""
                 subtitleView.setTextIfChanged(subtitle)
@@ -234,7 +209,7 @@ internal class PlaylistDialog(private val player: MPVView) {
 
                 playingBadge.setVisibilityIfChanged(if (selected) View.VISIBLE else View.GONE)
 
-                val watchedStatus = if (selected) null else WatchedStatusStore.lookupPlaybackTarget(item.filename)
+                val watchedStatus = if (selected) null else WatchedStatusStore.lookupPath(item.filename)
                 if (watchedStatus != null && watchedStatus.isWatched()) {
                     watchedBadge.setVisibilityIfChanged(View.VISIBLE)
                     progressBar.setVisibilityIfChanged(View.GONE)

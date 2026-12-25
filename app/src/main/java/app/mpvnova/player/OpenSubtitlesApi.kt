@@ -62,7 +62,6 @@ data class OpenSubtitlesSearchPage(val results: List<OpenSubtitlesResult>, val p
 data class OpenSubtitlesSession(
     val credentials: OpenSubtitlesCredentials,
     val username: String,
-    val allowedDownloads: Int? = null,
 )
 
 data class OpenSubtitlesDownload(val file: File, val remaining: Int? = null, val resetTime: String? = null)
@@ -113,10 +112,7 @@ class OpenSubtitlesClient internal constructor(private val http: OpenSubtitlesHt
         val token = response.requiredString("token")
         requireHeader(token)
         val host = openSubtitlesApiHost(response.requiredString("base_url"))
-        OpenSubtitlesSession(
-            OpenSubtitlesCredentials(apiKey, token, host), username,
-            response.optJSONObject("user")?.optionalInt("allowed_downloads"),
-        )
+        OpenSubtitlesSession(OpenSubtitlesCredentials(apiKey, token, host), username)
     }
 
     fun logout(credentials: OpenSubtitlesCredentials) = call { operation ->

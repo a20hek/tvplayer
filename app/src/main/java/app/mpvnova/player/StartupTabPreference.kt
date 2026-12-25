@@ -8,7 +8,6 @@ const val DEFAULT_LAST_USED_MAIN_TAB = "recent"
 
 object StartupTabPreference {
     fun isRememberTabEnabled(prefs: SharedPreferences): Boolean {
-        RetiredPreferences.migrate(prefs)
         return prefs.getBoolean(PREF_REMEMBER_LAST_TAB, false)
     }
 
@@ -30,7 +29,6 @@ object StartupTabPreference {
     }
 
     fun resolveStartupTarget(prefs: SharedPreferences): StartupTabTarget {
-        RetiredPreferences.migrate(prefs)
         return resolveTarget(
             rememberLastTab = prefs.getBoolean(PREF_REMEMBER_LAST_TAB, false),
             lastUsedMainTab = prefs.getString(PREF_LAST_USED_MAIN_TAB, DEFAULT_LAST_USED_MAIN_TAB),
@@ -52,8 +50,6 @@ object StartupTabPreference {
 enum class StartupTabTarget(val prefValue: String) {
     RECENT("recent"),
     STORAGE("storage"),
-    NETWORK("network"),
-    OPEN_URL("open_url"),
     SETTINGS("settings");
 
     companion object {

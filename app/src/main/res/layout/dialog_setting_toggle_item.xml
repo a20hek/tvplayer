@@ -54,6 +54,6 @@
         android:layout_marginStart="12dp"
         android:clickable="false"
         android:focusable="false"
-        app:thumbTint="@color/appearance_switch_thumb"
-        app:trackTint="@color/appearance_switch_track" />
+        app:thumbTint="@color/rail_switch_thumb"
+        app:trackTint="@color/rail_switch_track" />
 </LinearLayout>

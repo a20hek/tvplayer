@@ -129,15 +129,6 @@
             android:text="@string/drawer_tab_video" />
 
         <Button
-            android:id="@+id/tabBtnProcessing"
-            style="@style/Mpv.DrawerTabButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:nextFocusLeft="@id/drawerContentList"
-            android:text="@string/drawer_tab_processing" />
-
-        <Button
             android:id="@+id/tabBtnAudio"
             style="@style/Mpv.DrawerTabButton"
             android:layout_width="match_parent"
@@ -165,15 +156,6 @@
             android:text="@string/drawer_tab_playback" />
 
         <Button
-            android:id="@+id/tabBtnNetwork"
-            style="@style/Mpv.DrawerTabButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:nextFocusLeft="@id/drawerContentList"
-            android:text="@string/network_title" />
-
-        <Button
             android:id="@+id/tabBtnInterface"
             style="@style/Mpv.DrawerTabButton"
             android:layout_width="match_parent"
@@ -182,16 +164,6 @@
             android:nextFocusLeft="@id/drawerContentList"
             android:text="@string/drawer_tab_interface" />
 
-        <Button
-            android:id="@+id/tabBtnUpdate"
-            style="@style/Mpv.DrawerTabButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:drawablePadding="8dp"
-            android:nextFocusLeft="@id/drawerContentList"
-            android:text="@string/drawer_tab_update"
-            android:visibility="gone" />
         </LinearLayout>
     </app.mpvnova.player.TvSmoothScrollView>
 </LinearLayout>

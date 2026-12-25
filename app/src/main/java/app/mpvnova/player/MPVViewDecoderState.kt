@@ -4,10 +4,6 @@ internal class MPVViewDecoderState {
     var configuredHwdecCodecs: String = MPV_VIEW_HWDEC_CODECS
     var configuredSoftwareFallback: String = "3"
     var configuredHrSeek: String = "default"
-    var configuredVideoAdjustments: Map<String, Int> = emptyMap()
-
-    fun configuredVideoAdjustment(property: String): Int =
-        configuredVideoAdjustments[property] ?: VIDEO_ADJUSTMENT_DEFAULT_INT
     @Volatile
     var cachedHi10pH264Video: Boolean? = null
     @Volatile

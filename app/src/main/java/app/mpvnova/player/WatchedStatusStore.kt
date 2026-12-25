@@ -3,8 +3,6 @@ package app.mpvnova.player
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import app.mpvnova.player.network.NetworkModels
-import app.mpvnova.player.network.NetworkStreamProxy
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -39,7 +37,7 @@ internal data class WatchedStatus(
 internal object WatchedStatusStore {
     private val lock = Any()
     private val ioExecutor = Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "mpvNova-watched-status").apply { isDaemon = true }
+        Thread(runnable, "watched-status").apply { isDaemon = true }
     }
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
@@ -57,71 +55,15 @@ internal object WatchedStatusStore {
 
     fun version(): Long = snapshotVersion.get()
 
-    fun keyForLocalPath(rawPath: String?): String? {
-        val raw = rawPath?.trim().orEmpty()
-        if (raw.isEmpty()) return null
-        val path = if (raw.startsWith("file://", ignoreCase = true)) {
-            raw.removePrefix("file://").removePrefix("FILE://")
-        } else {
-            raw
-        }
-        val normalized = path.replace('\\', '/').trimEnd('/')
-        return if (normalized.isEmpty()) null else "file:$normalized"
-    }
-
-    fun keyForNetworkRef(networkRef: String?): String? {
-        val parsed = NetworkModels.parseNetworkRef(networkRef) ?: return null
-        val canonical = NetworkModels.encodeNetworkRef(parsed.serverId, parsed.path)
-        return "net:$canonical"
-    }
-
-    fun keyForNetworkFile(serverId: String, relativePath: String): String =
-        "net:${NetworkModels.encodeNetworkRef(serverId, relativePath)}"
-
-    fun keyForRecentItem(item: RecentHistoryItem): String? {
-        val target = item.launchTarget.ifBlank { item.id }
-        return when {
-            NetworkModels.isNetworkRef(target) -> keyForNetworkRef(target)
-            item.origin == RecentOrigin.OPEN_URL -> null
-            target.startsWith("/") || target.startsWith("file://", ignoreCase = true) ->
-                keyForLocalPath(target)
-            else -> null
-        }
+    fun keyForLocalPath(path: String): String? {
+        val normalized = path.trim().trimEnd('/')
+        return if (normalized.startsWith('/')) "file:$normalized" else null
     }
 
     @JvmStatic
-    fun lookupLocalFile(file: File?): WatchedStatus? {
-        val current = snapshot
-        if (file == null || current.isEmpty()) return null
-        val key = keyForLocalPath(file.path) ?: return null
-        return current[key]
-    }
+    fun lookupLocalFile(file: File?): WatchedStatus? = file?.let { lookupPath(it.path) }
 
-    fun lookupNetworkFile(serverId: String, relativePath: String): WatchedStatus? {
-        val current = snapshot
-        if (current.isEmpty()) return null
-        return current[keyForNetworkFile(serverId, relativePath)]
-    }
-
-    fun lookupNetworkRef(networkRef: String?): WatchedStatus? {
-        val current = snapshot
-        if (current.isEmpty()) return null
-        val key = keyForNetworkRef(networkRef) ?: return null
-        return current[key]
-    }
-
-    fun lookupPlaybackTarget(filename: String?): WatchedStatus? {
-        val raw = filename?.trim().orEmpty()
-        if (raw.isEmpty()) return null
-        val proxyMeta = NetworkStreamProxy.lookupMetadataForProxyUrl(raw)
-        return when {
-            proxyMeta != null -> lookupNetworkRef(proxyMeta.networkRef)
-            NetworkModels.isNetworkRef(raw) -> lookupNetworkRef(raw)
-            raw.startsWith("/") || raw.startsWith("file://", ignoreCase = true) ->
-                keyForLocalPath(raw)?.let { snapshot[it] }
-            else -> null
-        }
-    }
+    fun lookupPath(path: String): WatchedStatus? = keyForLocalPath(path)?.let { snapshot[it] }
 
     fun ensureLoadedAsync(context: Context, forceReload: Boolean = false, onReady: (() -> Unit)? = null) {
         if (loadedOnce && seededFromRecent && !forceReload) {
@@ -145,18 +87,13 @@ internal object WatchedStatusStore {
         val app = context.applicationContext
         pendingWrites.incrementAndGet()
         RecentHistoryStore.ioExecutor.execute {
-            val keys = buildSet {
-                keyForLocalPath(file.path)?.let(::add)
-                keyForLocalPath(file.absolutePath)?.let(::add)
-                runCatching { file.canonicalPath }.getOrNull()?.let(::keyForLocalPath)?.let(::add)
-            }
-            if (keys.isEmpty()) {
-                pendingWrites.decrementAndGet()
-                mainHandler.post { onResult(false) }
-                return@execute
-            }
+            val keys = setOfNotNull(
+                file.path,
+                file.absolutePath,
+                runCatching { file.canonicalPath }.getOrNull(),
+            ).mapNotNull(::keyForLocalPath).toSet()
             val resetOk = try {
-                RecentHistoryStore.LocalProgress.reset(app, file)
+                RecentHistoryStore.resetProgress(app, file)
                 true
             } catch (_: IOException) {
                 false
@@ -177,34 +114,8 @@ internal object WatchedStatusStore {
         }
     }
 
-    fun resetNetworkProgressAsync(context: Context, serverId: String, path: String, onResult: (Boolean) -> Unit) {
-        val app = context.applicationContext
-        pendingWrites.incrementAndGet()
-        RecentHistoryStore.ioExecutor.execute {
-            val resetOk = try {
-                RecentHistoryStore.NetworkProgress.reset(app, serverId, path)
-                true
-            } catch (_: IOException) {
-                false
-            }
-            if (!resetOk) {
-                pendingWrites.decrementAndGet()
-                mainHandler.post { onResult(false) }
-                return@execute
-            }
-            ioExecutor.execute {
-                val success = try {
-                    resetNetworkStatus(app.filesDir, keyForNetworkFile(serverId, path))
-                } finally {
-                    pendingWrites.decrementAndGet()
-                }
-                mainHandler.post { onResult(success) }
-            }
-        }
-    }
-
-    fun clearInProgressAsync(context: Context, items: List<RecentHistoryItem>) {
-        val keys = items.mapNotNull(::keyForRecentItem).distinct()
+    fun clearInProgressAsync(context: Context, paths: List<String>) {
+        val keys = paths.mapNotNull(::keyForLocalPath).distinct()
         if (keys.isEmpty()) return
         val appContext = context.applicationContext
         pendingWrites.incrementAndGet()
@@ -219,18 +130,9 @@ internal object WatchedStatusStore {
 
     private fun clearInProgressKeysLocked(filesDir: File, keys: List<String>) = synchronized(lock) {
         val current = LinkedHashMap(if (loadedOnce) snapshot else readEntriesLocked(filesDir))
-        var changed = false
-        val now = System.currentTimeMillis()
-        for (key in keys) {
-            val existing = current[key]
-            if (existing != null && existing.isWatched()) continue
-            if (key.startsWith("net:")) {
-                current[key] = WatchedStatus(0L, 0L, false, now)
-                changed = true
-            } else if (current.remove(key) != null) {
-                changed = true
-            }
-        }
+        val unwatched = keys.filter { current[it]?.isWatched() == false }
+        unwatched.forEach(current::remove)
+        val changed = unwatched.isNotEmpty()
         if (changed) {
             val updated = trimMap(current)
             if (writeEntriesLocked(filesDir, updated)) {
@@ -257,24 +159,12 @@ internal object WatchedStatusStore {
         true
     }
 
-    private fun resetNetworkStatus(filesDir: File, key: String): Boolean = synchronized(lock) {
-        val current = LinkedHashMap(if (loadedOnce) snapshot else readEntriesLocked(filesDir))
-        // An explicit zero overrides any watched flag supplied by the server.
-        current[key] = WatchedStatus(0L, 0L, false, System.currentTimeMillis())
-        val updated = trimMap(current)
-        if (!writeEntriesLocked(filesDir, updated)) return@synchronized false
-        snapshot = updated
-        snapshotVersion.incrementAndGet()
-        loadedOnce = true
-        true
-    }
-
     fun recordProgressAsync(
         context: Context,
         item: RecentHistoryItem,
         completed: Boolean,
     ) {
-        val key = keyForRecentItem(item) ?: return
+        val key = keyForLocalPath(item.path) ?: return
         val appContext = context.applicationContext
         val now = System.currentTimeMillis()
         val entry = WatchedStatus(
@@ -293,27 +183,14 @@ internal object WatchedStatusStore {
         }
     }
 
-    internal fun recordForTest(filesDir: File, key: String, status: WatchedStatus) {
-        recordKeysLocked(filesDir, listOf(key), status)
-    }
-
-    internal fun loadFromDirForTest(filesDir: File): Map<String, WatchedStatus> = synchronized(lock) {
-        val map = readEntriesLocked(filesDir)
-        snapshot = map
-        snapshotVersion.incrementAndGet()
-        loadedOnce = true
-        map
-    }
-
     private fun loadBlocking(context: Context) {
         val filesDir = context.filesDir
-        val recent = runCatching { RecentHistoryStore.loadAll(context, reconcileWatchLater = false) }
-            .getOrDefault(emptyList())
+        val recent = RecentHistoryStore.loadStored(context)
         synchronized(lock) {
             val map = LinkedHashMap(readEntriesLocked(filesDir))
             var seeded = false
             recent.forEach { item ->
-                val key = keyForRecentItem(item)
+                val key = keyForLocalPath(item.path)
                 if (key != null &&
                     key !in map &&
                     item.durationMs > 0L &&

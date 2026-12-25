@@ -10,19 +10,7 @@ internal fun MPVActivity.handleDrawerPreferenceChange(
         PlayerDrawerPreferenceGroup.AUTOPAUSE -> handleDrawerAutopausePreference(preference, newValue)
         PlayerDrawerPreferenceGroup.INTERFACE -> handleDrawerInterfacePreference(preference, newValue)
         PlayerDrawerPreferenceGroup.VIDEO -> handleDrawerVideoPreference(preference, newValue)
-        PlayerDrawerPreferenceGroup.PROCESSING -> handleDrawerProcessingPreference(preference, newValue)
         PlayerDrawerPreferenceGroup.PLAYBACK -> handleDrawerPlaybackPreference(preference, newValue)
-        PlayerDrawerPreferenceGroup.SUBTITLES -> handleDrawerSubtitlePreference(preference, newValue)
-    }
-}
-
-private fun MPVActivity.handleDrawerProcessingPreference(
-    preference: PlayerDrawerPreference,
-    newValue: Boolean,
-) {
-    when (preference) {
-        PlayerDrawerPreference.LOW_QUALITY_DECODING -> player.applyFastDecodePreference(newValue)
-        else -> Unit
     }
 }
 
@@ -49,29 +37,12 @@ private fun MPVActivity.handleDrawerInterfacePreference(
 ) {
     when (preference) {
         PlayerDrawerPreference.KEEP_CONTROLS_VISIBLE -> keepControlsVisibleWhilePaused = newValue
-        PlayerDrawerPreference.TOP_ACTIONS_IN_PLAYERBAR -> {
-            topActionsInPlayerBar = newValue
-            if (newValue) {
-                dpadUpJumpsToTopControls = false
-                getDefaultSharedPreferences(applicationContext).edit()
-                    .putBoolean(PREF_DPAD_UP_JUMPS_TO_TOP_CONTROLS, false)
-                    .apply()
-            }
-            applyPlayerControlOrderAndVisibility()
-        }
-        PlayerDrawerPreference.DPAD_UP_JUMPS_TOP -> {
-            dpadUpJumpsToTopControls = !topActionsInPlayerBar && newValue
-        }
-        PlayerDrawerPreference.SHOW_MEDIA_TITLE,
+        PlayerDrawerPreference.DPAD_UP_JUMPS_TOP -> dpadUpJumpsToTopControls = newValue
         PlayerDrawerPreference.SHOW_TITLE_ON_PAUSE,
         PlayerDrawerPreference.SHOW_CLOCK,
         PlayerDrawerPreference.SHOW_CLOCK_ON_PAUSE,
         PlayerDrawerPreference.CLOCK_24_HOUR ->
             handleDrawerTitleAndClockPreference(preference, newValue)
-        PlayerDrawerPreference.BOTTOM_CONTROLS -> {
-            controlsAtBottom = newValue
-            onConfigurationChanged(resources.configuration)
-        }
         PlayerDrawerPreference.BACK_HIDES_CONTROLS,
         PlayerDrawerPreference.EXIT_DOUBLE_BACK ->
             handleDrawerBackPreference(preference, newValue)
@@ -89,10 +60,6 @@ private fun MPVActivity.handleDrawerTitleAndClockPreference(
     newValue: Boolean,
 ) {
     when (preference) {
-        PlayerDrawerPreference.SHOW_MEDIA_TITLE -> {
-            showMediaTitle = newValue
-            refreshUi()
-        }
         PlayerDrawerPreference.SHOW_TITLE_ON_PAUSE -> {
             showTitleOnPause = newValue
             updatePlayerTitleOverlay()
@@ -134,6 +101,7 @@ private fun MPVActivity.handleDrawerVideoPreference(
     when (preference) {
         PlayerDrawerPreference.DECODER_AUTO_FALLBACK -> handleDrawerAutoFallbackChange(newValue)
         PlayerDrawerPreference.HI10P_FALLBACK -> handleDrawerHi10pFallbackChange(newValue)
+        PlayerDrawerPreference.LOW_QUALITY_DECODING -> player.applyFastDecodePreference(newValue)
         else -> Unit
     }
     if (preference == PlayerDrawerPreference.DECODER_AUTO_FALLBACK) {
@@ -188,23 +156,7 @@ private fun MPVActivity.handleDrawerPlaybackPreference(
             applyPreLoadResumePlaybackPolicy()
         }
         PlayerDrawerPreference.FAST_SEEK -> applyFastSeek(newValue)
-        PlayerDrawerPreference.SEEK_KEYS_INPUTCONF -> seekKeysUseInputConf = newValue
         PlayerDrawerPreference.PLAYLIST_EXIT_WARNING -> playbackSession.playlistExitWarning = newValue
-        else -> Unit
-    }
-}
-
-private fun MPVActivity.handleDrawerSubtitlePreference(
-    preference: PlayerDrawerPreference,
-    newValue: Boolean,
-) {
-    when (preference) {
-        PlayerDrawerPreference.PREFER_EXTERNAL_FORWARDED_SUBTITLES ->
-            playbackSession.preferExternalForwardedSubtitles = newValue
-        PlayerDrawerPreference.PRESERVE_COMPANION_SUBTITLE_STYLE -> {
-            subtitleState.preserveCompanionSubtitleStyle = newValue
-            refreshCompanionSubtitleStyle()
-        }
         else -> Unit
     }
 }

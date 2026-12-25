@@ -21,12 +21,6 @@ internal data class SettingsCategoryDescriptor(
 internal object ShellSettingsCatalog {
     val entries: List<SettingsCategoryDescriptor> = listOf(
         SettingsCategoryDescriptor(
-            SettingsCategory.APPEARANCE,
-            R.string.pref_header_appearance,
-            R.string.pref_header_appearance_summary,
-            R.drawable.round_palette_24,
-        ),
-        SettingsCategoryDescriptor(
             SettingsCategory.GENERAL,
             R.string.pref_header_general,
             R.string.pref_header_general_summary,
@@ -39,22 +33,10 @@ internal object ShellSettingsCatalog {
             R.drawable.round_play_arrow_24,
         ),
         SettingsCategoryDescriptor(
-            SettingsCategory.NETWORK,
-            R.string.network_title,
-            R.string.network_summary,
-            R.drawable.round_link_24,
-        ),
-        SettingsCategoryDescriptor(
             SettingsCategory.PLAYER_UI,
             R.string.pref_header_ui,
             R.string.pref_header_ui_summary,
             R.drawable.round_video_settings_24,
-        ),
-        SettingsCategoryDescriptor(
-            SettingsCategory.DEVELOPER,
-            R.string.pref_header_developer,
-            R.string.pref_header_developer_summary,
-            R.drawable.round_code_24,
         ),
         SettingsCategoryDescriptor(
             SettingsCategory.ADVANCED,
@@ -63,32 +45,8 @@ internal object ShellSettingsCatalog {
             R.drawable.round_settings_24,
         ),
         SettingsCategoryDescriptor(
-            SettingsCategory.SUPPORT_DIAGNOSTICS,
-            R.string.pref_header_support,
-            R.string.pref_header_support_summary,
-            R.drawable.round_help_24,
-        ),
-        SettingsCategoryDescriptor(
-            SettingsCategory.APP_UPDATES,
-            R.string.pref_check_updates_title,
-            R.string.pref_check_updates_summary,
-            R.drawable.round_update_24,
-        ),
-        SettingsCategoryDescriptor(
-            SettingsCategory.RELEASE_NOTES_HISTORY,
-            R.string.pref_release_history_title,
-            R.string.pref_release_history_summary,
-            R.drawable.round_history_24,
-        ),
-        SettingsCategoryDescriptor(
-            SettingsCategory.SUPPORT_MPVNOVA,
-            R.string.pref_support_mpvnova_title,
-            R.string.pref_support_mpvnova_summary,
-            R.drawable.round_favorite_24,
-        ),
-        SettingsCategoryDescriptor(
-            SettingsCategory.ABOUT_MPVNOVA,
-            R.string.pref_header_about_mpv,
+            SettingsCategory.ABOUT,
+            R.string.pref_header_about,
             R.string.pref_header_about_mpv_summary,
             R.drawable.round_info_24,
         ),
@@ -108,8 +66,6 @@ internal object ShellMainCatalog {
     val entries: List<MainDescriptor> = listOf(
         MainDescriptor(MainSection.RECENT, R.string.shell_nav_recent, R.drawable.ic_rail_recent),
         MainDescriptor(MainSection.STORAGE, R.string.shell_nav_storage, R.drawable.ic_rail_storage),
-        MainDescriptor(MainSection.NETWORK, R.string.shell_nav_network, R.drawable.ic_rail_network),
-        MainDescriptor(MainSection.OPEN_URL, R.string.shell_nav_open_url, R.drawable.ic_rail_open_url),
         MainDescriptor(MainSection.SETTINGS, R.string.shell_nav_settings, R.drawable.ic_rail_settings),
     )
 }
@@ -122,7 +78,6 @@ internal sealed interface ShellRailRow {
 internal interface ShellRailCallbacks {
     fun onMainFocused(section: MainSection)
     fun onMainClicked(section: MainSection)
-    fun onMainLongClicked(section: MainSection): Boolean
     fun onRailDpadRight(section: MainSection)
     fun onRailDpadDownFromEnd(): Boolean
 }
@@ -212,7 +167,6 @@ internal class ShellRailAdapter(
         private val label: TextView = view.findViewById(R.id.shellRailItemLabel)
 
         init {
-            UiFont.applyToTextView(label)
         }
 
         fun updateActiveStyle(descriptor: ShellMainCatalog.MainDescriptor) {
@@ -220,14 +174,14 @@ internal class ShellRailAdapter(
             itemView.isActivated = active
             val context = itemView.context
             val iconColor = if (active) {
-                resolveAttrOrColor(context, R.attr.mpvAccentHot, R.color.tv_purple_hot)
+                context.themedColor(R.attr.mpvAccentHot)
             } else {
-                resolveAttrOrColor(context, R.attr.mpvTextDim, R.color.tv_text_dim)
+                context.themedColor(R.attr.mpvTextDim)
             }
             val textColor = if (active) {
-                resolveAttrOrColor(context, R.attr.mpvTextPrimary, R.color.tv_text)
+                context.themedColor(R.attr.mpvTextPrimary)
             } else {
-                resolveAttrOrColor(context, R.attr.mpvTextDim, R.color.tv_text_dim)
+                context.themedColor(R.attr.mpvTextDim)
             }
             icon.imageTintList = ColorStateList.valueOf(iconColor)
             label.setTextColor(textColor)
@@ -245,9 +199,6 @@ internal class ShellRailAdapter(
             }
             itemView.setOnClickListener {
                 callbacks.onMainClicked(descriptor.section)
-            }
-            itemView.setOnLongClickListener {
-                callbacks.onMainLongClicked(descriptor.section)
             }
             itemView.setOnKeyListener { _, keyCode, event ->
                 if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false

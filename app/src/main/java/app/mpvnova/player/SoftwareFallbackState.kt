@@ -6,8 +6,8 @@ import android.view.LayoutInflater
 import android.view.View
 import androidx.annotation.StringRes
 import androidx.preference.PreferenceManager
-import app.mpvnova.player.databinding.DialogPlayerShieldFallbackBinding
-import app.mpvnova.player.databinding.DialogShieldFallbackItemBinding
+import app.mpvnova.player.databinding.DialogSoftwareFallbacksBinding
+import app.mpvnova.player.databinding.DialogSoftwareFallbackItemBinding
 
 internal data class SoftwareFallbackState(
     val mpeg2: Boolean,
@@ -85,9 +85,9 @@ internal fun inflateSoftwareFallbacksPanel(
     context: Context,
     onDone: () -> Unit,
     onStateChanged: (SoftwareFallbackState) -> Unit,
-): DialogPlayerShieldFallbackBinding {
+): DialogSoftwareFallbacksBinding {
     val inflater = LayoutInflater.from(context)
-    val binding = DialogPlayerShieldFallbackBinding.inflate(inflater)
+    val binding = DialogSoftwareFallbacksBinding.inflate(inflater)
     val prefs = PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
     var state = prefs.readSoftwareFallbackState()
 
@@ -97,7 +97,7 @@ internal fun inflateSoftwareFallbacksPanel(
     binding.cancelBtn.setOnClickListener { onDone() }
 
     SOFTWARE_FALLBACK_ITEMS.forEach { item ->
-        val row = DialogShieldFallbackItemBinding.inflate(inflater, binding.fallbackOptions, false)
+        val row = DialogSoftwareFallbackItemBinding.inflate(inflater, binding.fallbackOptions, false)
         row.fallbackTitle.setText(item.titleRes)
         row.fallbackDesc.setText(item.descRes)
         fun bindChecked(enabled: Boolean) {
@@ -114,7 +114,5 @@ internal fun inflateSoftwareFallbacksPanel(
         }
         binding.fallbackOptions.addView(row.root)
     }
-    UiFont.applyToViewTree(binding.root)
-    AppearanceTheme.applyTextPaletteToViewTree(binding.root)
     return binding
 }

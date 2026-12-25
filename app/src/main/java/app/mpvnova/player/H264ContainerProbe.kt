@@ -1,25 +1,5 @@
 package app.mpvnova.player
 
-import android.util.Log
-import app.mpvnova.player.network.NetworkStreamProxy
-import java.io.ByteArrayOutputStream
-import java.io.IOException
-import java.lang.ref.WeakReference
-import java.net.HttpURLConnection
-import java.net.URI
-import java.net.URL
-import java.util.Locale
-import java.util.concurrent.Executors
-
-private const val STREAM_PROBE_BYTES = 262_144
-private const val STREAM_PROBE_TIMEOUT_MS = 3_500
-private const val STREAM_PROBE_MAX_REDIRECTS = 5
-private const val STREAM_PROBE_READ_CHUNK = 8_192
-private const val STREAM_PROBE_INITIAL_BUFFER_CHUNKS = 4
-private const val HTTP_OK_MIN = 200
-private const val HTTP_OK_MAX = 299
-private const val HTTP_REDIRECT_MIN = 300
-private const val HTTP_REDIRECT_MAX = 399
 private const val MKV_CODEC_PRIVATE_LOOKAHEAD = 2_048
 private const val MKV_CODEC_PRIVATE_LOOKBEHIND = 256
 private const val MKV_MIN_CODEC_PRIVATE_SIZE = 7
@@ -46,63 +26,6 @@ private const val BYTE_OFFSET_2 = 2
 private const val BYTE_OFFSET_3 = 3
 private val MKV_AVC_CODEC_ID = "V_MPEG4/ISO/AVC".toByteArray(Charsets.US_ASCII)
 private val MP4_AVCC_FOURCC = "avcC".toByteArray(Charsets.US_ASCII)
-private val SENSITIVE_HEADERS = setOf("authorization", "cookie")
-
-private val h264StreamProbeExecutor = Executors.newSingleThreadExecutor { runnable ->
-    Thread(runnable, "mpvNova-h264-probe").apply { isDaemon = true }
-}
-
-internal fun MPVActivity.scheduleHttpH264InterlacedProbeIfNeeded(
-    path: String?,
-    requireH264Codec: Boolean = true,
-) {
-    if (path.isNullOrBlank() || !isHttpOrHttpsUrl(path) || !canRunHttpInterlacedProbe()) return
-    if (decoderFallback.lastProbedHttpInterlacedPath == path) return
-    if (requireH264Codec && !isActiveVideoCodecH264()) return
-    decoderFallback.lastProbedHttpInterlacedPath = path
-
-    val cachedPrefix = NetworkStreamProxy.cachedHeaderPrefixForUrl(path)
-    val authoritativeCache = cachedPrefix?.takeIf { it.size >= NetworkStreamProxy.HEADER_PREFIX_LIMIT_BYTES }
-    val headers = if (authoritativeCache == null) collectCurrentMpvHttpHeaders() else emptyMap()
-    val activityRef = WeakReference(this)
-    h264StreamProbeExecutor.execute {
-        val headerBytes = authoritativeCache ?: fetchStreamPrefixBytes(path, headers) ?: return@execute
-        val characteristics = probeContainerBytesForH264Characteristics(headerBytes)
-        if (!characteristics.isInterlaced) return@execute
-        Log.v(MPV_ACTIVITY_TAG, "shield fallback: HTTP stream H.264 SPS indicates interlaced video")
-        notifyInterlacedH264Detected(activityRef, path)
-    }
-}
-
-private fun isActiveVideoCodecH264(): Boolean {
-    val codec = (mpvGetPropertyString("current-tracks/video/codec")
-        ?: mpvGetPropertyString("video-codec"))
-        .orEmpty()
-        .trim()
-        .lowercase(Locale.US)
-    return codec == "h264"
-}
-
-private fun notifyInterlacedH264Detected(activityRef: WeakReference<MPVActivity>, path: String) {
-    val target = activityRef.get() ?: return
-    target.eventUiHandler.post {
-        val active = activityRef.get() ?: return@post
-        if (active.activityIsDestroying || !MpvRuntimeOwnership.isOwnedBy(active.player)) return@post
-        if (active.currentMpvPath() != path) return@post
-        active.player.decoderState.videoInterlaced = true
-        active.maybeApplyInterlacedFallback()
-    }
-}
-
-private fun MPVActivity.canRunHttpInterlacedProbe(): Boolean {
-    val fallbackReady = decoderFallback.autoDecoderFallback &&
-        decoderFallback.interlacedSoftwareFallbackEnabled &&
-        decoderFallback.sessionDecoderMode == null &&
-        !decoderFallback.gpuNextFallbackState.rendererFallbackApplied
-    return fallbackReady &&
-        !player.decoderState.interlacedSoftwareFallbackActive &&
-        !player.decoderState.videoInterlaced
-}
 
 internal fun probeContainerBytesForH264Characteristics(data: ByteArray): H264SpsCharacteristics {
     if (data.isEmpty()) return H264SpsCharacteristics()
@@ -196,78 +119,6 @@ internal fun extractMp4AvcConfig(data: ByteArray): ByteArray? {
         searchFrom = fourccOffset + MP4_AVCC_FOURCC.size
     }
     return null
-}
-
-@Suppress("ReturnCount")
-private fun fetchStreamPrefixBytes(urlString: String, headers: Map<String, String>): ByteArray? {
-    var currentUrl = urlString
-    val initialOrigin = runCatching { URI(urlString).let { "${it.scheme}:${it.host}:${it.port}" } }.getOrNull()
-    repeat(STREAM_PROBE_MAX_REDIRECTS + 1) {
-        val connection = openRangeConnection(currentUrl, headers, initialOrigin) ?: return null
-        try {
-            val code = connection.responseCode
-            if (code in HTTP_REDIRECT_MIN..HTTP_REDIRECT_MAX) {
-                val location = connection.getHeaderField("Location") ?: return null
-                currentUrl = URL(URL(currentUrl), location).toString()
-            } else if (code in HTTP_OK_MIN..HTTP_OK_MAX) {
-                return readUpToBytes(connection, STREAM_PROBE_BYTES)
-            } else {
-                return null
-            }
-        } catch (e: IOException) {
-            Log.v(MPV_ACTIVITY_TAG, "shield fallback: HTTP H.264 probe failed", e)
-            return null
-        } catch (e: SecurityException) {
-            Log.v(MPV_ACTIVITY_TAG, "shield fallback: HTTP H.264 probe blocked", e)
-            return null
-        } finally {
-            connection.disconnect()
-        }
-    }
-    return null
-}
-
-private fun openRangeConnection(
-    urlString: String,
-    headers: Map<String, String>,
-    initialOrigin: String?,
-): HttpURLConnection? = try {
-    val origin = runCatching { URI(urlString).let { "${it.scheme}:${it.host}:${it.port}" } }.getOrNull()
-    val sameOrigin = initialOrigin != null && initialOrigin == origin
-    (URL(urlString).openConnection() as? HttpURLConnection)?.apply {
-        requestMethod = "GET"
-        instanceFollowRedirects = false
-        connectTimeout = STREAM_PROBE_TIMEOUT_MS
-        readTimeout = STREAM_PROBE_TIMEOUT_MS
-        setRequestProperty("Range", "bytes=0-${STREAM_PROBE_BYTES - 1}")
-        headers.forEach { (key, value) ->
-            if (sameOrigin || key.lowercase(Locale.ROOT) !in SENSITIVE_HEADERS) {
-                setRequestProperty(key, value)
-            }
-        }
-    }
-} catch (e: IOException) {
-    Log.v(MPV_ACTIVITY_TAG, "shield fallback: could not open HTTP H.264 probe connection", e)
-    null
-}
-
-private fun readUpToBytes(connection: HttpURLConnection, limit: Int): ByteArray {
-    val output = ByteArrayOutputStream(minOf(limit, STREAM_PROBE_READ_CHUNK * STREAM_PROBE_INITIAL_BUFFER_CHUNKS))
-    val buffer = ByteArray(STREAM_PROBE_READ_CHUNK)
-    connection.inputStream.use { input ->
-        while (output.size() < limit) {
-            val remaining = limit - output.size()
-            val read = input.read(buffer, 0, minOf(buffer.size, remaining))
-            if (read <= 0) break
-            output.write(buffer, 0, read)
-        }
-    }
-    return output.toByteArray()
-}
-
-private fun isHttpOrHttpsUrl(path: String): Boolean {
-    val lower = path.trim().lowercase(Locale.ROOT)
-    return lower.startsWith("http://") || lower.startsWith("https://")
 }
 
 private fun ByteArray.indexOfBytes(pattern: ByteArray, fromIndex: Int): Int {

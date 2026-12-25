@@ -135,18 +135,6 @@
             android:paddingEnd="14dp"
             android:text="@string/action_pick_file" />
 
-        <Button
-            android:id="@+id/urlBtn"
-            style="@style/Mpv.SurfaceButton.Compact"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:layout_marginStart="8dp"
-            android:ellipsize="end"
-            android:minWidth="0dp"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp"
-            android:text="@string/action_open_url" />
-
         <View
             android:layout_width="0dp"
             android:layout_height="1dp"

@@ -1,7 +1,6 @@
 package app.mpvnova.player
 
 import android.widget.TextView
-import android.view.View
 import android.os.Build
 import java.util.WeakHashMap
 import kotlin.math.ceil
@@ -17,29 +16,18 @@ internal fun MPVActivity.updateSeekOverlayReservedWidth(durationSeconds: Int = p
 }
 
 internal fun MPVActivity.renderPlayerBarTime(positionSeconds: Int, durationSeconds: Int) {
-    val mode = playerUiCustomization.timeMode
-    val remainingOnly = mode == PlayerTimeMode.REMAINING_ONLY
-    val showRemaining = mode == PlayerTimeMode.ELAPSED_REMAINING || remainingOnly ||
-        (mode == PlayerTimeMode.PLAYER_DEFAULT && useTimeRemaining)
     val duration = durationSeconds.coerceAtLeast(0)
     val position = positionSeconds.coerceAtLeast(0)
     val remaining = (duration.toLong() - position).coerceAtLeast(0).toInt()
     binding.playbackPositionTxt.setTextIfChanged(Utils.prettyTime(position))
     binding.playbackDurationTxt.setTextIfChanged(
-        if (showRemaining) {
+        if (useTimeRemaining) {
             if (remaining == 0) "-00:00" else Utils.prettyTime(-remaining, true)
         } else {
             Utils.prettyTime(duration)
         },
     )
-    val group = binding.playbackTimeGroup
-    for (index in 0 until group.childCount) {
-        val child = group.getChildAt(index)
-        child.setVisibilityIfChanged(
-            if (remainingOnly && child !== binding.playbackDurationTxt) View.GONE else View.VISIBLE,
-        )
-    }
-    // Reserve the signed width in every mode, including across the existing tap-to-toggle action.
+    // Always reserve the signed width, so switching between total and remaining moves nothing.
     updatePlaybackTimeReservedWidths(maxOf(duration, position))
 }
 

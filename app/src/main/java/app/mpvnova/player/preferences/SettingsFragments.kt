@@ -2,12 +2,8 @@ package app.mpvnova.player.preferences
 
 import android.os.Bundle
 import android.text.InputType
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.XmlRes
-import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
 import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
@@ -16,26 +12,20 @@ import androidx.preference.Preference
 import androidx.preference.Preference.SummaryProvider
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
-import androidx.preference.PreferenceManager
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import androidx.recyclerview.widget.RecyclerView
 import app.mpvnova.player.AUDIO_PASSTHROUGH_MANUAL
-import app.mpvnova.player.AppearanceTheme
+import app.mpvnova.player.BuildConfig
 import app.mpvnova.player.PREF_AUDIO_PASSTHROUGH_CODECS
 import app.mpvnova.player.PREF_AUDIO_PASSTHROUGH_MODE
-import app.mpvnova.player.PREF_DPAD_UP_JUMPS_TO_TOP_CONTROLS
-import app.mpvnova.player.PREF_TOP_ACTIONS_IN_PLAYERBAR
-import app.mpvnova.player.PlayerUiCustomizationStore
 import app.mpvnova.player.R
 import app.mpvnova.player.SEEK_STEP_DEFAULT_SEC
 import app.mpvnova.player.SEEK_STEP_MAX_SEC
 import app.mpvnova.player.SEEK_STEP_MIN_SEC
 import app.mpvnova.player.SubtitleProviderSettings
 import app.mpvnova.player.TvWeightedLinearLayoutManager
-import app.mpvnova.player.UiFont
 import app.mpvnova.player.UiScale
-import app.mpvnova.player.openDocumentChooser
 
 private object PreferenceFocusMemory {
     var pendingKey: String? = null
@@ -49,7 +39,6 @@ private object PreferenceFocusMemory {
 }
 
 interface SettingsHostNavigator {
-    val settingsDepth: Int
     val hasSettingsBackTarget: Boolean
     val isSettingsPaneFocused: Boolean
     fun navigateSettingsBack(): Boolean
@@ -69,12 +58,6 @@ abstract class StyledPreferenceFragment(
 ) : PreferenceFragmentCompat() {
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(preferencesRes, rootKey)
-        styleCategoryHeaders()
-        onPreferencesLoaded()
-    }
-
-    protected fun reloadPreferences() {
-        setPreferencesFromResource(preferencesRes, null)
         styleCategoryHeaders()
         onPreferencesLoaded()
     }
@@ -131,31 +114,6 @@ abstract class StyledPreferenceFragment(
                 rv.findViewHolderForAdapterPosition(position)?.itemView?.requestFocus()
             }
         }
-    }
-}
-
-class AppearancePreference : Fragment() {
-    override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?,
-    ): View = inflater.inflate(R.layout.fragment_appearance, container, false)
-
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-        bindAppearancePreferences(view)
-        UiFont.applyToViewTree(view)
-        AppearanceTheme.applyTextPaletteToViewTree(view)
-    }
-
-    override fun onDestroyView() {
-        resetSettingsScrollbarThumb()
-        super.onDestroyView()
-    }
-
-    fun focusInitialTarget(): Boolean {
-        val root = view ?: return false
-        return focusAppearanceInitialTarget(root)
     }
 }
 
@@ -297,30 +255,8 @@ class GeneralPreference : StyledPreferenceFragment(R.xml.pref_general) {
     }
 }
 
-class ScreensaverPreference : StyledPreferenceFragment(R.xml.pref_screensaver) {
-    private val screensaverLogoPicker =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            onScreensaverLogoPicked(uri)
-        }
-
-    override fun onPreferencesLoaded() {
-        bindScreensaverPreferences { screensaverLogoPicker.launch(arrayOf("image/*")) }
-    }
-
-    // Route the mode/idle-time pickers through the app-styled choice dialog.
-    override fun onDisplayPreferenceDialog(preference: Preference) {
-        if (!handleScreensaverPreferenceDialog(preference)) {
-            super.onDisplayPreferenceDialog(preference)
-        }
-    }
-}
-
 class VideoPreference : StyledPreferenceFragment(R.xml.pref_video) {
-    private val videoPreferenceHelper = VideoPreferenceHelper(this)
-
-    override fun onPreferencesLoaded() {
-        videoPreferenceHelper.bindPreferences()
-    }
+    override fun onPreferencesLoaded() = bindDeinterlacePreference()
 }
 
 class UIPreference : StyledPreferenceFragment(R.xml.pref_ui) {
@@ -336,24 +272,6 @@ class UIPreference : StyledPreferenceFragment(R.xml.pref_ui) {
     override fun onPreferencesLoaded() {
         bindUiScaleFocusMemory()
         bindTmdbPreferences()
-        findPreference<Preference>("reset_player_ui_settings")?.setOnPreferenceClickListener {
-            showSettingsConfirmationDialog(
-                title = getString(R.string.pref_reset_player_ui_confirm_title),
-                message = getString(R.string.pref_reset_player_ui_confirm_message),
-                confirmText = getString(R.string.pref_reset_player_ui_confirm_action),
-            ) {
-                activity?.let { host ->
-                    val previousScale = UiScale.currentScalePercent(host)
-                    SupportActions.resetPlayerUiSettings(host)
-                    if (isAdded && previousScale == UiScale.DEFAULT_SCALE_PERCENT) {
-                        reloadPreferences()
-                        restorePreferenceRowFocus("reset_player_ui_settings")
-                    }
-                }
-            }
-            true
-        }
-        bindTopControlsNavigation()
         bindSeekDisplayExclusivity()
     }
 
@@ -368,61 +286,24 @@ class UIPreference : StyledPreferenceFragment(R.xml.pref_ui) {
         }
     }
 
-    private fun bindTopControlsNavigation() {
-        val placement = findPreference<SwitchPreferenceCompat>(PREF_TOP_ACTIONS_IN_PLAYERBAR)
-        val jump = findPreference<SwitchPreferenceCompat>(PREF_DPAD_UP_JUMPS_TO_TOP_CONTROLS)
-        val preferences = PreferenceManager.getDefaultSharedPreferences(requireContext())
-
-        fun sync(moveToPlayerBar: Boolean) {
-            if (moveToPlayerBar) {
-                jump?.isChecked = false
-                preferences.edit()
-                    .putBoolean(PREF_DPAD_UP_JUMPS_TO_TOP_CONTROLS, false)
-                    .apply()
-            }
-            jump?.isEnabled = !moveToPlayerBar
-        }
-
-        sync(placement?.isChecked == true)
-        placement?.setOnPreferenceChangeListener { _, newValue ->
-            sync(newValue == true)
-            true
-        }
-    }
-
     // The two seek-display options are mutually exclusive: turning one on greys out the other.
     private fun bindSeekDisplayExclusivity() {
         val hide = findPreference<SwitchPreferenceCompat>("hide_controls_while_seeking")
         val minimal = findPreference<SwitchPreferenceCompat>("minimal_seekbar_while_seeking")
-        val minimalForced = !PlayerUiCustomizationStore.read(
-            PreferenceManager.getDefaultSharedPreferences(requireContext()),
-        ).seekbarVisible
-        if (minimalForced) {
-            hide?.isChecked = false
-            minimal?.isChecked = true
-        }
         hide?.isEnabled = minimal?.isChecked != true
-        minimal?.isEnabled = !minimalForced && hide?.isChecked != true
+        minimal?.isEnabled = hide?.isChecked != true
         hide?.setOnPreferenceChangeListener { _, newValue ->
-            minimal?.isEnabled = !minimalForced && newValue != true
+            minimal?.isEnabled = newValue != true
             true
         }
         minimal?.setOnPreferenceChangeListener { _, newValue ->
-            if (minimalForced && newValue != true) return@setOnPreferenceChangeListener false
             hide?.isEnabled = newValue != true
             true
         }
     }
 }
 
-class DeveloperPreference : StyledPreferenceFragment(R.xml.pref_developer)
-
 class AdvancePreference : StyledPreferenceFragment(R.xml.pref_advanced) {
-    override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
-        migrateAdvancePreferences()
-        super.onCreatePreferences(savedInstanceState, rootKey)
-    }
-
     override fun onDisplayPreferenceDialog(preference: Preference) {
         if (!handleAdvancePreferenceDialog(preference)) {
             super.onDisplayPreferenceDialog(preference)
@@ -434,37 +315,9 @@ class AdvancePreference : StyledPreferenceFragment(R.xml.pref_advanced) {
     }
 }
 
-class SupportPreference : StyledPreferenceFragment(R.xml.pref_support) {
-    private val backupImporter =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            val uri = result.data?.data.takeIf { result.resultCode == AppCompatActivity.RESULT_OK }
-            if (uri != null) activity?.let { FullBackupActions.confirmImport(it, uri) }
-        }
-
+class AboutPreference : StyledPreferenceFragment(R.xml.pref_about) {
     override fun onPreferencesLoaded() {
-        findPreference<Preference>("copy_debug_info")?.setOnPreferenceClickListener {
-            activity?.let(SupportActions::copyDebugInfo)
-            true
-        }
-        findPreference<Preference>("export_config_bundle")?.setOnPreferenceClickListener {
-            activity?.let(SupportActions::exportConfigBundle)
-            true
-        }
-        findPreference<Preference>("export_full_backup")?.setOnPreferenceClickListener {
-            activity?.let(FullBackupActions::exportWithDestinationFlow)
-            true
-        }
-        findPreference<Preference>("import_full_backup")?.setOnPreferenceClickListener {
-            activity?.let { host ->
-                backupImporter.launch(
-                    openDocumentChooser(
-                        host,
-                        arrayOf(FullBackupActions.MIME_TYPE, "application/octet-stream"),
-                    ),
-                )
-            }
-            true
-        }
+        findPreference<Preference>("app_version")?.summary = BuildConfig.VERSION_NAME
         findPreference<Preference>("open_source_licenses")?.setOnPreferenceClickListener {
             activity?.showOpenSourceLicensesDialog()
             true
@@ -473,18 +326,5 @@ class SupportPreference : StyledPreferenceFragment(R.xml.pref_support) {
             activity?.showPrivacySummaryDialog()
             true
         }
-    }
-
-    companion object {
-        fun handleSupportExportPermissionResult(
-            requestCode: Int,
-            grantResults: IntArray,
-        ) = app.mpvnova.player.preferences.handleSupportExportPermissionResult(
-            requestCode,
-            grantResults,
-        )
-
-        fun clearPendingSupportExportFlow() =
-            app.mpvnova.player.preferences.clearPendingSupportExportFlow()
     }
 }

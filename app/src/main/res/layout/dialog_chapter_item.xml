@@ -43,7 +43,7 @@
         android:id="@+id/chapterTimeText"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:background="@drawable/bg_pill_purple"
+        android:background="@drawable/bg_pill"
         android:fontFamily="sans-serif"
         android:paddingStart="10dp"
         android:paddingTop="6dp"

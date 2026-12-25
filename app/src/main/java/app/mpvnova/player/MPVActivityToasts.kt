@@ -200,21 +200,11 @@ private fun MPVActivity.collectActivityViewObstacles(
         obstacles += ToastRect(left, top, left + view.width, top + view.height)
     }
 
-    val combinedSurface = playerTitleCombinedSurface()
-        ?.takeIf { it.isVisible && it.width > 0 && it.height > 0 }
-    if (playerTitleStyle.combinedPanels && combinedSurface != null) {
-        addViewObstacle(combinedSurface)
-    } else {
-        addViewObstacle(binding.playerTitleOverlay)
-        addViewObstacle(binding.timeInfoPanel)
-    }
+    addViewObstacle(binding.playerTitleOverlay)
+    addViewObstacle(binding.timeInfoPanel)
     addViewObstacle(binding.topControls)
     addViewObstacle(binding.controls)
     addViewObstacle(binding.seekOverlay)
-    addViewObstacle(binding.skipSegmentBtn)
-    addViewObstacle(binding.updatePromptBtn)
-    val loadingActive = playbackSession.streamOpenLoading || playbackSession.streamCacheLoading
-    addViewObstacle(binding.loadingOverlay, allowZeroAlpha = loadingActive)
 }
 
 private fun MPVActivity.collectDialogObstacles(

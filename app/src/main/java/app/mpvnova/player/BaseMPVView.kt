@@ -1,14 +1,11 @@
 package app.mpvnova.player
 
 import android.content.Context
+import android.system.Os
 import android.util.AttributeSet
 import android.util.Log
 import android.view.SurfaceHolder
 import android.view.SurfaceView
-import java.io.File
-import java.io.IOException
-import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.concurrent.thread
 
 // Contains only the essential code needed to get a picture on the screen
 
@@ -23,7 +20,7 @@ abstract class BaseMPVView(
      */
     @Suppress("TooGenericExceptionCaught")
     fun initialize(
-        configDir: String,
+        filesDir: String,
         cacheDir: String,
         beforeInit: () -> Unit = {},
     ): Boolean {
@@ -33,11 +30,12 @@ abstract class BaseMPVView(
 
         try {
             mpvCreate(context.applicationContext)
-            BundledFfmpegVersionLogger.log(context.applicationContext)
 
-            /* set normal options (user-supplied config can override) */
-            mpvSetOptionString("config", "yes")
-            mpvSetOptionString("config-dir", configDir)
+            for ((name, value) in lockdownOptions())
+                check(mpvSetOptionString(name, value) >= 0) { "mpv refused $name" }
+            // Without a config dir libass falls back to fontconfig's own lookup.
+            Os.setenv("FONTCONFIG_FILE", Utils.fontsConf(context).path, true)
+            mpvSetOptionString("watch-later-dir", "$filesDir/$WATCH_LATER_DIR")
             for (opt in arrayOf("gpu-shader-cache-dir", "icc-cache-dir"))
                 mpvSetOptionString(opt, cacheDir)
             initOptions()
@@ -91,32 +89,18 @@ abstract class BaseMPVView(
     protected abstract fun observeProperties()
 
     private var filePath: String? = null
-    private var queuedPrecedingPaths: List<String> = emptyList()
-    private var queuedFollowingPaths: List<String> = emptyList()
     private var ownsRuntime = false
     private var lastSurfaceWidth = -1
     private var lastSurfaceHeight = -1
 
-    /**
-     * Set the initial file (and optional preceding/following playlist items) to play once ready.
-     */
-    fun playFile(
-        filePath: String,
-        followingPaths: List<String> = emptyList(),
-        precedingPaths: List<String> = emptyList(),
-    ) {
+    /** Set the initial file to play once ready. */
+    fun playFile(filePath: String) {
         this.filePath = filePath
-        this.queuedPrecedingPaths = precedingPaths
-        this.queuedFollowingPaths = followingPaths
     }
 
-    /**
-     * Clear any pending initial file/queue that has not yet been sent on surface creation.
-     */
+    /** Clear any pending initial file that has not yet been sent on surface creation. */
     fun clearPendingPlayFile() {
         filePath = null
-        queuedPrecedingPaths = emptyList()
-        queuedFollowingPaths = emptyList()
     }
 
     @Volatile
@@ -130,16 +114,11 @@ abstract class BaseMPVView(
      * Sets the VO to use.
      * It is automatically disabled/enabled when the surface dis-/appears.
      */
-    fun setVo(vo: String?) {
+    fun setVo(vo: String) {
         voInUse = vo
         detachedVoInUse = null
         detachedFileLocalVoActive = false
-        if (vo != null)
-            mpvSetOptionString("vo", vo)
-    }
-
-    protected fun syncVoInUse(vo: String?) {
-        voInUse = vo?.takeIf { it.isValidVoForRestore() }
+        mpvSetOptionString("vo", vo)
     }
 
     internal fun onStartFileSurfaceVoReset() {
@@ -164,7 +143,7 @@ abstract class BaseMPVView(
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) {
-        Log.w(TAG, "attaching surface")
+        Log.v(TAG, "attaching surface")
         mpvAttachSurface(holder.surface)
         // This forces mpv to render subs/osd/whatever into our surface even if it would ordinarily not
         mpvSetOptionString("force-window", "yes")
@@ -173,11 +152,6 @@ abstract class BaseMPVView(
         if (pendingFilePath != null) {
             mpvCommand(arrayOf("loadfile", pendingFilePath))
             filePath = null
-            val preceding = queuedPrecedingPaths
-            val following = queuedFollowingPaths
-            queuedPrecedingPaths = emptyList()
-            queuedFollowingPaths = emptyList()
-            queuePlaylistNeighbors(preceding, following)
         } else {
             // We disable video output when the context disappears, enable it back
             val detachedVo = detachedVoInUse
@@ -192,7 +166,7 @@ abstract class BaseMPVView(
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
-        Log.w(TAG, "detaching surface")
+        Log.v(TAG, "detaching surface")
         lastSurfaceWidth = -1
         lastSurfaceHeight = -1
         currentVoForSurfaceRestore()?.let { detachedVoInUse = it }
@@ -208,6 +182,32 @@ abstract class BaseMPVView(
     }
 }
 
+/**
+ * mpv must stay offline and run nothing but the file it is given. mpv counts http links inside a
+ * playlist as safe. With its own curl client off they all go to FFmpeg, whose protocol list
+ * refuses them, both when mpv opens a stream and when a demuxer opens another one.
+ */
+internal fun lockdownOptions(): List<Pair<String, String>> = listOf(
+    "config" to "no",
+    "load-scripts" to "no",
+    "load-auto-profiles" to "no",
+    "load-commands" to "no",
+    "load-console" to "no",
+    "load-context-menu" to "no",
+    "load-positioning" to "no",
+    "load-select" to "no",
+    "load-stats-overlay" to "no",
+    "osc" to "no",
+    "ytdl" to "no",
+    "input-ipc-server" to "",
+    "load-unsafe-playlists" to "no",
+    "curl-enabled" to "no",
+    "stream-lavf-o" to "protocol_whitelist=[$LOCAL_PROTOCOLS]",
+    "demuxer-lavf-o" to "protocol_whitelist=[$LOCAL_PROTOCOLS]",
+)
+
+private const val LOCAL_PROTOCOLS = "file,crypto,data"
+
 private fun currentVoForSurfaceRestore(): String? {
     return mpvGetPropertyString("current-vo")
         ?.takeIf { it.isValidVoForRestore() }
@@ -218,40 +218,4 @@ private fun currentVoForSurfaceRestore(): String? {
 private fun String.isValidVoForRestore(): Boolean {
     val value = trim()
     return value.isNotEmpty() && value != "null"
-}
-
-private object BundledFfmpegVersionLogger {
-    private val scheduled = AtomicBoolean(false)
-
-    fun log(context: Context) {
-        val nativeLibDir = context.applicationInfo.nativeLibraryDir ?: return
-        if (!scheduled.compareAndSet(false, true))
-            return
-        // This diagnostic scans the binary; keep it off the playback startup path.
-        thread(name = "ffmpeg-version") {
-            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
-            logVersion(File(nativeLibDir, "libavcodec.so"))
-        }
-    }
-
-    private fun logVersion(libavcodec: File) {
-        try {
-            if (!libavcodec.isFile) {
-                Log.w(TAG, "Bundled FFmpeg check skipped: libavcodec.so not found in ${libavcodec.parent}")
-                return
-            }
-            val result = NativeLibraryVersion.find(libavcodec, "FFmpeg version ")
-            if (result != null) {
-                Log.i(TAG, "Bundled $result")
-            } else {
-                Log.w(TAG, "Bundled FFmpeg version string not found in libavcodec.so")
-            }
-        } catch (e: IOException) {
-            Log.w(TAG, "Bundled FFmpeg check failed", e)
-        } catch (e: SecurityException) {
-            Log.w(TAG, "Bundled FFmpeg check failed", e)
-        }
-    }
-
-    private const val TAG = "mpv"
 }

@@ -17,28 +17,21 @@ internal fun MPVActivity.interceptDpadWithoutControls(ev: KeyEvent): Boolean {
             true
         }
         KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
-            // With "let mpv handle seek keys" on, don't grab LEFT/RIGHT: return false so
-            // dispatchKeyEvent forwards them to libmpv (player.onKey), matching mpv-android
-            // so mpv's own input.conf seeks them. Off keeps mpvNova's built-in seek.
-            if (seekKeysUseInputConf) {
-                false
-            } else {
-                when (ev.action) {
-                    KeyEvent.ACTION_DOWN -> seekFromHiddenControls(ev)
-                    KeyEvent.ACTION_UP -> commitPendingSeekbarSeek()
-                }
-                true
+            when (ev.action) {
+                KeyEvent.ACTION_DOWN -> seekFromHiddenControls(ev)
+                KeyEvent.ACTION_UP -> commitPendingSeekbarSeek()
             }
+            true
         }
         else -> false
     }
 }
 
+internal fun MPVActivity.selectedDpadView(controls: List<View>): View? = controls.getOrNull(btnSelected)
+
 internal fun MPVActivity.activateDpadSelection(ev: KeyEvent, controls: List<View>) {
-    val seekbarBelow = playerUiCustomization.seekbarPosition == PlayerSeekbarPosition.BELOW
-    val towardSeekbar = (ev.keyCode == KeyEvent.KEYCODE_DPAD_UP) != seekbarBelow
-    btnSelected = if (towardSeekbar) {
-        controls.indexOf(binding.playbackSeekbar).takeIf { it >= 0 } ?: firstControlButtonIndex(controls)
+    btnSelected = if (ev.keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+        upperPlayerBarControlIndex(controls)
     } else {
         firstControlButtonIndex(controls)
     }
@@ -46,8 +39,8 @@ internal fun MPVActivity.activateDpadSelection(ev: KeyEvent, controls: List<View
 }
 
 internal fun MPVActivity.requestFirstControlFocusIfNeeded() {
-    // No framework requestFocus — isSelected drives the highlight via
-    // state_selected. Just defer a refresh until after the visibility-pass layout.
+    // No framework requestFocus: btnSelected drives the highlight. Just defer a
+    // refresh until after the visibility-pass layout.
     binding.controls.post {
         if (btnSelected != -1 && binding.controls.visibility == View.VISIBLE) {
             updateSelectedDpadButton()
@@ -58,7 +51,6 @@ internal fun MPVActivity.requestFirstControlFocusIfNeeded() {
 internal fun MPVActivity.interceptDpadActivation(ev: KeyEvent, controls: List<View>): Boolean {
     val activatesSeekbar =
         (ev.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || ev.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) &&
-            !seekKeysUseInputConf &&
             controls.firstOrNull() === binding.playbackSeekbar
     return when {
         activatesSeekbar -> {
@@ -114,20 +106,17 @@ private fun MPVActivity.nextSelectionForVerticalDpad(
     controls: List<View>,
 ): Int {
     val current = selectedDpadView(controls)
-    skipButtonVerticalTarget(ev, controls, current, seekbarSelected)?.let { return it }
-    if (!topActionsInPlayerBar && (current === binding.topMenuBtn || current === binding.topPiPBtn)) {
+    if (current === binding.topMenuBtn) {
         return if (ev.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) upperPlayerBarControlIndex(controls) else -1
     }
     val isUp = ev.keyCode == KeyEvent.KEYCODE_DPAD_UP
-    val seekbarBelow = playerUiCustomization.seekbarPosition == PlayerSeekbarPosition.BELOW
-    if (seekbarSelected) {
-        if (isUp == seekbarBelow) return if (controls.size > 1) firstControlButtonIndex(controls) else -1
-        return if (isUp) topControlJumpIndex(controls) else -1
-    }
     val seekbarIndex = controls.indexOf(binding.playbackSeekbar)
-    if (seekbarIndex < 0) return if (isUp) topControlJumpIndex(controls) else -1
-    if (isUp != seekbarBelow) return seekbarIndex
-    return if (isUp) topControlJumpIndex(controls) else -1
+    return when {
+        seekbarSelected && isUp -> topControlJumpIndex(controls)
+        seekbarSelected -> if (controls.size > 1) firstControlButtonIndex(controls) else -1
+        !isUp -> -1
+        else -> seekbarIndex.takeIf { it >= 0 } ?: topControlJumpIndex(controls)
+    }
 }
 
 internal fun MPVActivity.handleHorizontalDpad(
@@ -142,18 +131,6 @@ internal fun MPVActivity.handleHorizontalDpad(
                     seekDeltaFromDpadEvent(ev),
                     baseOnVisibleSeekbar = true
                 )
-                keepVisibleControlsFresh()
-            } else if (btnSelected == SKIP_BUTTON_SELECTION_INDEX) {
-                if (ev.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && updatePromptVisible) {
-                    btnSelected = UPDATE_BUTTON_SELECTION_INDEX
-                    updateSelectedDpadButton(controls)
-                }
-                keepVisibleControlsFresh()
-            } else if (btnSelected == UPDATE_BUTTON_SELECTION_INDEX) {
-                if (ev.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && skipButtonVisible) {
-                    btnSelected = SKIP_BUTTON_SELECTION_INDEX
-                    updateSelectedDpadButton(controls)
-                }
                 keepVisibleControlsFresh()
             } else {
                 val direction = if (ev.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) 1 else -1

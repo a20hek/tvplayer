@@ -166,9 +166,4 @@ internal fun MPVActivity.updatePlaybackText(position: Int, force: Boolean = fals
         return
     lastDisplayedPlaybackSecond = position
     renderPlayerBarTime(position, psc.durationSec)
-
-    // Skip secondary UI work while scrubbing — decoder is busy with the seek.
-    // Clock + "Ends at" panel has its own 30s heartbeat.
-    if (!userIsOperatingSeekbar && pendingDpadSeekPreviewMs == null)
-        updateStats()
 }

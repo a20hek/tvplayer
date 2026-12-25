@@ -15,7 +15,6 @@ internal data class SubDelayHudState(
     val savedSeriesDelay: SavedSeriesSubDelay?,
     val voiceHeardMarked: Boolean,
     val textSeenMarked: Boolean,
-    val autoSyncAvailable: Boolean = false,
     val isPaused: Boolean = false,
 )
 
@@ -28,7 +27,6 @@ internal class SubDelayPanelDialog {
     var onSyncNow: (() -> Unit)? = null
     var onVoiceHeard: (() -> Unit)? = null
     var onTextSeen: (() -> Unit)? = null
-    var onAutoSync: (() -> Unit)? = null
     var onSaveSeries: (() -> Unit)? = null
     var onRemember: (() -> Unit)? = null
     var onClearRemembered: (() -> Unit)? = null
@@ -57,7 +55,6 @@ internal class SubDelayPanelDialog {
         binding.subDelaySyncNowBtn.setOnClickListener { onSyncNow?.invoke() }
         binding.subDelayVoiceHeardBtn.setOnClickListener { onVoiceHeard?.invoke() }
         binding.subDelayTextSeenBtn.setOnClickListener { onTextSeen?.invoke() }
-        binding.subDelayAutoSyncBtn.setOnClickListener { onAutoSync?.invoke() }
         binding.subDelaySaveSeriesBtn.setOnClickListener { onSaveSeries?.invoke() }
         binding.subDelayRememberBtn.setOnClickListener { onRemember?.invoke() }
         binding.subDelayClearRememberBtn.setOnClickListener { onClearRemembered?.invoke() }
@@ -87,7 +84,6 @@ internal class SubDelayPanelDialog {
         }
         binding.subDelaySaveSeriesBtn.isVisible = state.hasSeriesKey
         binding.subDelaySaveSeriesBtn.isActivated = state.savedSeriesDelay != null
-        binding.subDelayAutoSyncBtn.isVisible = state.autoSyncAvailable
         val hasSavedGlobal = state.rememberedPrimaryDelayMs != 0L || state.rememberedSecondaryDelayMs != 0L
         val hasSavedAny = state.savedSeriesDelay != null || hasSavedGlobal
         val clearHadFocus = binding.subDelayClearRememberBtn.hasFocus()

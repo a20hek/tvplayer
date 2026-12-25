@@ -70,8 +70,7 @@ internal fun MPVActivity.cycleDecoderMode() {
         modes.add(MPVView.DECODER_MODE_GNEXT_DIRECT)
     }
     modes.add(MPVView.DECODER_MODE_GNEXT)
-    modes.add(MPVView.DECODER_MODE_SHIELD_H10P)
-    modes.add(MPVView.DECODER_MODE_MPV_CONF)
+    modes.add(MPVView.DECODER_MODE_GNEXT_SW)
     val currentMode = currentDecoderUiMode()
     val currentIndex = modes.indexOf(currentMode).takeIf { it >= 0 } ?: 0
     val immediateNext = modes[(currentIndex + 1) % modes.size]
@@ -101,7 +100,7 @@ private fun MPVActivity.showHi10pFallbackDecoderSwitchToast() {
 }
 
 internal fun MPVActivity.cycleSpeed() {
-    if (rejectAudioFilterWhilePassthrough()) return
+    if (rejectSpeedWhilePassthrough()) return
     player.cycleSpeed()
 }
 
@@ -115,11 +114,7 @@ internal fun MPVActivity.currentDecoderUiMode(): String {
             player.currentDecoderMode
         }
     }
-    return decoderFallback.sessionDecoderMode
-        ?: decoderFallback.preferredDecoderMode.takeIf {
-            !decoderFallback.autoDecoderFallback && it == MPVView.DECODER_MODE_MPV_CONF
-        }
-        ?: player.currentDecoderMode
+    return decoderFallback.sessionDecoderMode ?: player.currentDecoderMode
 }
 
 internal fun gpuNextDecoderBadge(
@@ -154,7 +149,7 @@ internal fun MPVActivity.highlightDecoderLabel(
     } else SpannableString(label).apply {
         val end = start + word.length
         setSpan(
-            ForegroundColorSpan(activeFilterColor()),
+            ForegroundColorSpan(themedColor(R.attr.mpvAccentHot)),
             start,
             end,
             Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
@@ -183,10 +178,8 @@ internal fun MPVActivity.decoderMenuLabel(mode: String, isCurrentMode: Boolean):
                 "direct",
                 isCurrentMode,
             )
-        MPVView.DECODER_MODE_SHIELD_H10P ->
-            highlightDecoderLabel(getString(R.string.decoder_mode_shield_h10p), "software", isCurrentMode)
-        MPVView.DECODER_MODE_MPV_CONF ->
-            highlightDecoderLabel(getString(R.string.decoder_mode_mpv_conf), "mpv.conf", isCurrentMode)
+        MPVView.DECODER_MODE_GNEXT_SW ->
+            highlightDecoderLabel(getString(R.string.decoder_mode_gnext_sw), "software", isCurrentMode)
         else -> mode
     }
 }

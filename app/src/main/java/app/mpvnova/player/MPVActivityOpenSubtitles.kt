@@ -12,9 +12,9 @@ internal fun MPVActivity.openOpenSubtitlesSearch(onDismiss: () -> Unit = {}) {
     }
     closeOpenSubtitlesSearch()
     val path = currentMpvPath()
-    val localFile = path?.takeUnless(::isNetworkStreamPath)?.let(::File)?.takeIf { it.isFile }
+    val localFile = path?.let(::File)?.takeIf { it.isFile }
     val presentation = PlayerTitleResolver.resolve(
-        currentVideoTitle, currentPlayerTitleSource, psc.meta.mediaTitle, currentFileName,
+        currentVideoTitle, psc.meta.mediaTitle, currentFileName,
     )
     val initialTitle = presentation?.title.orEmpty()
     lateinit var searchDialog: OpenSubtitlesSearchDialog

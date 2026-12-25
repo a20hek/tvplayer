@@ -8,7 +8,7 @@ import androidx.core.view.isVisible
 internal fun MPVActivity.dpadButtons(): List<View> {
     if (
         binding.controls.visibility != View.VISIBLE ||
-        (!topActionsInPlayerBar && binding.topControls.visibility != View.VISIBLE)
+        binding.topControls.visibility != View.VISIBLE
     ) {
         dpadControlsScratch.clear()
         return emptyList()
@@ -19,9 +19,7 @@ internal fun MPVActivity.dpadButtons(): List<View> {
         views += binding.playbackSeekbar
     }
     views.addFocusableChildren(binding.controlsButtonGroup)
-    if (!topActionsInPlayerBar) {
-        views.addFocusableChildren(binding.topControls)
-    }
+    views.addFocusableChildren(binding.topControls)
     return views
 }
 
@@ -40,20 +38,10 @@ internal fun MPVActivity.firstControlButtonIndex(controls: List<View>): Int {
 }
 
 internal fun MPVActivity.upperPlayerBarControlIndex(controls: List<View>): Int =
-    if (playerUiCustomization.seekbarPosition == PlayerSeekbarPosition.BELOW) {
-        firstControlButtonIndex(controls)
-    } else {
-        controls.indexOf(binding.playbackSeekbar).takeIf { it >= 0 } ?: firstControlButtonIndex(controls)
-    }
+    controls.indexOf(binding.playbackSeekbar).takeIf { it >= 0 } ?: firstControlButtonIndex(controls)
 
 internal fun MPVActivity.topControlJumpIndex(controls: List<View>): Int =
-    if (!dpadUpJumpsToTopControls || topActionsInPlayerBar) {
-        -1
-    } else {
-        controls.indexOf(binding.topPiPBtn).takeIf { it >= 0 }
-            ?: controls.indexOf(binding.topMenuBtn).takeIf { it >= 0 }
-            ?: -1
-    }
+    if (dpadUpJumpsToTopControls) controls.indexOf(binding.topMenuBtn) else -1
 
 internal fun MPVActivity.activateOrHideControlsFromVerticalDpad(
     ev: KeyEvent,
@@ -79,20 +67,8 @@ internal fun MPVActivity.activateOrHideControlsFromVerticalDpad(
 }
 
 internal fun MPVActivity.interceptDpad(ev: KeyEvent): Boolean {
-    if (!isPlayerDpadOrConfirmKey(ev.keyCode)) {
-        if (isFloatingPromptSelection(btnSelected) && binding.controls.visibility != View.VISIBLE) {
-            btnSelected = -1
-            syncSkipButtonHighlight()
-            syncUpdatePromptHighlight()
-        }
-        return false
-    }
+    if (!isPlayerDpadOrConfirmKey(ev.keyCode)) return false
     val controls = dpadButtons()
-    if (controls.isEmpty() && isFloatingPromptSelection(btnSelected)) {
-        btnSelected = -1
-        syncSkipButtonHighlight()
-        syncUpdatePromptHighlight()
-    }
     return when {
         btnSelected == -1 && controls.isEmpty() -> interceptDpadWithoutControls(ev)
         controls.isEmpty() -> false
@@ -112,23 +88,15 @@ private fun isPlayerDpadOrConfirmKey(keyCode: Int): Boolean = when (keyCode) {
     else -> false
 }
 
-internal fun isFloatingPromptSelection(selectionIndex: Int): Boolean =
-    selectionIndex == SKIP_BUTTON_SELECTION_INDEX || selectionIndex == UPDATE_BUTTON_SELECTION_INDEX
-
 internal fun MPVActivity.updateSelectedDpadButton(controls: List<View> = dpadButtons()) {
     // The accessible player bar uses activation only for its cosmetic D-pad highlight.
-    // Separate top actions retain their shared selected-state backgrounds.
-    syncSkipButtonHighlight()
-    syncUpdatePromptHighlight()
+    // The gear button keeps its shared selected-state background.
     controls.forEachIndexed { i, child ->
         val selected = i == btnSelected
         val inPlayerBar = child === binding.playbackSeekbar || child.parent === binding.controlsButtonGroup
         if (inPlayerBar) {
-            // Top actions can move between the separate strip and the player bar.
-            if (child.isSelected) child.isSelected = false
             if (child.isActivated != selected) child.isActivated = selected
         } else {
-            if (child.isActivated) child.isActivated = false
             if (child.isSelected != selected) child.isSelected = selected
         }
         if (child is ChapterSeekBar) {
@@ -140,7 +108,6 @@ internal fun MPVActivity.updateSelectedDpadButton(controls: List<View> = dpadBut
 internal fun MPVActivity.parkPlayerFrameworkFocus() {
     // Player control highlights are driven by btnSelected. Keep Android focus on
     // the neutral surface so a dismissed dialog cannot also highlight a button.
-    binding.outside.isFocusable = true
     binding.outside.requestFocus()
 }
 

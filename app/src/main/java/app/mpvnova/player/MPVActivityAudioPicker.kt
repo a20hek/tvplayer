@@ -12,39 +12,16 @@ internal fun MPVActivity.configureAudioPickerCallbacks(
         dismiss()
         trackSwitchNotification { TrackData(trackId, "audio") }
     }
-    impl.onVoiceBoostAdjust = { delta -> adjustVoiceBoost(delta) }
-    impl.onVolumeBoostAdjust = { delta -> adjustVolumeBoost(delta) }
-    impl.onNightModeAdjust = { delta -> adjustNightMode(delta) }
-    impl.onDownmixAdjust = { delta -> adjustDownmix(delta) }
-    impl.onFilterStatesRefresh = { currentFilterStates() }
-    impl.onPersistClick = {
-        audioFilters.persistAudioFilters = !audioFilters.persistAudioFilters
-        writeSettings()
-        showToast(
-            getString(R.string.pref_persist_filters_title),
-            getString(if (audioFilters.persistAudioFilters) R.string.status_on else R.string.status_off)
-        )
-    }
-    impl.onAlternativeAudioFiltersClick = { toggleAlternativeAudioFilters() }
 }
 
 internal fun MPVActivity.audioPickerOptions(
     items: List<MediaPickerDialog.Item>,
     autoFocusInitialSelection: Boolean = true,
-): MediaPickerDialog.Options {
-    val filterStates = currentFilterStates()
-    return MediaPickerDialog.Options(
-        title = getString(R.string.dialog_title_audio),
-        items = items,
-        showDelay = true,
-        delayText = formatAudioDelayMs(currentAudioDelayMs()),
-        showFilters = true,
-        initialVoiceBoostState = filterStates.voiceBoost,
-        initialVolumeBoostState = filterStates.volumeBoost,
-        initialNightModeState = filterStates.nightMode,
-        initialDownmixState = filterStates.downmix,
-        persistFiltersOn = audioFilters.persistAudioFilters,
-        alternativeAudioFiltersOn = audioFilters.alternativeAudioFilters,
-        autoFocusInitialSelection = autoFocusInitialSelection,
-    )
-}
+): MediaPickerDialog.Options = MediaPickerDialog.Options(
+    title = getString(R.string.dialog_title_audio),
+    items = items,
+    isAudio = true,
+    showDelay = true,
+    delayText = formatAudioDelayMs(currentAudioDelayMs()),
+    autoFocusInitialSelection = autoFocusInitialSelection,
+)

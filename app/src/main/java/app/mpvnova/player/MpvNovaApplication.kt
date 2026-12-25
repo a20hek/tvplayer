@@ -4,69 +4,37 @@ import android.app.Application
 import android.os.Looper
 import android.os.Process
 import androidx.preference.PreferenceManager.getDefaultSharedPreferences
+import kotlin.concurrent.thread
 
-/**
- * Process-wide setup. Diagnostics are wired here so they're alive before any
- * activity runs and stay alive across the whole process lifetime:
- *
- *   - [MpvLogRingBuffer]: collects mpv log lines for the support bundle
- *     and crash reports.
- *   - [CrashReporter]: catches uncaught exceptions on any thread and
- *     writes a one-shot report file the user can ship to us via the
- *     support-bundle export.
- *
- * Preference migrations run before activities can read settings. Disk writes
- * are asynchronous; nothing here touches the network.
- */
+/** Process-wide setup: first-run defaults, then the slow work off the main thread. Nothing here uses the network. */
 internal class MpvNovaApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        CrashReporter.install(this)
-        MpvLogRingBuffer.install(this)
-        val prefs = getDefaultSharedPreferences(this).apply {
-            migrateRetiredPreferences()
-            migratePreferredSubtitleOptIn()
-        }
+        val prefs = getDefaultSharedPreferences(this)
         if (!prefs.contains(PREF_AUDIO_PASSTHROUGH_MODE)) {
             prefs.edit().putString(PREF_AUDIO_PASSTHROUGH_MODE, AUDIO_PASSTHROUGH_OFF).apply()
         }
         if (!prefs.contains(PREF_AUDIO_PASSTHROUGH_CODECS)) {
             prefs.edit().putStringSet(PREF_AUDIO_PASSTHROUGH_CODECS, AUDIO_PASSTHROUGH_ALL_CODECS).apply()
         }
-        val appContext = applicationContext
-        Thread(
-            {
-                runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND) }
-                Utils.copyAssets(appContext)
-                createBackgroundPlaybackNotificationChannel(appContext)
-                runCatching {
-                    if (prefs.getBoolean(TmdbSettings.ENABLED, false)) {
-                        TmdbSettings.token(appContext)
-                    }
-                }
-                runCatching {
-                    SubtitleProviderSettings.isAnyProviderAvailable(appContext)
-                }
-            },
-            "mpvNova-startup-warm",
-        ).apply {
-            isDaemon = true
-            start()
+        inBackground("startup-warm") {
+            Utils.prepareSubtitleFonts(this)
+            // Unlocking the keys takes a moment; do it before a dialog needs them.
+            runCatching { TmdbSettings.token(this) }
+            runCatching { SubtitleProviderSettings.isAnyProviderAvailable(this) }
         }
         // Defer loading libmpv.so / libplayer.so until the first frame is idle so cold start
         // doesn't contend with MainActivity layout inflation on 4-core TV CPUs.
         Looper.getMainLooper().queue.addIdleHandler {
-            Thread(
-                {
-                    runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND) }
-                    ensureNativeLibrariesLoaded()
-                },
-                "mpvNova-native-warm",
-            ).apply {
-                isDaemon = true
-                start()
-            }
+            inBackground("native-warm") { ensureNativeLibrariesLoaded() }
             false
+        }
+    }
+
+    private fun inBackground(name: String, work: () -> Unit) {
+        thread(name = name, isDaemon = true) {
+            runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND) }
+            work()
         }
     }
 }

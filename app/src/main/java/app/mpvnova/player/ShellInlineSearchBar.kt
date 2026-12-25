@@ -37,10 +37,10 @@ internal class ShellInlineSearchBar(
     private var suppressTextWatch = false
     private var openState = false
     private val accentTint = ColorStateList.valueOf(
-        resolveAttrOrColor(container.context, R.attr.mpvAccentHot, R.color.tv_purple_hot),
+        container.context.themedColor(R.attr.mpvAccentHot),
     )
     private val dimTint = ColorStateList.valueOf(
-        resolveAttrOrColor(container.context, R.attr.mpvTextDim, R.color.tv_text_dim),
+        container.context.themedColor(R.attr.mpvTextDim),
     )
 
     val isOpen: Boolean

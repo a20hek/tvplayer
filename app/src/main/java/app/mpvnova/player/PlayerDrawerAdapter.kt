@@ -15,12 +15,10 @@ import androidx.recyclerview.widget.RecyclerView
 import app.mpvnova.player.databinding.DrawerPrefRowBinding
 import app.mpvnova.player.databinding.DrawerRowFullButtonBinding
 import app.mpvnova.player.databinding.DrawerRowSpacerBinding
-import app.mpvnova.player.databinding.DrawerRowStatsBinding
 import app.mpvnova.player.databinding.DrawerRowTwoButtonsBinding
 
 private const val VIEW_TYPE_BUTTON = 0
 private const val VIEW_TYPE_BUTTON_PAIR = 1
-private const val VIEW_TYPE_STATS = 2
 private const val VIEW_TYPE_PREF_ROW = 3
 private const val VIEW_TYPE_SPACER = 4
 private const val PREF_ROW_POOL_SIZE = 20
@@ -38,7 +36,6 @@ private const val OPTION_ROW_VALUE_MAX_WIDTH_DP = 112f
 private data class DrawerScrollbarCacheKey(
     val width: Int,
     val rowsHash: Int,
-    val fontValue: String,
 )
 
 private class DrawerScrollbarHeightCache(
@@ -50,7 +47,6 @@ private class DrawerScrollbarHeightCache(
 private class DrawerMeasureScratchViews {
     var button: DrawerRowFullButtonBinding? = null
     var buttonPair: DrawerRowTwoButtonsBinding? = null
-    var stats: DrawerRowStatsBinding? = null
     var prefRow: DrawerPrefRowBinding? = null
     var spacer: DrawerRowSpacerBinding? = null
 }
@@ -67,7 +63,6 @@ internal class PlayerDrawerAdapter(
     private val scrollbarHeightCaches = LinkedHashMap<DrawerScrollbarCacheKey, DrawerScrollbarHeightCache>()
     private val measureScratchViews = DrawerMeasureScratchViews()
     private var boundRecyclerView: RecyclerView? = null
-    private var cachedNetworkOverrides: Map<NetworkSetting, String>? = null
     private var activeTabButtonId: Int = R.id.tabBtnVideo
 
     fun setActiveTabButtonId(tabButtonId: Int) {
@@ -78,7 +73,6 @@ internal class PlayerDrawerAdapter(
             when (val holder = rv.getChildViewHolder(rv.getChildAt(index))) {
                 is ButtonHolder -> holder.updateNextFocusRight()
                 is ButtonPairHolder -> holder.updateNextFocusRight()
-                is StatsHolder -> holder.updateNextFocusRight()
                 is PrefRowHolder -> holder.updateNextFocusRight()
             }
         }
@@ -102,7 +96,6 @@ internal class PlayerDrawerAdapter(
     }
 
     fun submitRows(newRows: List<PlayerDrawerRow>) {
-        cachedNetworkOverrides = null
         val sameTypes = rows.size == newRows.size && rows.indices.all { index ->
             viewTypeForRow(rows[index]) == viewTypeForRow(newRows[index])
         }
@@ -130,10 +123,8 @@ internal class PlayerDrawerAdapter(
     private fun viewTypeForRow(row: PlayerDrawerRow): Int = when (row) {
         is PlayerDrawerRow.Button -> VIEW_TYPE_BUTTON
         is PlayerDrawerRow.ButtonPair -> VIEW_TYPE_BUTTON_PAIR
-        PlayerDrawerRow.Stats -> VIEW_TYPE_STATS
         is PlayerDrawerRow.Preference,
         is PlayerDrawerRow.Option,
-        is PlayerDrawerRow.Network,
         -> VIEW_TYPE_PREF_ROW
         is PlayerDrawerRow.Spacer -> VIEW_TYPE_SPACER
     }
@@ -143,7 +134,6 @@ internal class PlayerDrawerAdapter(
         return when (viewType) {
             VIEW_TYPE_BUTTON -> ButtonHolder(DrawerRowFullButtonBinding.inflate(inflater, parent, false))
             VIEW_TYPE_BUTTON_PAIR -> ButtonPairHolder(DrawerRowTwoButtonsBinding.inflate(inflater, parent, false))
-            VIEW_TYPE_STATS -> StatsHolder(DrawerRowStatsBinding.inflate(inflater, parent, false))
             VIEW_TYPE_PREF_ROW -> PrefRowHolder(DrawerPrefRowBinding.inflate(inflater, parent, false))
             else -> SpacerHolder(DrawerRowSpacerBinding.inflate(inflater, parent, false))
         }
@@ -153,10 +143,8 @@ internal class PlayerDrawerAdapter(
         when (val row = rows[position]) {
             is PlayerDrawerRow.Button -> (holder as ButtonHolder).bind(row.button)
             is PlayerDrawerRow.ButtonPair -> (holder as ButtonPairHolder).bind(row)
-            PlayerDrawerRow.Stats -> (holder as StatsHolder).updateNextFocusRight()
             is PlayerDrawerRow.Preference -> (holder as PrefRowHolder).bindPreference(row.preference)
             is PlayerDrawerRow.Option -> (holder as PrefRowHolder).bindOption(row.option)
-            is PlayerDrawerRow.Network -> (holder as PrefRowHolder).bindNetwork(row.setting)
             is PlayerDrawerRow.Spacer -> (holder as SpacerHolder).bind(row)
         }
     }
@@ -176,21 +164,6 @@ internal class PlayerDrawerAdapter(
             else notifyItemChanged(index)
         }
     }
-
-    private fun refreshNetworkRows() {
-        cachedNetworkOverrides = null
-        scrollbarHeightCaches.clear()
-        val overrides = currentNetworkOverrides()
-        rows.forEachIndexed { index, row ->
-            if (row is PlayerDrawerRow.Network) {
-                val holder = boundRecyclerView?.findViewHolderForAdapterPosition(index)
-                if (holder is PrefRowHolder) holder.bindNetwork(row.setting, overrides) else notifyItemChanged(index)
-            }
-        }
-    }
-
-    private fun currentNetworkOverrides(): Map<NetworkSetting, String> =
-        cachedNetworkOverrides ?: activity.networkOverrides().also { cachedNetworkOverrides = it }
 
     override fun stableScrollbarMetrics(recyclerView: RecyclerView): StableScrollbarMetrics? =
         measureDrawerScrollbarMetrics(recyclerView, rows, cachedRowsHash, scrollbarHeightCaches, measureScratchViews)
@@ -245,36 +218,12 @@ internal class PlayerDrawerAdapter(
         }
     }
 
-    private inner class StatsHolder(
-        private val binding: DrawerRowStatsBinding,
-    ) : RecyclerView.ViewHolder(binding.root) {
-        init {
-            binding.drawerStatsButton.setOnClickListener {
-                activity.handleDrawerAction(PlayerDrawerAction.STATS_TOGGLE, dismiss)
-            }
-            binding.drawerStatsPage1Button.setOnClickListener {
-                activity.handleDrawerAction(PlayerDrawerAction.STATS_PAGE_1, dismiss)
-            }
-            binding.drawerStatsPage2Button.setOnClickListener {
-                activity.handleDrawerAction(PlayerDrawerAction.STATS_PAGE_2, dismiss)
-            }
-            binding.drawerStatsPage3Button.setOnClickListener {
-                activity.handleDrawerAction(PlayerDrawerAction.STATS_PAGE_3, dismiss)
-            }
-        }
-
-        fun updateNextFocusRight() {
-            binding.drawerStatsPage3Button.nextFocusRightId = activeTabButtonId
-        }
-    }
-
     private inner class PrefRowHolder(
         private val binding: DrawerPrefRowBinding,
     ) : RecyclerView.ViewHolder(binding.root) {
         private var mode = ROW_MODE_PREFERENCE
         private var boundPreference: PlayerDrawerPreference? = null
         private var boundOption: PlayerDrawerOption? = null
-        private var boundNetwork: NetworkSetting? = null
 
         init {
             binding.root.setOnFocusChangeListener { _, focused ->
@@ -286,7 +235,6 @@ internal class PlayerDrawerAdapter(
                 when (mode) {
                     ROW_MODE_PREFERENCE -> onPreferenceClicked()
                     ROW_MODE_OPTION -> boundOption?.let { activity.handleDrawerAction(it.action, dismiss) }
-                    ROW_MODE_NETWORK -> boundNetwork?.let { activity.showNetworkSetting(it, ::refreshNetworkRows) }
                 }
             }
         }
@@ -295,7 +243,6 @@ internal class PlayerDrawerAdapter(
             mode = ROW_MODE_PREFERENCE
             boundPreference = preference
             boundOption = null
-            boundNetwork = null
             prefRowTitle.setTextIfChanged(activity.getString(preference.titleRes))
             prefRowSummary.setTextIfChanged(activity.getString(preference.summaryRes))
             activity.applyPreferenceValueLayout(prefRowValue)
@@ -309,28 +256,9 @@ internal class PlayerDrawerAdapter(
             mode = ROW_MODE_OPTION
             boundPreference = null
             boundOption = option
-            boundNetwork = null
             prefRowTitle.setTextIfChanged(activity.getString(option.titleRes))
             prefRowSummary.setTextIfChanged(activity.getString(option.summaryRes))
             prefRowValue.setTextIfChanged(activity.drawerOptionValue(option))
-            activity.applyOptionValueLayout(prefRowValue)
-            prefRowValue.alpha = 1f
-            prefRowValue.isSelected = root.hasFocus()
-            root.alpha = 1f
-            updateNextFocusRight()
-        }
-
-        fun bindNetwork(
-            setting: NetworkSetting,
-            overrides: Map<NetworkSetting, String> = currentNetworkOverrides(),
-        ) = with(binding) {
-            mode = ROW_MODE_NETWORK
-            boundPreference = null
-            boundOption = null
-            boundNetwork = setting
-            prefRowTitle.setTextIfChanged(activity.getString(setting.titleRes))
-            prefRowSummary.setTextIfChanged(activity.getString(setting.summaryRes))
-            prefRowValue.setTextIfChanged(activity.networkValueLabel(setting, overrides))
             activity.applyOptionValueLayout(prefRowValue)
             prefRowValue.alpha = 1f
             prefRowValue.isSelected = root.hasFocus()
@@ -366,9 +294,7 @@ internal class PlayerDrawerAdapter(
         }
 
         private fun isDisabled(preference: PlayerDrawerPreference): Boolean =
-            (preference == PlayerDrawerPreference.MINIMAL_SEEKBAR_WHILE_SEEKING &&
-                !activity.playerUiCustomization.seekbarVisible) ||
-                preference.disabledWhenOnKey?.let { prefs.getBoolean(it, false) } == true
+            preference.disabledWhenOnKey?.let { prefs.getBoolean(it, false) } == true
     }
 
     private class SpacerHolder(
@@ -388,7 +314,6 @@ internal class PlayerDrawerAdapter(
     private companion object {
         const val ROW_MODE_PREFERENCE = 0
         const val ROW_MODE_OPTION = 1
-        const val ROW_MODE_NETWORK = 2
     }
 }
 
@@ -408,7 +333,6 @@ private fun measureDrawerScrollbarMetrics(
     val key = DrawerScrollbarCacheKey(
         width = width,
         rowsHash = rowsHash,
-        fontValue = UiFont.currentValue(recyclerView.context),
     )
     val heightCache = caches[key] ?: measureDrawerRowHeights(recyclerView, rows, width, key, scratchViews).also {
         if (caches.size >= MAX_SCROLLBAR_CACHE_ENTRIES) {
@@ -431,16 +355,11 @@ private fun measureDrawerRowHeights(
     val inflater = LayoutInflater.from(parent.context)
     val widthSpec = View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY)
     val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-    val networkOverrides = if (rows.any { it is PlayerDrawerRow.Network }) {
-        parent.context.networkOverrides()
-    } else {
-        emptyMap()
-    }
     val cumulativeHeights = IntArray(rows.size + 1)
     var totalHeight = 0
     for (index in rows.indices) {
         totalHeight += rows[index].measureDrawerRowHeight(
-            parent, inflater, widthSpec, heightSpec, scratchViews, networkOverrides,
+            parent, inflater, widthSpec, heightSpec, scratchViews,
         )
         cumulativeHeights[index + 1] = totalHeight
     }
@@ -457,9 +376,8 @@ private fun PlayerDrawerRow.measureDrawerRowHeight(
     widthSpec: Int,
     heightSpec: Int,
     scratchViews: DrawerMeasureScratchViews,
-    networkOverrides: Map<NetworkSetting, String>,
 ): Int {
-    val view = bindMeasureRow(parent, inflater, scratchViews, networkOverrides)
+    val view = bindMeasureRow(parent, inflater, scratchViews)
     view.measure(widthSpec, heightSpec)
     val margins = view.layoutParams as? ViewGroup.MarginLayoutParams
     return view.measuredHeight + (margins?.topMargin ?: 0) + (margins?.bottomMargin ?: 0)
@@ -469,7 +387,6 @@ private fun PlayerDrawerRow.bindMeasureRow(
     parent: RecyclerView,
     inflater: LayoutInflater,
     scratchViews: DrawerMeasureScratchViews,
-    networkOverrides: Map<NetworkSetting, String>,
 ): View = when (this) {
     is PlayerDrawerRow.Button -> bindButtonMeasureRow(parent, inflater, scratchViews, button.textRes)
     is PlayerDrawerRow.ButtonPair -> {
@@ -479,12 +396,9 @@ private fun PlayerDrawerRow.bindMeasureRow(
         binding.drawerRowRightButton.setText(right.textRes)
         binding.root
     }
-    PlayerDrawerRow.Stats -> scratchViews.stats?.root
-        ?: DrawerRowStatsBinding.inflate(inflater, parent, false).also { scratchViews.stats = it }.root
     is PlayerDrawerRow.Preference,
     is PlayerDrawerRow.Option,
-    is PlayerDrawerRow.Network,
-    -> bindPrefMeasureRow(parent, inflater, scratchViews, networkOverrides)
+    -> bindPrefMeasureRow(parent, inflater, scratchViews)
     is PlayerDrawerRow.Spacer -> bindSpacerMeasureRow(parent, inflater, scratchViews, heightDp)
 }
 
@@ -504,7 +418,6 @@ private fun PlayerDrawerRow.bindPrefMeasureRow(
     parent: RecyclerView,
     inflater: LayoutInflater,
     scratchViews: DrawerMeasureScratchViews,
-    networkOverrides: Map<NetworkSetting, String>,
 ): View {
     val binding = scratchViews.prefRow ?: DrawerPrefRowBinding.inflate(inflater, parent, false)
         .also { scratchViews.prefRow = it }
@@ -525,11 +438,6 @@ private fun PlayerDrawerRow.bindPrefMeasureRow(
             binding.prefRowTitle.setText(option.titleRes)
             binding.prefRowSummary.setText(option.summaryRes)
             binding.prefRowValue.setText(R.string.drawer_measure_decoder_value)
-        }
-        is PlayerDrawerRow.Network -> {
-            binding.prefRowTitle.setText(setting.titleRes)
-            binding.prefRowSummary.setText(setting.summaryRes)
-            binding.prefRowValue.setTextIfChanged(parent.context.networkValueLabel(setting, networkOverrides))
         }
         else -> Unit
     }

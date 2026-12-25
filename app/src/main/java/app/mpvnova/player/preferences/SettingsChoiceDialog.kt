@@ -15,15 +15,10 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
-import app.mpvnova.player.AppearanceTheme
 import app.mpvnova.player.MPVActivity
 import app.mpvnova.player.R
 import app.mpvnova.player.StackedDialogManager
-import app.mpvnova.player.initScreensaverTimeInput
 import app.mpvnova.player.registerStackedChildDialog
-import app.mpvnova.player.screensaverInputToSeconds
-import app.mpvnova.player.databinding.DialogScreensaverLogoBinding
-import app.mpvnova.player.databinding.DialogScreensaverTimeInputBinding
 import app.mpvnova.player.databinding.DialogSettingsChoiceBinding
 import app.mpvnova.player.databinding.DialogSettingsConfirmationBinding
 import app.mpvnova.player.databinding.DialogSettingsInputBinding
@@ -281,63 +276,12 @@ private fun showSettingsConfirmationDialog(
     binding.confirmationCancelBtn.requestFocus()
 }
 
-// The custom-logo actions as a button dialog, mirroring the mpv.conf editor's button row.
-internal fun Fragment.showScreensaverLogoDialog(
-    hasCustom: Boolean,
-    onChoose: () -> Unit,
-    onReset: () -> Unit,
-) {
-    val binding = DialogScreensaverLogoBinding.inflate(layoutInflater)
-    binding.logoMessage.setText(
-        if (hasCustom) R.string.pref_screensaver_logo_custom else R.string.pref_screensaver_logo_default
-    )
-    binding.logoResetBtn.isVisible = hasCustom
-    val host = requireActivity()
-    val dialog = AlertDialog.Builder(host).setView(binding.root).create()
-    binding.logoChooseBtn.setOnClickListener {
-        dialog.dismiss()
-        StackedDialogManager.onDialogDismissed(host, dialog)
-        onChoose()
-    }
-    binding.logoResetBtn.setOnClickListener {
-        dialog.dismiss()
-        StackedDialogManager.onDialogDismissed(host, dialog)
-        onReset()
-    }
-    binding.logoCancelBtn.setOnClickListener { dialog.dismiss() }
-    dialog.show()
-    dialog.styleAsTvPanel()
-    binding.logoChooseBtn.requestFocus()
-}
-
-// A numeric idle-time input styled like the mpv.conf editor, shared by settings + the drawer.
-internal fun Fragment.showScreensaverTimeInputDialog(currentSeconds: Int, onOk: (Int) -> Unit) {
-    val binding = DialogScreensaverTimeInputBinding.inflate(layoutInflater)
-    initScreensaverTimeInput(binding, currentSeconds)
-    val host = requireActivity()
-    val dialog = AlertDialog.Builder(host).setView(binding.root).create()
-    binding.timeCancelBtn.setOnClickListener { dialog.dismiss() }
-    binding.timeOkBtn.setOnClickListener {
-        val seconds = screensaverInputToSeconds(binding)
-        dialog.dismiss()
-        StackedDialogManager.onDialogDismissed(host, dialog)
-        onOk(seconds)
-    }
-    dialog.show()
-    dialog.styleAsTvPanel()
-    binding.minutesInput.requestFocus()
-}
-
 // Transparent, width-bounded window so only the shell shows (correct theme colours) and the
 // content wraps to its own height, keeping the button row on-screen.
 internal fun Dialog.styleAsTvPanel(
     applyDepth: Boolean = true,
     registerAsStackedChild: Boolean = true,
 ) {
-    if (applyDepth) {
-        AppearanceTheme.applyDialogShellDepth(context, this)
-    }
-    AppearanceTheme.applyDialogBackdropDim(context, this)
     val metrics = context.resources.displayMetrics
     val maxWidthPx = TypedValue.applyDimension(
         TypedValue.COMPLEX_UNIT_DIP, DIALOG_MAX_WIDTH_DP, metrics

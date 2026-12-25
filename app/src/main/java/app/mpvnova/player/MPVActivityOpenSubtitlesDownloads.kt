@@ -36,7 +36,6 @@ internal fun MPVActivity.completeOpenSubtitlesAdd(requestId: Long, status: Long)
         discardOpenSubtitlesDownload(file, cacheDir)
         if (!isFinishing && !isDestroyed) showToast(getString(R.string.os_downloads_load_failed))
     } else {
-        maybeAutoSyncExternalSubtitleAfterAdd()
     }
     finishOpenSubtitlesRemovals()
     refreshSubPickerAfterTrackChange()
@@ -111,7 +110,7 @@ internal fun MPVActivity.showOpenSubtitlesDownloads(
         row.findViewById<TextView>(R.id.optionTitleText).text = result.release.ifBlank { result.fileName }
         row.findViewById<TextView>(R.id.optionDetailText).text = getString(R.string.os_downloads_remove)
         row.findViewById<ImageView>(R.id.optionCheck).apply {
-            setImageResource(R.drawable.ic_style_delete)
+            setImageResource(R.drawable.ic_delete)
             setContentDescription(getString(R.string.os_downloads_remove))
             visibility = View.VISIBLE
         }

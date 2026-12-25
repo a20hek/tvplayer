@@ -23,8 +23,7 @@ internal fun preferredDecoderModeOptions(): List<PreferredDecoderModeOption> = b
         add(preferredDecoderModeOption(MPVView.DECODER_MODE_GNEXT_DIRECT))
     }
     add(preferredDecoderModeOption(MPVView.DECODER_MODE_GNEXT))
-    add(preferredDecoderModeOption(MPVView.DECODER_MODE_SHIELD_H10P))
-    add(preferredDecoderModeOption(MPVView.DECODER_MODE_MPV_CONF))
+    add(preferredDecoderModeOption(MPVView.DECODER_MODE_GNEXT_SW))
 }
 
 private fun preferredDecoderModeOption(mode: String): PreferredDecoderModeOption =
@@ -43,8 +42,7 @@ internal fun decoderModeSettingsTitleRes(mode: String): Int = when (mode) {
     MPVView.DECODER_MODE_SW -> R.string.decoder_mode_sw_settings
     MPVView.DECODER_MODE_GNEXT -> R.string.decoder_mode_gnext_settings
     MPVView.DECODER_MODE_GNEXT_DIRECT -> R.string.decoder_mode_gnext_direct_settings
-    MPVView.DECODER_MODE_SHIELD_H10P -> R.string.decoder_mode_shield_h10p_settings
-    MPVView.DECODER_MODE_MPV_CONF -> R.string.decoder_mode_mpv_conf_settings
+    MPVView.DECODER_MODE_GNEXT_SW -> R.string.decoder_mode_gnext_sw_settings
     else -> R.string.pref_preferred_decoder_mode_summary
 }
 
@@ -56,8 +54,7 @@ internal fun decoderModeDescriptionRes(mode: String?): Int = when (mode) {
     MPVView.DECODER_MODE_SW -> R.string.decoder_mode_sw_description
     MPVView.DECODER_MODE_GNEXT -> R.string.decoder_mode_gnext_description
     MPVView.DECODER_MODE_GNEXT_DIRECT -> R.string.decoder_mode_gnext_direct_description
-    MPVView.DECODER_MODE_SHIELD_H10P -> R.string.decoder_mode_shield_h10p_description
-    MPVView.DECODER_MODE_MPV_CONF -> R.string.decoder_mode_mpv_conf_description
+    MPVView.DECODER_MODE_GNEXT_SW -> R.string.decoder_mode_gnext_sw_description
     else -> R.string.pref_preferred_decoder_mode_summary
 }
 
@@ -88,8 +85,7 @@ internal fun decoderModeCompactLabel(mode: String): String = when (mode) {
     MPVView.DECODER_MODE_SW -> "SW"
     MPVView.DECODER_MODE_GNEXT -> "G-NXT"
     MPVView.DECODER_MODE_GNEXT_DIRECT -> "G+DIR"
-    MPVView.DECODER_MODE_SHIELD_H10P -> "G+SW"
-    MPVView.DECODER_MODE_MPV_CONF -> "CFG"
+    MPVView.DECODER_MODE_GNEXT_SW -> "G+SW"
     else -> "HW"
 }
 

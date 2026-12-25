@@ -18,7 +18,6 @@ import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URI
-import java.net.URL
 import java.net.URLEncoder
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
@@ -404,13 +403,12 @@ internal class MultiProviderSubtitleService(
     private val openSubtitles: OpenSubtitlesClient = OpenSubtitlesClient(),
     private val wyzie: WyzieSubtitlesClient = WyzieSubtitlesClient(),
     private val subdl: SubDlSubtitlesClient = SubDlSubtitlesClient(),
-    private val introDb: IntroDbClient = IntroDbClient(),
+    private val imdbLookup: SubtitleImdbLookup = SubtitleImdbLookup(),
 ) {
     fun cancel() {
         openSubtitles.cancel()
         wyzie.cancel()
         subdl.cancel()
-        introDb.cancel()
     }
 
     fun languages(): List<OpenSubtitlesLanguage> {
@@ -474,14 +472,7 @@ internal class MultiProviderSubtitleService(
     private fun resolveImdbIdForQuery(query: OpenSubtitlesQuery): String? {
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
         val tmdbEnabled = prefs.getBoolean(TmdbSettings.ENABLED, false)
-        val tmdbToken = TmdbSettings.token(context).trim()
-        return introDb.resolveImdbIdForSubtitleSearch(
-            title = query.title,
-            season = query.season,
-            episode = query.episode,
-            tmdbEnabled = tmdbEnabled,
-            tmdbToken = tmdbToken,
-        )
+        return imdbLookup.resolve(query, if (tmdbEnabled) TmdbSettings.token(context) else "")
     }
 
     private fun executeMultiProviderSearch(

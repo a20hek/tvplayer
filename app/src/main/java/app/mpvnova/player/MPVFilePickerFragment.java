@@ -20,6 +20,7 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 public class MPVFilePickerFragment extends FilePickerFragment {
 
@@ -97,6 +98,11 @@ public class MPVFilePickerFragment extends FilePickerFragment {
         if (mCurrentPath != null && getContext() != null && mAdapter != null && hasPermission(mCurrentPath)) {
             refresh(mCurrentPath);
         }
+    }
+
+    /** Lists folders and only the files ending in one of these. */
+    public void setAllowedExtensions(@NonNull Set<String> extensions) {
+        setFilterPredicate(file -> file.isDirectory() || LocalMediaKt.hasExtensionIn(file, extensions));
     }
 
     public void setSearchQuery(@Nullable String query) {
@@ -244,17 +250,12 @@ public class MPVFilePickerFragment extends FilePickerFragment {
     @Override
     protected int getIconResource(@NonNull File file) {
         if (isDir(file))
-            return R.drawable.ic_network_folder;
-        String name = file.getName();
-        int dot = name.lastIndexOf('.');
-        String ext = dot >= 0 ? name.substring(dot + 1).toLowerCase(java.util.Locale.ROOT) : "";
-        if (Utils.INSTANCE.getAUDIO_EXTENSIONS().contains(ext))
+            return R.drawable.ic_folder;
+        if (LocalMediaKt.hasExtensionIn(file, LocalMedia.INSTANCE.getAUDIO_EXTENSIONS()))
             return R.drawable.ic_media_audio;
-        if (Utils.isLikelyMediaPath(name))
-            return R.drawable.ic_media_video;
-        if (ext.equals("srt") || ext.equals("ass") || ext.equals("ssa") || ext.equals("vtt") || ext.equals("sub"))
+        if (LocalMediaKt.hasExtensionIn(file, LocalMedia.INSTANCE.getSUBTITLE_EXTENSIONS()))
             return R.drawable.ic_media_subtitles;
-        return R.drawable.ic_media_file;
+        return R.drawable.ic_media_video;
     }
 
     @Override

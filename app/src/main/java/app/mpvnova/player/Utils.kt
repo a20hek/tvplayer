@@ -2,36 +2,22 @@ package app.mpvnova.player
 
 import android.app.Activity
 import android.content.Context
-import android.content.res.AssetManager
-import android.graphics.Bitmap
-import android.net.Uri
 import android.os.Build
-import android.os.Bundle
 import android.os.Environment
-import android.os.Parcelable
 import android.os.storage.StorageManager
 import android.os.storage.StorageVolume
 import android.provider.Settings
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
-import android.text.InputType
 import android.util.Log
 import android.util.TypedValue
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
 import androidx.annotation.RequiresApi
-import androidx.appcompat.app.AlertDialog
-import androidx.core.os.BundleCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.widget.addTextChangedListener
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import app.mpvnova.player.databinding.DialogUrlInputBinding
 import java.io.File
 import java.io.IOException
-import java.io.InputStream
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -49,58 +35,6 @@ private const val DEFAULT_PSC_SUB_FONT_SIZE = 55.0
 private const val DEFAULT_PSC_SUB_BORDER_SIZE = 3.0
 private val IGNORED_MOUNT_PREFIXES = listOf("/proc", "/sys", "/dev", "/apex")
 
-private object AssetCopier {
-    fun copyFile(
-        assetManager: AssetManager,
-        filename: String,
-        outFile: File,
-        force: Boolean = false,
-    ): Boolean {
-        return try {
-            assetManager.open(filename, AssetManager.ACCESS_STREAMING).use { input ->
-                copyIfNeeded(input, outFile, filename, force)
-            }
-        } catch (e: IOException) {
-            Log.e(TAG, "Failed to copy asset file: $filename", e)
-            false
-        }
-    }
-
-    private fun copyIfNeeded(
-        input: InputStream,
-        outFile: File,
-        filename: String,
-        force: Boolean,
-    ): Boolean {
-        // Note that .available() will return the full file size for asset streams, and it even works
-        // for compressed assets. Though none of this is documented...
-        val avail = input.available().toLong()
-        if (!force && outFile.isFile && outFile.length() == avail) {
-            Log.v(TAG, "Skipping copy of asset file (exists same size): $filename")
-            return true
-        }
-        return copyStream(input, outFile, avail, filename)
-    }
-
-    private fun copyStream(input: InputStream, outFile: File, avail: Long, filename: String): Boolean {
-        outFile.parentFile?.mkdirs()
-        val temporaryFile = File(outFile.parentFile, ".${outFile.name}.tmp")
-        try {
-            temporaryFile.outputStream().use { output -> input.copyTo(output) }
-            if (!temporaryFile.renameTo(outFile)) {
-                if (outFile.exists() && !outFile.delete())
-                    throw IOException("Could not replace ${outFile.path}")
-                if (!temporaryFile.renameTo(outFile))
-                    throw IOException("Could not move asset into ${outFile.path}")
-            }
-        } finally {
-            temporaryFile.delete()
-        }
-        Log.w(TAG, "Copied asset file ($avail bytes): $filename")
-        return true
-    }
-}
-
 /** Write the 'fonts.conf' for fontconfig. */
 private fun writeFontsConf(context: Context, configFile: File): Boolean {
     val parts = mutableListOf(
@@ -108,8 +42,6 @@ private fun writeFontsConf(context: Context, configFile: File): Boolean {
         // Android system fonts reside here
         "<dir>/system/fonts/</dir>",
         "<dir>/product/fonts/</dir>",
-        // Bundled + user-imported subtitle fonts (see copyAssets / importSubtitleFont)
-        "<dir>${context.filesDir.path}/fonts</dir>",
         // Point fontconfig to the right cache path so that caching works
         "<cachedir>${context.cacheDir.path}</cachedir>",
         // Conveniently there is *no* Java API to query the system default fonts, but we can
@@ -216,21 +148,6 @@ private object StorageVolumeResolver {
     }
 }
 
-fun visibleChildren(view: View): Int {
-    if (view is ViewGroup && view.visibility == View.VISIBLE) {
-        return (0 until view.childCount).sumOf { visibleChildren(view.getChildAt(it)) }
-    }
-    return if (view.visibility == View.VISIBLE) 1 else 0
-}
-
-inline fun <reified T: Parcelable> getParcelableArray(bundle: Bundle, key: String): Array<T> {
-    val array = BundleCompat.getParcelableArray(bundle, key, T::class.java)
-    return if (array == null)
-        emptyArray()
-    else // the result is not T[] nor castable because BundleCompat is stupid
-        array.mapNotNull { it as? T }.toTypedArray()
-}
-
 /**
  * Sets the inset listener for the given view so that system bars are simply avoided by padding.
  * Note that this will modify the view's padding and probably leave ugly empty space at the top
@@ -273,129 +190,15 @@ private fun storageVolumeDisplayName(volume: StorageVolume, context: Context, ro
 
 @Suppress("TooManyFunctions")
 internal object Utils {
-    @Volatile
-    private var bundledAssetsReady = false
-
-    fun copyAssets(context: Context) {
-        if (bundledAssetsReady) return
-        synchronized(this) {
-            if (!bundledAssetsReady) {
-                bundledAssetsReady = syncBundledAssets(context)
-            }
-        }
+    /** Rewritten on every start, so an app or system update can't leave an old one behind. */
+    @Synchronized
+    fun prepareSubtitleFonts(context: Context) {
+        if (!fontsReady) fontsReady = writeFontsConf(context, fontsConf(context))
     }
 
-    private fun syncBundledAssets(context: Context): Boolean {
-        val configDir = context.filesDir.path
-        val marker = File(configDir, ".bundled-assets-version")
-        val sourceModified = File(context.applicationInfo.sourceDir).lastModified()
-        val assetVersion = "${BuildConfig.VERSION_CODE}:$sourceModified"
-        val refreshBundledAssets = runCatching { marker.readText() }.getOrNull() != assetVersion
-        val scriptsDir = File("$configDir/scripts")
-        val fontsConf = File("$configDir/fonts.conf")
-        if (!refreshBundledAssets && hasCachedBundledAssets(configDir, scriptsDir, fontsConf)) {
-            return true
-        }
-        return copyAllBundledAssets(
-            context = context,
-            configDir = configDir,
-            scriptsDir = scriptsDir,
-            fontsConf = fontsConf,
-            marker = marker,
-            assetVersion = assetVersion,
-            refreshBundledAssets = refreshBundledAssets,
-        )
-    }
+    private var fontsReady = false
 
-    private fun hasCachedBundledAssets(configDir: String, scriptsDir: File, fontsConf: File): Boolean {
-        val fontsDir = File("$configDir/fonts")
-        val coreReady = File("$configDir/cacert.pem").isFile &&
-            File(scriptsDir, "shield_mpeg2_fallback.lua").isFile &&
-            fontsConf.isFile
-        return coreReady && fontsDir.isDirectory && fontsDir.list()?.isNotEmpty() == true
-    }
-
-    private fun copyAllBundledAssets(
-        context: Context,
-        configDir: String,
-        scriptsDir: File,
-        fontsConf: File,
-        marker: File,
-        assetVersion: String,
-        refreshBundledAssets: Boolean,
-    ): Boolean {
-        val assetManager = context.assets
-        var copiedSuccessfully = AssetCopier.copyFile(
-            assetManager,
-            "cacert.pem",
-            File("$configDir/cacert.pem"),
-            force = refreshBundledAssets,
-        )
-        File("$configDir/subfont.ttf").delete()
-        File("$configDir/scripts/auto_subs.lua").delete()
-        scriptsDir.mkdirs()
-        copiedSuccessfully = AssetCopier.copyFile(
-            assetManager,
-            "scripts/shield_mpeg2_fallback.lua",
-            File(scriptsDir, "shield_mpeg2_fallback.lua"),
-            force = refreshBundledAssets,
-        ) && copiedSuccessfully
-        copiedSuccessfully = copyBundledFonts(
-            assetManager,
-            configDir,
-            force = refreshBundledAssets,
-        ) && copiedSuccessfully
-        if (refreshBundledAssets || !fontsConf.isFile) {
-            copiedSuccessfully = writeFontsConf(context, fontsConf) && copiedSuccessfully
-        }
-        if (copiedSuccessfully && refreshBundledAssets) {
-            runCatching { marker.writeText(assetVersion) }
-                .onFailure { Log.w(TAG, "Failed to record bundled asset version", it) }
-        }
-        return copiedSuccessfully
-    }
-
-    private fun copyBundledFonts(
-        assetManager: android.content.res.AssetManager,
-        configDir: String,
-        force: Boolean,
-    ): Boolean {
-        val fontsDir = File("$configDir/fonts").apply { mkdirs() }
-        val names = runCatching { assetManager.list("fonts") }
-            .onFailure { error -> Log.e(TAG, "Failed to list bundled fonts", error) }
-            .getOrNull()
-        var copiedSuccessfully = true
-        if (names == null) {
-            copiedSuccessfully = false
-        } else {
-            for (name in names) {
-                val dest = File(fontsDir, name)
-                copiedSuccessfully = AssetCopier.copyFile(
-                    assetManager,
-                    "fonts/$name",
-                    dest,
-                    force = force,
-                ) && copiedSuccessfully
-            }
-        }
-        return copiedSuccessfully
-    }
-
-    fun findRealPath(fd: Int): String? {
-        var realPath: String? = null
-        try {
-            val path = File("/proc/self/fd/${fd}").canonicalPath
-            if (!path.startsWith("/proc") && File(path).canRead()) {
-                File(path).inputStream().use { it.read() }
-                realPath = path
-            }
-        } catch (ignored: IOException) {
-            realPath = null
-        } catch (ignored: SecurityException) {
-            realPath = null
-        }
-        return realPath
-    }
+    fun fontsConf(context: Context): File = File(context.filesDir, "fonts.conf")
 
     fun convertDp(context: Context, dp: Float): Int {
         return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, dp,
@@ -450,56 +253,6 @@ internal object Utils {
         return list
     }
 
-    fun viewGroupReorder(group: ViewGroup, idOrder: IntArray) {
-        val m = mutableMapOf<Int, View>()
-        for (i in 0 until group.childCount) {
-            val c = group.getChildAt(i)
-            m[c.id] = c
-        }
-
-        val requestedIds = idOrder.toHashSet()
-        val alreadyOrdered = group.childCount == m.size &&
-                idOrder.size <= group.childCount &&
-                idOrder.indices.all { i ->
-                    val c = group.getChildAt(i)
-                    c.id == idOrder[i] && c.visibility == View.VISIBLE
-                } &&
-                (idOrder.size until group.childCount).all { i ->
-                    val c = group.getChildAt(i)
-                    c.id !in requestedIds && c.visibility == View.GONE
-                }
-        if (alreadyOrdered)
-            return
-
-        group.removeAllViews()
-        // Re-add children in specified order and unhide
-        for (id in idOrder) {
-            val c = m.remove(id) ?: error("$group did not have child with id=$id")
-            c.visibility = View.VISIBLE
-            group.addView(c)
-        }
-        // Keep unspecified children but hide them
-        for (c in m.values) {
-            c.visibility = View.GONE
-            group.addView(c)
-        }
-    }
-
-    fun fileBasename(str: String): String {
-        val isURL = str.indexOf("://") != -1
-        val last = str.replaceBeforeLast('/', "").trimStart('/')
-        return if (isURL)
-            Uri.decode(last.replaceAfter('?', "").trimEnd('?'))
-        else
-            last
-    }
-
-    @JvmStatic
-    fun isLikelyMediaPath(name: String): Boolean {
-        val ext = name.substringAfterLast('.', "").lowercase()
-        return MEDIA_EXTENSIONS.contains(ext)
-    }
-
     class AudioMetadata {
         @Volatile
         var mediaTitle: String? = null
@@ -510,11 +263,6 @@ internal object Utils {
         @Volatile
         var mediaAlbum: String? = null
             private set
-
-        fun readAll() {
-            mediaTitle = mpvGetPropertyString("media-title")
-            update("metadata") // read artist & album
-        }
 
         /** callback for properties of type <code>MPV_FORMAT_NONE</code> */
         fun update(property: String): Boolean {
@@ -537,21 +285,7 @@ internal object Utils {
             mediaTitle = value
             return true
         }
-
-        fun formatTitle(): String? = if (!mediaTitle.isNullOrEmpty()) mediaTitle else null
-
-        fun formatArtistAlbum(): String? {
-            val artistEmpty = mediaArtist.isNullOrEmpty()
-            val albumEmpty = mediaAlbum.isNullOrEmpty()
-            return when {
-                !artistEmpty && !albumEmpty -> "$mediaArtist / $mediaAlbum"
-                !artistEmpty -> mediaArtist
-                !albumEmpty -> mediaAlbum
-                else -> null
-            }
-        }
     }
-
 
     /**
      * Helper class that keeps much more state than <code>AudioMetadata</code>, in order to facilitate
@@ -834,7 +568,6 @@ internal object Utils {
             val artist: String?,
             val title: String?,
             val duration: Long,
-            val artwork: Bitmap?,
         )
 
         private data class PlaybackSnapshot(
@@ -853,7 +586,7 @@ internal object Utils {
         )
 
         @Synchronized
-        private fun captureSnapshot(includeThumb: Boolean): PlaybackSnapshot {
+        private fun captureSnapshot(): PlaybackSnapshot {
             val stateInt = when {
                 position < 0 || duration <= 0 -> PlaybackState.STATE_NONE
                 cachePause -> PlaybackState.STATE_BUFFERING
@@ -873,7 +606,6 @@ internal object Utils {
                 meta.mediaArtist,
                 meta.mediaTitle,
                 duration.takeIf { it > 0 } ?: -1,
-                BackgroundPlaybackService.thumbnail.takeIf { includeThumb },
             )
             return PlaybackSnapshot(metadata, stateInt, actions, position, speed)
         }
@@ -881,8 +613,6 @@ internal object Utils {
         private fun buildMediaMetadata(metadata: MetadataSnapshot): MediaMetadata {
             return with (mediaMetadataBuilder) {
                 putText(MediaMetadata.METADATA_KEY_ALBUM, metadata.album)
-                // Include null so disabling artwork clears the previous image.
-                putBitmap(MediaMetadata.METADATA_KEY_ART, metadata.artwork)
                 putText(MediaMetadata.METADATA_KEY_ARTIST, metadata.artist)
                 putLong(MediaMetadata.METADATA_KEY_DURATION, metadata.duration)
                 putText(MediaMetadata.METADATA_KEY_TITLE, metadata.title)
@@ -898,8 +628,8 @@ internal object Utils {
             }
         }
 
-        fun write(session: MediaSession, includeThumb: Boolean = true) {
-            val snapshot = captureSnapshot(includeThumb)
+        fun write(session: MediaSession) {
+            val snapshot = captureSnapshot()
             // Keep MediaSession Binder IPCs outside the state lock so mpv's event thread never stalls.
             synchronized(publishLock) {
                 val sameSession = publishedSession === session
@@ -929,126 +659,4 @@ internal object Utils {
             }
         }
     }
-
-    fun isValidOpenUrl(rawText: String): Boolean {
-        val trimmed = rawText.trim()
-        if (trimmed.isEmpty()) return false
-        val uri = Uri.parse(trimmed)
-        val scheme = uri.scheme?.lowercase() ?: return false
-        if (!PROTOCOLS.contains(scheme)) return false
-        if (scheme == "data") return !uri.schemeSpecificPart.isNullOrBlank()
-        return uri.isHierarchical && !uri.isRelative &&
-            !(uri.host.isNullOrEmpty() && uri.path.isNullOrEmpty())
-    }
-
-    class OpenUrlDialog(context: Context) {
-        val builder = MaterialAlertDialogBuilder(context)
-        private val binding = DialogUrlInputBinding.inflate(LayoutInflater.from(builder.context))
-        private val editText = binding.editText
-        private lateinit var dialog: AlertDialog
-
-        init {
-            editText.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            editText.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_GO
-            editText.setSingleLine(true)
-            editText.addTextChangedListener {
-                val positiveButton = if (::dialog.isInitialized)
-                    dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                else
-                    null
-                val trimmed = it?.toString()?.trim().orEmpty()
-                if (trimmed.isEmpty()) {
-                    binding.inputLayout.error = null
-                    positiveButton?.isEnabled = false
-                } else if (validate(trimmed)) {
-                    binding.inputLayout.error = null
-                    positiveButton?.isEnabled = true
-                } else {
-                    binding.inputLayout.error = context.getString(R.string.uri_invalid_protocol)
-                    positiveButton?.isEnabled = false
-                }
-            }
-            editText.setOnEditorActionListener { _, actionId, event ->
-                val isSubmit = actionId == android.view.inputmethod.EditorInfo.IME_ACTION_GO ||
-                    actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE ||
-                    (event?.keyCode == android.view.KeyEvent.KEYCODE_ENTER &&
-                        event.action == android.view.KeyEvent.ACTION_DOWN)
-                if (!isSubmit || !::dialog.isInitialized) return@setOnEditorActionListener false
-                val positiveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                if (positiveButton?.isEnabled == true) {
-                    positiveButton.performClick()
-                    true
-                } else {
-                    false
-                }
-            }
-
-            builder.apply {
-                setTitle(R.string.action_open_url)
-                setView(binding.root)
-            }
-        }
-
-        private fun validate(rawText: String): Boolean {
-            val trimmed = rawText.trim()
-            if (trimmed.isEmpty()) return false
-            val uri = Uri.parse(trimmed)
-            val scheme = uri.scheme?.lowercase() ?: return false
-            if (!PROTOCOLS.contains(scheme)) return false
-            if (scheme == "data") return !uri.schemeSpecificPart.isNullOrBlank()
-            return uri.isHierarchical && !uri.isRelative &&
-                !(uri.host.isNullOrEmpty() && uri.path.isNullOrEmpty())
-        }
-
-        fun create(): AlertDialog {
-            dialog = builder.create()
-            editText.post { // initial state
-                dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = validate(text)
-                editText.requestFocus()
-            }
-            return dialog
-        }
-
-        val text: String
-            get() = editText.text?.toString()?.trim().orEmpty()
-    }
-
-    // Categorized extensions used to filter files in Storage / Open Folder / File Picker.
-    val PLAYLIST_EXTENSIONS = setOf(
-        "cue", "m3u", "m3u8", "pls", "strm", "vlc",
-    )
-
-    val AUDIO_EXTENSIONS = setOf(
-        "3ga", "3ga2", "a52", "aac", "ac3", "ac4", "adt", "adts", "aif", "aifc", "aiff", "alac",
-        "amr", "ape", "au", "awb", "dsf", "dts", "dts-hd", "dtshd", "eac3", "f4a", "flac",
-        "lc3", "lpcm", "m1a", "m2a", "m4a", "mka", "mlp", "mp+", "mp1", "mp2", "mp3",
-        "mpa", "mpc", "mpga", "mpp", "oga", "ogg", "opus", "pcm", "qoa", "ra", "ram", "rax",
-        "shn", "snd", "spx", "tak", "thd", "thd+ac3", "true-hd", "truehd", "tta", "wav", "weba",
-        "wma", "wv", "wvp",
-    )
-
-    val VIDEO_EXTENSIONS = setOf(
-        "264", "265", "266", "3g2", "3ga", "3gp", "3gp2", "3gpp", "3gpp2", "amr", "asf",
-        "asx", "av1", "avc", "avf", "avi", "bdm", "bdmv", "clpi", "cpi", "divx", "dv", "evo",
-        "evob", "f4v", "flc", "fli", "flic", "flv", "gxf", "h264", "h265", "h266", "hdmov",
-        "hdv", "hevc", "lrv", "m1u", "m1v", "m2t", "m2ts", "m2v", "m4u", "m4v", "mk3d", "mkv",
-        "mj2", "mov", "mp2", "mp2v", "mp4", "mp4v", "mpe", "mpeg", "mpeg2", "mpeg4", "mpg",
-        "mpg4", "mpl", "mpv", "mpv2", "mts", "mtv", "mxf", "mxu", "nsv", "nut", "ogg", "ogm",
-        "ogv", "ogx", "qt", "qtvr", "rm", "rmj", "rmm", "rms", "rmvb", "rmx", "rv", "rvx",
-        "sdp", "tod", "trp", "ts", "tsa", "tsv", "tts", "vc1", "vfw", "vob", "vro", "vvc",
-        "webm", "wm", "wmv", "wmx", "x264", "x265", "xvid", "y4m", "yuv",
-    )
-
-    val PICTURE_EXTENSIONS = setOf(
-        "apng", "avif", "bmp", "exr", "gif", "heic", "heif", "j2c", "j2k", "jfif", "jp2", "jpc",
-        "jpe", "jpeg", "jpg", "jpg2", "png", "qoi", "tga", "tif", "tiff", "webp",
-    )
-
-    val MEDIA_EXTENSIONS = PLAYLIST_EXTENSIONS + AUDIO_EXTENSIONS + VIDEO_EXTENSIONS + PICTURE_EXTENSIONS
-
-    // cf. AndroidManifest.xml and MPVActivity.resolveUri()
-    val PROTOCOLS = setOf(
-        "file", "content", "http", "https", "data", "ftp",
-        "rtmp", "rtmps", "rtp", "rtsp", "mms", "mmst", "mmsh", "tcp", "udp", "lavf"
-    )
 }

@@ -3,14 +3,12 @@ package app.mpvnova.player
 internal data class AudioPassthroughRestore(
     val playbackSpeed: Double,
     val playbackPitch: Double,
-    val videoSync: String,
-    val interpolation: String,
 )
 
 /**
- * Captures the user's playback state before a bitstream temporarily forces
- * normal speed/pitch, audio video-sync and no interpolation. Repeated enter()
- * calls keep the original snapshot so a second bitstream cannot overwrite it.
+ * Captures the user's speed and pitch before a bitstream temporarily forces
+ * them back to normal. Repeated enter() calls keep the original snapshot so a
+ * second bitstream cannot overwrite it.
  */
 internal class AudioPassthroughBypassState {
     @Volatile
@@ -23,23 +21,17 @@ internal class AudioPassthroughBypassState {
 
     private var savedPlaybackSpeed = AUDIO_PASSTHROUGH_NORMAL_SPEED
     private var savedPlaybackPitch = 1.0
-    private var savedVideoSync = AUDIO_PASSTHROUGH_VIDEO_SYNC
-    private var savedInterpolation = "no"
 
     @Synchronized
     fun enter(
         playbackSpeed: Double,
         playbackPitch: Double,
-        videoSync: String,
-        interpolation: String,
     ): Boolean {
         if (active) return false
         active = true
         savedPlaybackSpeed = playbackSpeed.takeIf { it.isFinite() && it > 0.0 }
             ?: AUDIO_PASSTHROUGH_NORMAL_SPEED
         savedPlaybackPitch = playbackPitch.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
-        savedVideoSync = videoSync
-        savedInterpolation = interpolation
         return true
     }
 
@@ -58,12 +50,7 @@ internal class AudioPassthroughBypassState {
         if (!active) return null
         active = false
         pendingForLoad = false
-        return AudioPassthroughRestore(
-            savedPlaybackSpeed,
-            savedPlaybackPitch,
-            savedVideoSync,
-            savedInterpolation,
-        )
+        return AudioPassthroughRestore(savedPlaybackSpeed, savedPlaybackPitch)
     }
 }
 

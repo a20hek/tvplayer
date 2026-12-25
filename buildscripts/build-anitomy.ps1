@@ -22,9 +22,7 @@ try {
     $bin = Join-Path $AndroidNdk "toolchains/llvm/prebuilt/$hostTag/bin"
     $targets = @(
         @('aarch64-linux-android', 'aarch64-linux-android23', 'arm64-v8a'),
-        @('armv7-linux-androideabi', 'armv7a-linux-androideabi23', 'armeabi-v7a'),
-        @('i686-linux-android', 'i686-linux-android23', 'x86'),
-        @('x86_64-linux-android', 'x86_64-linux-android23', 'x86_64')
+        @('armv7-linux-androideabi', 'armv7a-linux-androideabi23', 'armeabi-v7a')
     )
     foreach ($target in $targets) {
         $linkerKey = 'CARGO_TARGET_' + $target[0].ToUpperInvariant().Replace('-', '_') + '_LINKER'

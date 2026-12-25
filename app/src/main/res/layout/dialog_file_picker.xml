@@ -64,21 +64,6 @@
                 android:orientation="horizontal" />
         </HorizontalScrollView>
 
-        <app.mpvnova.player.ShellChipButton
-            android:id="@+id/filterToggleBtn"
-            android:layout_width="wrap_content"
-            android:layout_height="38dp"
-            android:layout_marginStart="8dp"
-            android:background="@drawable/bg_shell_chip"
-            android:clickable="true"
-            android:focusable="true"
-            android:minWidth="0dp"
-            android:minHeight="38dp"
-            android:stateListAnimator="@null"
-            android:text="@string/shell_filter_all"
-            android:textColor="@color/tv_text_dim"
-            android:textSize="13sp"
-            android:textStyle="bold" />
     </LinearLayout>
 
     <FrameLayout
@@ -137,7 +122,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
-                android:text="@string/update_open_permission_settings" />
+                android:text="@string/open_permission_settings" />
         </LinearLayout>
     </FrameLayout>
 
@@ -147,14 +132,6 @@
         android:layout_marginTop="12dp"
         android:gravity="end"
         android:orientation="horizontal">
-
-        <Button
-            android:id="@+id/selectFolderBtn"
-            style="@style/Mpv.SurfaceButton"
-            android:layout_width="wrap_content"
-            android:layout_height="44dp"
-            android:text="@string/action_select_folder"
-            android:visibility="gone" />
 
         <Button
             android:id="@+id/cancelBtn"

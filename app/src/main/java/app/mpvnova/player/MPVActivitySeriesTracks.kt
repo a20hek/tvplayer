@@ -4,7 +4,6 @@ import androidx.preference.PreferenceManager.getDefaultSharedPreferences
 
 internal fun MPVActivity.selectTrackForFile(type: String, id: Int) {
     if (type == "audio") {
-        recordPlaybackDiagnostic("audio-selection requested_id=$id")
         prepareAudioPassthroughForTrackSwitch(id)
         psc.setAidOptimistic(id)
     } else if (type == "sub") {
@@ -23,9 +22,9 @@ internal fun MPVActivity.selectTrackForFile(type: String, id: Int) {
 
 internal fun MPVActivity.resolveTrackSeriesKey(): String? {
     // Freeze local identity before asynchronous TMDB results can rename the displayed series.
-    val filePresentation = PlayerTitleResolver.resolve(currentFileName, null, null, currentFileName)
+    val filePresentation = PlayerTitleResolver.resolve(currentFileName, null, currentFileName)
     val presentation = filePresentation?.takeIf { it.episode != null } ?: PlayerTitleResolver.resolve(
-        currentVideoTitle, currentPlayerTitleSource, mpvGetPropertyString("media-title"), currentFileName,
+        currentVideoTitle, mpvGetPropertyString("media-title"), currentFileName,
     )
     return trackSeriesKey(presentation)
 }
@@ -48,15 +47,12 @@ internal fun MPVActivity.saveSeriesTrackPick(type: String, id: Int): Boolean {
     return true
 }
 
-internal fun MPVActivity.applyFileTrackSelections(
-    preserveForwardedSubtitles: Boolean,
-    preSelect: Boolean = false,
-) {
+internal fun MPVActivity.applyFileTrackSelections(preSelect: Boolean = false) {
     val prefs = getDefaultSharedPreferences(applicationContext)
     if (!prefs.getBoolean(PREF_LIMIT_PREFERRED_LANGUAGE_SUBTITLES, false)) {
         currentTrackSeriesKey = null
         applyRememberedTrack("audio")
-        if (!preserveForwardedSubtitles) applyRememberedTrack("sub")
+        applyRememberedTrack("sub")
         return
     }
     currentTrackSeriesKey = resolveTrackSeriesKey()
@@ -68,10 +64,10 @@ internal fun MPVActivity.applyFileTrackSelections(
         it.resolve(audioTracks, subtitleTracks)
     } ?: (null to null)
     if (audioId != null) selectTrackForFile("audio", audioId)
-    when {
-        subId != null -> selectTrackForFile("sub", subId)
-        preserveForwardedSubtitles -> Unit
-        else -> applyPreferredLanguageSubtitles(preSelect = preSelect, preSelectAudioId = audioId)
+    if (subId != null) {
+        selectTrackForFile("sub", subId)
+    } else {
+        applyPreferredLanguageSubtitles(preSelect = preSelect, preSelectAudioId = audioId)
     }
 }
 

@@ -4,49 +4,34 @@ import app.mpvnova.player.databinding.PlayerBinding
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.drawable.Drawable
-import android.util.Log
 import android.media.session.MediaSession
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
 import android.view.View
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.appcompat.app.AppCompatActivity
-import app.mpvnova.player.preferences.AppUpdateAvailability
-import app.mpvnova.player.preferences.AppUpdateManager
 import java.text.SimpleDateFormat
 
-typealias ActivityResultCallback = (Int, Intent?) -> Unit
 typealias StateRestoreCallback = () -> Unit
 
 @Suppress("TooManyFunctions") // Android lifecycle and input callbacks belong to the Activity.
-open class MPVActivity : AppCompatActivity() {
+class MPVActivity : AppCompatActivity() {
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(UiScale.wrap(newBase))
     }
 
     internal val eventUiHandler = Handler(Looper.getMainLooper())
     internal val fadeHandler = Handler(Looper.getMainLooper())
-    internal val stopServiceHandler = Handler(Looper.getMainLooper())
     internal val clockHandler = Handler(Looper.getMainLooper())
     internal val playbackSession = PlaybackSessionState(::onPeriodicSaveTick)
     internal val overlayChrome = PlayerOverlayChromeState(::hidePlayerToast)
     internal val dialogCache = PlayerDialogCache()
     internal val subtitleState = PlayerSubtitleState(::updateSubtitleControlsPosition)
-    internal val audioFilters = AudioFilterState()
     internal val audioPassthroughBypass = AudioPassthroughBypassState()
     internal val audioSession = AudioFocusDelayState(::onAudioFocusChange)
-    internal val videoAdjustments = VideoAdjustmentState()
-    internal val screensaver = ScreensaverState(
-        onStart = ::startScreensaver,
-        onFrame = ::stepScreensaver,
-    )
-    internal val skipSegments = SkipSegmentsState(::autoHideSkipButton)
     internal val openSubtitles = OpenSubtitlesSessionState()
-    internal val autoSync = AutoSyncSessionState()
     internal var systemIs24HourFormat: Boolean? = null
     @Volatile internal var isTimelineOverlayVisible = false
 
@@ -56,7 +41,6 @@ open class MPVActivity : AppCompatActivity() {
     internal var activityIsForeground = true
     @Volatile
     internal var activityIsDestroying = false
-    internal var didResumeBackgroundPlayback = false
     internal var userIsOperatingSeekbar = false
     internal var pendingSeekbarSeekMs: Long? = null
     internal var pendingDpadSeekPreviewMs: Long? = null
@@ -66,39 +50,20 @@ open class MPVActivity : AppCompatActivity() {
     internal var lastDpadSeekApplyMs = 0L
     internal var lastAppliedSeekMs = Long.MIN_VALUE
     internal var firstPlaybackRestartMs = 0L
-    internal val videoEdgeCropSession = VideoEdgeCropSession()
     internal var lastClockInfoTick = Long.MIN_VALUE
     internal var lastDisplayedSpeed = Float.NaN
     @DrawableRes
     internal var lastPlayButtonIconRes = 0
     internal var cachedPlayDrawable: Drawable? = null
     internal var cachedPauseDrawable: Drawable? = null
-    internal var appUpdateListenerRegistered = false
-    internal val appUpdateAvailabilityListener: () -> Unit = { refreshInPlayerUpdateUi() }
-    internal val silentUpdateCheckRunnable = Runnable {
-        if (!activityIsDestroying && !isFinishing && !isDestroyed) {
-            AppUpdateAvailability.checkSilentlyIfStale(applicationContext)
-        }
-    }
-    internal var appUpdateDialogRestore: StateRestoreCallback? = null
-    internal val updateManagerDelegate = lazy(LazyThreadSafetyMode.NONE) {
-        AppUpdateManager(this).apply {
-            onDialogHostStateChanged = ::onAppUpdateDialogHostStateChanged
-            onDialogKeyEvent = ::noteScreensaverActivity
-        }
-    }
-    internal val inPlayerUpdateManager: AppUpdateManager get() = updateManagerDelegate.value
     internal var settingsWriteDirty = false
-    internal var subtitleStyleWriteDirty = false
     internal val writeSettingsRunnable = Runnable { writeSettingsNow() }
-    internal val writeSubtitleStyleSettingsRunnable = Runnable { writeSubtitleStyleSettingsNow() }
 
     // Coalesce ~60/sec time-pos bursts into one UI hop.
     @Volatile internal var timePosUiPending = false
     internal val timePosUiRunnable = Runnable {
         timePosUiPending = false
         if (!activityIsForeground) return@Runnable
-        maybeAutoSkipSegments(psc.position / MPV_MILLIS_PER_SECOND_DOUBLE)
         if (binding.controls.visibility != View.VISIBLE) return@Runnable
         if (!userIsOperatingSeekbar && pendingSeekbarSeekMs == null && pendingDpadSeekPreviewMs == null)
             updatePlaybackTimeline(psc.position)
@@ -170,13 +135,6 @@ open class MPVActivity : AppCompatActivity() {
             }
     }
 
-    internal val stopServiceRunnable = Runnable {
-        if (MpvRuntimeOwnership.isOwnedBy(player)) {
-            val intent = Intent(this, BackgroundPlaybackService::class.java)
-            applicationContext.stopService(intent)
-        }
-    }
-
     internal val clockRunnable = object : Runnable {
         override fun run() {
             updateClockInfo()
@@ -186,28 +144,13 @@ open class MPVActivity : AppCompatActivity() {
         }
     }
 
-    internal var statsFPS = false
-    @Volatile
-    internal var statsLuaMode = 0
-    @Volatile
-    internal var activeStatsPage = 0
-
-    internal var backgroundPlayMode = ""
     internal var noUIPauseMode = ""
 
-    // D-pad seek: single-press step, "fast (keyframe) seek", and whether to defer seek keys to mpv.
+    // D-pad seek: single-press step and "fast (keyframe) seek".
     internal var seekStepMs = SEEK_DEFAULT_DPAD_STEP_MS
     internal var fastSeekEnabled = false
     internal var fastSeekRestoreValue: String? = null
-    internal var seekKeysUseInputConf = false
 
-    internal var controlsAtBottom = true
-    internal var topActionsInPlayerBar = false
-    internal var playerUiCustomization = PlayerUiCustomization.DEFAULT
-    internal var appliedPlayerUiCustomization: PlayerUiCustomization? = null
-    internal var appliedTopActionsInPlayerBar = false
-    internal var appliedControlsAtBottom = true
-    internal var showMediaTitle = false
     internal var showClockOverlay = true
     internal var showClockOnPause = false
     internal var showTitleOnPause = false
@@ -220,117 +163,60 @@ open class MPVActivity : AppCompatActivity() {
     internal var dpadUpJumpsToTopControls = false
     internal var hideControlsWhileSeeking = false
     internal var minimalSeekbarWhileSeeking = false
-    internal var remoteNextChapterKeyCode: Int? = null
     internal var useTimeRemaining = false
-    internal var pendingPlayerTitleSource: String? = null
-    internal var pendingItemTitle: String? = null
-    internal var pendingFileName: String? = null
-    internal var currentPlayerTitleSource: String? = null
     internal val overlayTitleCache = OverlayTitleCache()
-    internal var currentItemTitle: String? = null
     internal var currentFileName: String? = null
     internal var currentVideoTitle: String? = null
     internal var currentTrackSeriesKey: String? = null
     internal var currentAspectSeriesKey: String? = null
     internal var currentSubDelaySeriesKey: String? = null
     internal val tmdbTitleController by lazy { TmdbTitleController(this) { updatePlayerTitleOverlay() } }
-    private val introDbControllerLazy = lazy {
-        IntroDbController(this, onSegmentsResolved = ::applyIntroDbSegments)
-    }
-    internal val introDbController: IntroDbController
-        get() = introDbControllerLazy.value
-    internal var playerTitleStyle = PlayerTitleStyle.DEFAULT
-    internal var appliedPlayerTitleStyle: PlayerTitleStyle? = null
-    internal var playerTextStylePreviewActive = false
-    internal var fittedPlayerTitleText: String? = null
-    internal var fittedPlayerTitleWidth = 0
-    internal var fittedPlayerTitleFontScale = 0f
-    internal var fittedPlayerTitlePreferredSizeSp = 0f
 
     // Autopause: pause while controls overlay is visible. Hi10P variant
     // defaults on for Shield (Hi10p SW can't share CPU with the UI).
     // controlsOverlayAutoPaused = we paused (vs user) → safe to auto-resume.
     internal var autoPauseControlsOverlayEnabled = false
-    internal var autoPauseHi10pEnabled = isNvidiaShieldDevice()
+    internal var autoPauseHi10pEnabled = false
     internal var controlsOverlayAutoPaused = false
 
     // Activity lifetime
 
-    // Translucent player variants (e.g. TranslucentMPVActivity for Stremio) override this so
-    // the launching app stays paused, not stopped. applyPlayer re-applies the color theme, so
-    // the translucent attrs are merged on top of it, before the window is created.
-    protected open val useTranslucentPlayerWindow: Boolean get() = false
-
-    internal fun applyTranslucentPlayerWindowTheme() {
-        if (useTranslucentPlayerWindow)
-            setTheme(R.style.PlayerTranslucentOverlay)
-    }
-
-    internal fun clearOpaqueWindowBackgroundAfterFirstFrame() {
-        if (!useTranslucentPlayerWindow && !activityIsDestroying && !isDestroyed) {
-            window.setBackgroundDrawable(null)
-        }
-    }
-
     override fun onCreate(icicle: Bundle?) {
-        AppearanceTheme.applyPlayer(this)
-        applyTranslucentPlayerWindowTheme()
         super.onCreate(icicle)
         suppressPlayerActivityTransition()
         lifecycle.addObserver(lifecycleObserver)
-
-        createBackgroundPlaybackNotificationChannel(this)
 
         setupRootView()
         player.audioPassthroughBypass = audioPassthroughBypass
         initListeners()
         readSettings()
-        applyPlayerUiCustomization()
-        registerAppUpdateAvailabilityObserver()
-        applyPlayerScreenBrightnessPreference()
         setupImmersiveWindow()
 
-        // Drop stale resume entries asynchronously once per process.
-        pruneResumeTableAsync()
         // Both saves no-op when there's nothing to persist — safe to arm immediately.
         playbackSession.startPeriodicSave()
-        scheduleSilentAppUpdateCheck()
 
-        val filepath = parsePathFromIntent(intent)
-        playbackSession.currentResumeSource = resumeSourceFromIntent(intent, filepath)
-        prepareMediaTitleFromIntent(intent, filepath)
-        prepareRecentHistoryFromIntent(intent, filepath)
-        if (intent.action == Intent.ACTION_VIEW || intent.extras != null) {
-            parseIntentExtras(intent.extras)
-        }
-
-        if (filepath == null) {
-            Log.e(MPV_ACTIVITY_TAG, "No file given, exiting")
+        val file = playableFileFrom(intent)
+        if (file == null) {
             showToast(getString(R.string.error_no_file))
-            finishWithResult(RESULT_CANCELED)
+            closePlayer()
             return
         }
-        startPlayerForFile(filepath)
+        prepareStartPosition(intent)
+        startPlayerForFile(file)
     }
 
-
     override fun onDestroy() {
-        Log.v(MPV_ACTIVITY_TAG, "Exiting.")
         activityIsDestroying = true
         activityIsForeground = false
         player.removeObserver(mpvEventObserver)
         removeMpvLogObserver(mpvLogObserver)
-        unregisterAppUpdateAvailabilityObserver()
         tmdbTitleController.close()
-        if (introDbControllerLazy.isInitialized()) introDbControllerLazy.value.close()
         closeOpenSubtitlesSearch(restorePlayback = false)
         player.releaseAllMpvKeys()
         flushPendingSettingsWrites()
         cancelAllScheduledWork()
         releaseMediaSession()
-        stopServiceRunnable.run()
         player.destroy()
-        app.mpvnova.player.network.NetworkStreamProxy.closeIdleSmbHandlesAsync()
         audioSession.unregisterBecomingNoisyReceiver(this)
         audioSession.releaseAudioFocus()
         // destroy joins the native event thread; it can no longer enqueue UI work.
@@ -348,14 +234,12 @@ open class MPVActivity : AppCompatActivity() {
         if (::binding.isInitialized) {
             binding.timeInfoPanel.setVisibilityIfChanged(View.GONE)
             binding.playerTitleOverlay.setVisibilityIfChanged(View.GONE)
-            syncPlayerTitleCombinedPanel()
         }
         super.finish()
         suppressPlayerActivityTransition()
     }
 
     override fun onNewIntent(intent: Intent) {
-        Log.v(MPV_ACTIVITY_TAG, "onNewIntent($intent)")
         super.onNewIntent(intent)
         setIntent(intent)
         handleNewIntent(intent)
@@ -363,109 +247,48 @@ open class MPVActivity : AppCompatActivity() {
 
     override fun onPause() {
         cancelPendingDpadLongClick()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            if (isInPictureInPictureMode) {
-                Log.v(MPV_ACTIVITY_TAG, "Playback continuing in picture-in-picture")
-                flushPendingSettingsWrites()
-                super.onPause()
-                return
-            }
-        }
-
-        onPauseImpl()
-    }
-
-    internal fun onPauseImpl() {
-        cancelPendingDpadLongClick()
         player.releaseAllMpvKeys()
         commitPendingSeekbarSeek()
-        cancelScreensaver()
-        val shouldBackground = shouldBackground()
-        if (!shouldBackground)
-            BackgroundPlaybackService.thumbnail = null
         // Flush synchronously — handler queue gets purged below.
         updateMediaSessionNow()
 
         activityIsForeground = false
         cancelTrackListUiRefresh()
-        cancelSkipButtonAutoHide()
-        decoderFallback.onPause(eventUiHandler, resumePlayback = shouldBackground && !isFinishing) {
-            mpvSetPropertyBoolean("pause", false)
-        }
+        decoderFallback.onPause(eventUiHandler)
         eventUiHandler.removeCallbacksAndMessages(null)
         timePosUiPending = false
         bufferUiPending = false
         metadataUiPending = false
         mediaSessionUpdatePending = false
-        if (!isFinishing && playbackSession.initialFileLoadApplied && !playbackSession.playbackEnded) {
-            savePosition(sync = false)
-            recordRecentHistoryProgress(fromEndFile = false)
-        }
         if (isFinishing) {
-            val exitPositionMs = currentRecentPositionMs()
-            val exitDurationMs = currentRecentDurationMs()
-            val finishedAtExit = playbackSession.initialFileLoadApplied &&
-                isPlaybackCompleteForResult(exitPositionMs, exitDurationMs)
-            if (finishedAtExit) {
-                clearFinishedPositions()
-            } else {
-                savePosition()
-                saveResumePosition()
-            }
-            recordRecentHistoryProgress(
-                fromEndFile = false,
-                allowDuringFinish = true,
-                positionMsOverride = exitPositionMs,
-                durationMsOverride = exitDurationMs,
-            )
+            closePlaybackProgress()
             // Shut mpv down so further property changes are ignored.
             mpvCommand(arrayOf("stop"))
-        } else if (!shouldBackground) {
+        } else {
+            if (playbackSession.initialFileLoadApplied && !playbackSession.playbackEnded) {
+                savePosition(sync = false)
+                recordPlaybackProgress(psc.position, psc.duration)
+            }
             player.paused = true
         }
         flushPendingSettingsWrites(forceSettings = true)
         super.onPause()
-
-        didResumeBackgroundPlayback = shouldBackground
-        if (shouldBackground) {
-            Log.v(MPV_ACTIVITY_TAG, "Resuming playback in background")
-            stopServiceHandler.removeCallbacks(stopServiceRunnable)
-            val serviceIntent = Intent(this, BackgroundPlaybackService::class.java)
-            if (!tryStartForegroundService(serviceIntent)) {
-                didResumeBackgroundPlayback = false
-                player.paused = true
-            }
-        }
     }
 
     override fun onResume() {
         // Never left foreground → skip reinit.
         if (activityIsForeground) {
             super.onResume()
-            if (updateManagerDelegate.isInitialized()) {
-                inPlayerUpdateManager.resumePendingInstallIfAllowed()
-            }
-            refreshInPlayerUpdateUi()
             return
         }
 
         hideControls()
         readSettings()
-        applyPlayerScreenBrightnessPreference()
 
         activityIsForeground = true
         systemIs24HourFormat = null
-        if (playbackSession.playbackHasStarted) refreshCompanionSubtitleStyle()
-        if (playbackSession.playbackHasStarted) applyFireTvVideoEdgeCropIfNeeded()
-        scheduleScreensaver()
-        stopServiceHandler.removeCallbacks(stopServiceRunnable)
-        stopServiceHandler.postDelayed(stopServiceRunnable, BACKGROUND_SERVICE_STOP_DELAY_MS)
 
         refreshUi()
-        refreshInPlayerUpdateUi()
-        if (updateManagerDelegate.isInitialized()) {
-            inPlayerUpdateManager.resumePendingInstallIfAllowed()
-        }
 
         super.onResume()
     }
@@ -482,8 +305,6 @@ open class MPVActivity : AppCompatActivity() {
     /** true if we're actually outputting any audio (includes the mute state, but not pausing) */
     internal var isPlayingAudio = false
 
-    internal var useAudioUI = false
-
     internal var clockFormatter: SimpleDateFormat? = null
     internal var clockFormatterIs24: Boolean? = null
     internal var clockLabels: ClockLabels? = null
@@ -493,23 +314,16 @@ open class MPVActivity : AppCompatActivity() {
         // changed who handles input. Always deliver its matching release first.
         val handled = if (player.releaseMpvKey(ev)) {
             true
-        } else if (consumeScreensaverKey(ev)) {
-            // The screensaver eats the first key and only wakes the UI.
-            true
         } else if (ev.isRepeatedPlayerConfirmKey()) {
             // A held OK key can outlive the control or dialog that claimed its first press.
             // Never let those repeats fall through to the global play/pause shortcut.
             true
         } else {
-            noteScreensaverActivity()
             when {
                 // A held vertical key must not hide and reopen controls through repeated navigation.
                 ev.isRepeatedPlayerVerticalKey() -> true
-                // Skip button (when shown) gets first crack: OK skips, other keys dismiss it.
-                handleSkipButtonKey(ev) -> true
                 // Built-in handlers first; forward the rest to libmpv.
                 else -> interceptDpad(ev) ||
-                    interceptRemoteNextChapterButton(ev) ||
                     (ev.action == KeyEvent.ACTION_DOWN && interceptKeyDown(ev)) ||
                     player.onKey(ev) ||
                     super.dispatchKeyEvent(ev)
@@ -531,22 +345,4 @@ open class MPVActivity : AppCompatActivity() {
         super.onConfigurationChanged(newConfig)
         handleConfigurationChanged()
     }
-
-    internal var pendingActivityResultCallback: ActivityResultCallback? = null
-    internal val filePickerResultLauncher =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            pendingActivityResultCallback?.invoke(it.resultCode, it.data)
-            pendingActivityResultCallback = null
-        }
-    internal val documentResultLauncher =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            val result = uri?.let { Intent().putExtra("path", it.toString()) }
-            pendingActivityResultCallback?.invoke(
-                if (uri != null) RESULT_OK else RESULT_CANCELED,
-                result
-            )
-            pendingActivityResultCallback = null
-        }
-    // Register SAF launchers eagerly, before the Activity reaches STARTED.
-    internal val presetTransfer = PlayerAppearancePresetTransfer(this)
 }

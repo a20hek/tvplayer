@@ -1,11 +1,12 @@
 package app.mpvnova.player
 
-import app.mpvnova.player.databinding.DialogChapterItemBinding
-import app.mpvnova.player.databinding.DialogChapterPickerBinding
+import android.graphics.Typeface
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
+import app.mpvnova.player.databinding.DialogChapterItemBinding
+import app.mpvnova.player.databinding.DialogChapterPickerBinding
 
 internal class ChapterPickerDialog(
     private val items: List<Item>,
@@ -94,7 +95,7 @@ internal class ChapterPickerDialog(
                 )
                 chapterTitleText.setTextIfChanged(item.title)
                 chapterTimeText.setTextIfChanged(item.timecode)
-                UiFont.applyWeight(chapterTitleText, bold = selected)
+                chapterTitleText.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
             }
         }
 

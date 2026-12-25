@@ -21,7 +21,6 @@ import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.RecyclerView
 import app.mpvnova.player.databinding.ShellPaneStorageBinding
 import app.mpvnova.player.preferences.SettingsChoiceItem
-import app.mpvnova.player.preferences.bindHorizontalScrollbar
 import app.mpvnova.player.preferences.showSettingsChoiceDialog
 import app.mpvnova.player.preferences.showSettingsConfirmationDialog
 import `is`.xyz.filepicker.AbstractFilePickerFragment
@@ -52,7 +51,6 @@ internal class ShellPaneStorageFragment :
     private var headerReturnPosition: Int = -1
     private var itemCountLabel: String = ""
     private var sortMode: StorageSortMode = StorageSortMode.NAME_ASC
-    private var filterMode: StorageFilterMode = StorageFilterMode.ALL
     private var searchQuery: String = ""
     private var searchBar: ShellInlineSearchBar? = null
     private var lastLocationPath: String? = null
@@ -89,7 +87,6 @@ internal class ShellPaneStorageFragment :
         childFragmentManager.registerFragmentLifecycleCallbacks(pickerLifecycleCallbacks, false)
         val prefs = PreferenceManager.getDefaultSharedPreferences(requireContext())
         sortMode = StorageSortMode.fromPrefValue(prefs.getString(PREF_STORAGE_SORT_MODE, null))
-        filterMode = StorageFilterMode.readFromPrefs(prefs)
         hiddenPresetIds = prefs.getStringSet(PREF_HIDDEN_PRESET_PLACES, null)?.toSet().orEmpty()
         appliedDefaultPathPref = prefs.getString(PREF_DEFAULT_FILE_MANAGER_PATH, null)
         activePlaceId = savedInstanceState?.getString(STATE_ACTIVE_PLACE_ID)
@@ -103,17 +100,13 @@ internal class ShellPaneStorageFragment :
             binding.shellStorageControlsScroll,
             binding.shellStorageScrollbarTrack,
             binding.shellStorageScrollbarThumb,
-            collapseWhenHidden = true,
         )
         bindHorizontalScrollbar(
             binding.shellStoragePlacesScroll,
             binding.shellStoragePlacesScrollbarTrack,
             binding.shellStoragePlacesScrollbarThumb,
-            collapseWhenHidden = true,
         )
         bindControls()
-        applyShellTextTreatment(binding.shellStorageSearchBar)
-        applyShellTextTreatment(binding.shellStorageEmptySearchCard)
         applyCompactMode((activity as? MainActivity)?.isCompactLayout() == true)
         skipNextResumeRefresh = true
         WatchedStatusStore.ensureLoadedAsync(requireContext()) {
@@ -185,10 +178,10 @@ internal class ShellPaneStorageFragment :
         if (_binding == null || isHidden) return
         if (skipNextResumeRefresh) {
             skipNextResumeRefresh = false
-            syncFilterFromPrefs()
+            syncStartFolderFromPrefs()
             return
         }
-        syncFilterFromPrefs()
+        syncStartFolderFromPrefs()
         refreshVolumesAndPermission()
         WatchedStatusStore.ensureLoadedAsync(requireContext(), forceReload = false) {
             if (isAdded && _binding != null) {
@@ -211,7 +204,7 @@ internal class ShellPaneStorageFragment :
         }
         if (_binding != null) {
             skipNextResumeRefresh = false
-            syncFilterFromPrefs()
+            syncStartFolderFromPrefs()
             syncStorageDepthToHost()
             val hasPerm = FilePickerFragment.hasPermission(requireContext(), File("/"))
             if (places.isEmpty() || hasPerm != (_binding?.shellStoragePermissionCard?.isVisible == false)) {
@@ -232,14 +225,8 @@ internal class ShellPaneStorageFragment :
         pickerFragment?.notifyWatchIndicatorsChanged()
     }
 
-    private fun syncFilterFromPrefs() {
+    private fun syncStartFolderFromPrefs() {
         val prefs = PreferenceManager.getDefaultSharedPreferences(requireContext())
-        val configured = StorageFilterMode.readFromPrefs(prefs)
-        if (configured != filterMode) {
-            filterMode = configured
-            updateControlChipLabels()
-            applyCombinedPickerFilter()
-        }
         val configuredPath = prefs.getString(PREF_DEFAULT_FILE_MANAGER_PATH, null)
         if (configuredPath != appliedDefaultPathPref) {
             appliedDefaultPathPref = configuredPath
@@ -448,7 +435,7 @@ internal class ShellPaneStorageFragment :
                     },
                 )
                 val action = getString(
-                    if (watched) R.string.network_mark_unwatched else R.string.network_clear_progress,
+                    if (watched) R.string.mark_unwatched else R.string.clear_progress,
                 )
                 add(
                     SettingsChoiceItem(title = action) {
@@ -461,18 +448,14 @@ internal class ShellPaneStorageFragment :
     }
 
     private fun launchLocalFile(file: File, playFromStart: Boolean) {
-        val host = activity as? MainActivity ?: return
-        val placeLabel = activePlace()?.label ?: getString(R.string.shell_nav_storage)
-        ShellPlaybackLauncher.launchLocalFile(host, file, placeLabel, playFromStart = playFromStart) { intent ->
-            host.launchPlayerIntent(intent)
-        }
+        (activity as? MainActivity)?.launchPlayer(file, playFromStart)
     }
 
     private fun resetLocalFileProgress(file: File) {
         val ctx = context?.applicationContext ?: return
         WatchedStatusStore.resetLocalProgressAsync(ctx, file) { success ->
             if (!success) {
-                Toast.makeText(ctx, R.string.network_reset_watch_failed, Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, R.string.reset_watch_failed, Toast.LENGTH_SHORT).show()
             }
             if (isAdded && _binding != null) {
                 refreshWatchIndicatorsIfVersionChanged()
@@ -644,7 +627,6 @@ internal class ShellPaneStorageFragment :
         binding.shellStorageTopBtn.setOnClickListener { jumpToStorageRow(toBottom = false) }
         binding.shellStorageBottomBtn.setOnClickListener { jumpToStorageRow(toBottom = true) }
         binding.shellStorageSortBtn.setOnClickListener { toggleSortMode() }
-        binding.shellStorageFilterBtn.setOnClickListener { toggleFileFilter() }
         binding.shellStorageSearchBtn.setOnClickListener { openOrToggleSearchBar() }
         binding.shellStorageRefreshBtn.setOnClickListener { pickerFragment?.reloadCurrentDirectory() }
         bindSearchBar()
@@ -960,7 +942,7 @@ internal class ShellPaneStorageFragment :
         val fragment = existing ?: MPVFilePickerFragment().also { created ->
             created.setAutoRequestPermission(false)
             created.sortMode = sortMode.toPickerSortMode()
-            created.filterPredicate = filterMode.toFileFilter()
+            created.setAllowedExtensions(LocalMedia.VIDEO_EXTENSIONS)
             if (hasPerm && (!restoreState || !initializedLocation)) {
                 applyInitialPlaceConfig(created)
             }
@@ -982,7 +964,7 @@ internal class ShellPaneStorageFragment :
             configureInitialLocation(forceReset = true)
         } else if (existing != null) {
             fragment.sortMode = sortMode.toPickerSortMode()
-            fragment.filterPredicate = filterMode.toFileFilter()
+            fragment.setAllowedExtensions(LocalMedia.VIDEO_EXTENSIONS)
             onLocationChanged("")
         }
     }
@@ -1033,7 +1015,8 @@ internal class ShellPaneStorageFragment :
     private fun configureInitialLocation(forceReset: Boolean) {
         val fragment = pickerFragment ?: return
         fragment.sortMode = sortMode.toPickerSortMode()
-        applyCombinedPickerFilter()
+        fragment.setSearchQuerySilently(searchQuery)
+        fragment.setAllowedExtensions(LocalMedia.VIDEO_EXTENSIONS)
         if (!forceReset && fragment.currentDirectory() != null) {
             initializedLocation = true
             onLocationChanged("")
@@ -1074,16 +1057,6 @@ internal class ShellPaneStorageFragment :
         pickerFragment?.sortMode = sortMode.toPickerSortMode()
     }
 
-    private fun toggleFileFilter() {
-        filterMode = filterMode.next()
-        StorageFilterMode.writeToPrefs(
-            PreferenceManager.getDefaultSharedPreferences(requireContext()),
-            filterMode,
-        )
-        updateControlChipLabels()
-        applyCombinedPickerFilter()
-    }
-
     private fun openOrToggleSearchBar() {
         val bar = searchBar ?: return
         if (bar.isOpen && searchQuery.isEmpty()) {
@@ -1101,14 +1074,9 @@ internal class ShellPaneStorageFragment :
         updateStorageToolbarState()
     }
 
-    private fun applyCombinedPickerFilter() {
-        pickerFragment?.setSearchQuerySilently(searchQuery)
-        pickerFragment?.filterPredicate = filterMode.toFileFilter()
-    }
-
     private fun updateControlChipLabels() {
         val b = _binding ?: return
-        applyStorageControlChipLabels(b, requireContext(), sortMode, filterMode, searchQuery, searchBar?.isOpen == true)
+        applyStorageControlChipLabels(b, requireContext(), sortMode, searchQuery, searchBar?.isOpen == true)
         updateStorageStatusText()
     }
 
@@ -1231,7 +1199,6 @@ internal class ShellPaneStorageFragment :
         const val STATE_ACTIVE_PLACE_ID = "storage_active_place_id"
         const val STATE_INITIALIZED = "storage_initialized"
         const val CHIP_HEIGHT_DP = 44
-        const val CHIP_GAP_DP = 6
         const val CHIP_TEXT_SIZE_SP = 12f
     }
 }
@@ -1391,7 +1358,6 @@ private fun populateStorageQuickPlaceChips(
         }
         container.addView(chip)
     }
-    applyShellTextTreatment(container)
 }
 private const val COMPACT_H_PAD_DP = 12
 private const val COMPACT_V_PAD_DP = 12
@@ -1433,7 +1399,6 @@ private fun storageToolbarButtons(binding: ShellPaneStorageBinding): List<View> 
     binding.shellStorageTopBtn,
     binding.shellStorageBottomBtn,
     binding.shellStorageSortBtn,
-    binding.shellStorageFilterBtn,
     binding.shellStorageSearchBtn,
     binding.shellStorageRefreshBtn,
 )
@@ -1493,7 +1458,7 @@ private fun applyStorageStatusText(
     if (text.isNotEmpty()) {
         statusView.text = text
         val color = if (isHint) {
-            resolveAttrOrColor(context, R.attr.mpvTextDim, R.color.tv_text_dim)
+            context.themedColor(R.attr.mpvTextDim)
         } else {
             context.colorFromRes(R.color.tv_text_mute)
         }
@@ -1505,28 +1470,23 @@ private fun applyStorageControlChipLabels(
     binding: ShellPaneStorageBinding,
     context: Context,
     sortMode: StorageSortMode,
-    filterMode: StorageFilterMode,
     searchQuery: String,
     searchBarOpen: Boolean,
 ) {
     val (value, label) = when (sortMode) {
-        StorageSortMode.NAME_ASC -> R.string.network_sort_by_name to R.string.shell_sort_name
-        StorageSortMode.DATE_DESC -> R.string.network_sort_by_date to R.string.shell_sort_date
-        StorageSortMode.SIZE_DESC -> R.string.network_sort_by_size to R.string.shell_sort_size
+        StorageSortMode.NAME_ASC -> R.string.sort_by_name to R.string.shell_sort_name
+        StorageSortMode.DATE_DESC -> R.string.sort_by_date to R.string.shell_sort_date
+        StorageSortMode.SIZE_DESC -> R.string.sort_by_size to R.string.shell_sort_size
     }
     binding.shellStorageSortBtn.setText(value)
     binding.shellStorageSortBtn.contentDescription = context.getString(label)
-    binding.shellStorageFilterBtn.setText(filterMode.labelRes())
-    binding.shellStorageFilterBtn.contentDescription =
-        context.getString(R.string.network_filter_label, context.getString(filterMode.labelRes()))
-    binding.shellStorageFilterBtn.isActivated = filterMode != StorageFilterMode.ALL
     binding.shellStorageSearchBtn.contentDescription = if (searchQuery.isNotEmpty()) {
         context.getString(R.string.shell_search_chip_active, searchQuery)
     } else {
         context.getString(R.string.shell_search_chip)
     }
     binding.shellStorageSearchBtn.isActivated = searchBarOpen || searchQuery.isNotEmpty()
-    listOf(binding.shellStorageSortBtn, binding.shellStorageFilterBtn, binding.shellStorageSearchBtn).forEach {
+    listOf(binding.shellStorageSortBtn, binding.shellStorageSearchBtn).forEach {
         TooltipCompat.setTooltipText(it, it.contentDescription)
     }
 }
@@ -1536,8 +1496,8 @@ private fun applyStorageActivePlaceChip(
     context: Context,
     activePlaceId: String?,
 ) {
-    val activeColor = resolveAttrOrColor(context, R.attr.mpvTextPrimary, R.color.tv_text)
-    val dimColor = resolveAttrOrColor(context, R.attr.mpvTextDim, R.color.tv_text_dim)
+    val activeColor = context.themedColor(R.attr.mpvTextPrimary)
+    val dimColor = context.themedColor(R.attr.mpvTextDim)
     for (i in 0 until container.childCount) {
         val chip = container.getChildAt(i)
         val active = chip.tag == activePlaceId

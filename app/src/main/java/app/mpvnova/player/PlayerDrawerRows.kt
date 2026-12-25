@@ -2,29 +2,16 @@ package app.mpvnova.player
 
 private const val DRAWER_SECTION_SPACER_DP = 4
 
-internal enum class DrawerTab { VIDEO, PROCESSING, AUDIO, SUBTITLES, PLAYBACK, NETWORK, INTERFACE }
+internal enum class DrawerTab { VIDEO, AUDIO, SUBTITLES, PLAYBACK, INTERFACE }
 
-internal enum class PlayerDrawerActionGroup { VIDEO, PROCESSING, AUDIO_SUBTITLE, PLAYBACK, INTERFACE, STATS }
+internal enum class PlayerDrawerActionGroup { VIDEO, AUDIO_SUBTITLE, PLAYBACK }
 
 internal enum class PlayerDrawerAction(val group: PlayerDrawerActionGroup) {
     DECODER(PlayerDrawerActionGroup.VIDEO),
     PREFERRED_DECODER(PlayerDrawerActionGroup.VIDEO),
     SOFTWARE_FALLBACKS(PlayerDrawerActionGroup.VIDEO),
-    VIDEO_EDGE_CLEANUP(PlayerDrawerActionGroup.VIDEO),
     ASPECT(PlayerDrawerActionGroup.VIDEO),
-    CONTRAST(PlayerDrawerActionGroup.VIDEO),
-    BRIGHTNESS(PlayerDrawerActionGroup.VIDEO),
-    GAMMA(PlayerDrawerActionGroup.VIDEO),
-    SATURATION(PlayerDrawerActionGroup.VIDEO),
-    SCREENSHOT(PlayerDrawerActionGroup.VIDEO),
-    FILTER_PRESETS(PlayerDrawerActionGroup.PROCESSING),
-    UPSCALING_FILTER(PlayerDrawerActionGroup.PROCESSING),
-    DOWNSCALING_FILTER(PlayerDrawerActionGroup.PROCESSING),
-    DEBANDING(PlayerDrawerActionGroup.PROCESSING),
-    DEINTERLACING(PlayerDrawerActionGroup.PROCESSING),
-    INTERPOLATION(PlayerDrawerActionGroup.PROCESSING),
-    TEMPORAL_FILTER(PlayerDrawerActionGroup.PROCESSING),
-    SHADERS(PlayerDrawerActionGroup.PROCESSING),
+    DEINTERLACING(PlayerDrawerActionGroup.VIDEO),
     AUDIO_TRACK(PlayerDrawerActionGroup.AUDIO_SUBTITLE),
     OPEN_AUDIO(PlayerDrawerActionGroup.AUDIO_SUBTITLE),
     AUDIO_DELAY(PlayerDrawerActionGroup.AUDIO_SUBTITLE),
@@ -34,32 +21,19 @@ internal enum class PlayerDrawerAction(val group: PlayerDrawerActionGroup) {
     SUB_DELAY(PlayerDrawerActionGroup.AUDIO_SUBTITLE),
     SUB_SEEK_PREV(PlayerDrawerActionGroup.AUDIO_SUBTITLE),
     SUB_SEEK_NEXT(PlayerDrawerActionGroup.AUDIO_SUBTITLE),
-    BACKGROUND_PLAY(PlayerDrawerActionGroup.PLAYBACK),
     PLAYLIST(PlayerDrawerActionGroup.PLAYBACK),
     PLAYBACK_SPEED(PlayerDrawerActionGroup.PLAYBACK),
     CHAPTER_PICKER(PlayerDrawerActionGroup.PLAYBACK),
     CHAPTER_PREV(PlayerDrawerActionGroup.PLAYBACK),
     CHAPTER_NEXT(PlayerDrawerActionGroup.PLAYBACK),
-    SEGMENT_SKIPPING(PlayerDrawerActionGroup.PLAYBACK),
     SEEK_STEP(PlayerDrawerActionGroup.PLAYBACK),
-    UI_FONT(PlayerDrawerActionGroup.INTERFACE),
-    APPEARANCE_COLORS(PlayerDrawerActionGroup.INTERFACE),
-    TITLE_STYLE(PlayerDrawerActionGroup.INTERFACE),
-    PLAYER_UI_STYLE(PlayerDrawerActionGroup.INTERFACE),
-    SCREENSAVER(PlayerDrawerActionGroup.INTERFACE),
-    STATS_TOGGLE(PlayerDrawerActionGroup.STATS),
-    STATS_PAGE_1(PlayerDrawerActionGroup.STATS),
-    STATS_PAGE_2(PlayerDrawerActionGroup.STATS),
-    STATS_PAGE_3(PlayerDrawerActionGroup.STATS),
 }
 
 internal enum class PlayerDrawerPreferenceGroup {
     AUTOPAUSE,
     INTERFACE,
     VIDEO,
-    PROCESSING,
     PLAYBACK,
-    SUBTITLES,
 }
 
 internal enum class PlayerDrawerPreference(
@@ -80,10 +54,10 @@ internal enum class PlayerDrawerPreference(
     ),
     AUTOPAUSE_HI10P(
         PlayerDrawerPreferenceGroup.AUTOPAUSE,
-        R.string.pref_autopause_shield_hi10p_title,
-        R.string.pref_autopause_shield_hi10p_summary,
+        R.string.pref_autopause_hi10p_title,
+        R.string.pref_autopause_hi10p_summary,
         PREF_AUTOPAUSE_HI10P,
-        isNvidiaShieldDevice(),
+        false,
     ),
     KEEP_CONTROLS_VISIBLE(
         PlayerDrawerPreferenceGroup.INTERFACE,
@@ -92,27 +66,12 @@ internal enum class PlayerDrawerPreference(
         "keep_controls_visible_paused",
         false,
     ),
-    TOP_ACTIONS_IN_PLAYERBAR(
-        PlayerDrawerPreferenceGroup.INTERFACE,
-        R.string.pref_top_actions_in_playerbar_title,
-        R.string.pref_top_actions_in_playerbar_summary,
-        PREF_TOP_ACTIONS_IN_PLAYERBAR,
-        false,
-    ),
     DPAD_UP_JUMPS_TOP(
         PlayerDrawerPreferenceGroup.INTERFACE,
         R.string.pref_dpad_up_jumps_top_title,
         R.string.pref_dpad_up_jumps_top_summary,
         PREF_DPAD_UP_JUMPS_TO_TOP_CONTROLS,
         false,
-        disabledWhenOnKey = PREF_TOP_ACTIONS_IN_PLAYERBAR,
-    ),
-    SHOW_MEDIA_TITLE(
-        PlayerDrawerPreferenceGroup.INTERFACE,
-        R.string.pref_display_media_title_title,
-        R.string.pref_display_media_title_summary,
-        "display_media_title",
-        true,
     ),
     SHOW_TITLE_ON_PAUSE(
         PlayerDrawerPreferenceGroup.INTERFACE,
@@ -141,13 +100,6 @@ internal enum class PlayerDrawerPreference(
         R.string.pref_display_clock_24_hour_summary,
         "display_clock_24_hour",
         false,
-    ),
-    BOTTOM_CONTROLS(
-        PlayerDrawerPreferenceGroup.INTERFACE,
-        R.string.pref_bottom_controls_title,
-        R.string.pref_bottom_controls_summary,
-        "bottom_controls",
-        true,
     ),
     BACK_HIDES_CONTROLS(
         PlayerDrawerPreferenceGroup.INTERFACE,
@@ -191,10 +143,10 @@ internal enum class PlayerDrawerPreference(
         R.string.pref_hi10p_fallback_title,
         R.string.pref_hi10p_fallback_summary,
         PREF_HI10P_FALLBACK,
-        isNvidiaShieldDevice(),
+        false,
     ),
     LOW_QUALITY_DECODING(
-        PlayerDrawerPreferenceGroup.PROCESSING,
+        PlayerDrawerPreferenceGroup.VIDEO,
         R.string.pref_video_fastdecode_title,
         R.string.pref_video_fastdecode_summary,
         "video_fastdecode",
@@ -221,13 +173,6 @@ internal enum class PlayerDrawerPreference(
         "fast_seek_enabled",
         false,
     ),
-    SEEK_KEYS_INPUTCONF(
-        PlayerDrawerPreferenceGroup.PLAYBACK,
-        R.string.pref_seek_keys_inputconf_title,
-        R.string.pref_seek_keys_inputconf_summary,
-        "seek_keys_use_inputconf",
-        false,
-    ),
     PLAYLIST_EXIT_WARNING(
         PlayerDrawerPreferenceGroup.PLAYBACK,
         R.string.pref_playlist_exit_warning_title,
@@ -235,32 +180,11 @@ internal enum class PlayerDrawerPreference(
         "playlist_exit_warning",
         true,
     ),
-    PREFER_EXTERNAL_FORWARDED_SUBTITLES(
-        PlayerDrawerPreferenceGroup.SUBTITLES,
-        R.string.pref_prefer_external_forwarded_subtitles_title,
-        R.string.pref_prefer_external_forwarded_subtitles_summary,
-        PREF_PREFER_EXTERNAL_FORWARDED_SUBTITLES,
-        false,
-    ),
     LIMIT_PREFERRED_LANGUAGE_SUBTITLES(
-        PlayerDrawerPreferenceGroup.SUBTITLES,
+        PlayerDrawerPreferenceGroup.PLAYBACK,
         R.string.pref_limit_preferred_language_subtitles_title,
         R.string.pref_limit_preferred_language_subtitles_summary,
         PREF_LIMIT_PREFERRED_LANGUAGE_SUBTITLES,
-        false,
-    ),
-    PRESERVE_COMPANION_SUBTITLE_STYLE(
-        PlayerDrawerPreferenceGroup.SUBTITLES,
-        R.string.pref_preserve_companion_subtitle_style_title,
-        R.string.pref_preserve_companion_subtitle_style_summary,
-        PREF_PRESERVE_COMPANION_SUBTITLE_STYLE,
-        false,
-    ),
-    AUTO_SYNC_EXTERNAL_SUBTITLES(
-        PlayerDrawerPreferenceGroup.SUBTITLES,
-        R.string.pref_auto_sync_external_subtitles_title,
-        R.string.pref_auto_sync_external_subtitles_summary,
-        PREF_AUTO_SYNC_EXTERNAL_SUBTITLES,
         false,
     ),
 }
@@ -275,11 +199,6 @@ internal enum class PlayerDrawerOption(
     val titleRes: Int,
     val summaryRes: Int,
 ) {
-    VIDEO_EDGE_CLEANUP(
-        PlayerDrawerAction.VIDEO_EDGE_CLEANUP,
-        R.string.video_edge_cleanup_title,
-        R.string.video_edge_cleanup_summary,
-    ),
     PREFERRED_DECODER(
         PlayerDrawerAction.PREFERRED_DECODER,
         R.string.pref_preferred_decoder_mode_title,
@@ -290,75 +209,15 @@ internal enum class PlayerDrawerOption(
         R.string.pref_software_fallbacks_title,
         R.string.pref_software_fallbacks_summary,
     ),
-    FILTER_PRESETS(
-        PlayerDrawerAction.FILTER_PRESETS,
-        R.string.video_filter_presets_title,
-        R.string.video_filter_presets_summary,
-    ),
-    UPSCALING_FILTER(
-        PlayerDrawerAction.UPSCALING_FILTER,
-        R.string.pref_video_upscale_title,
-        R.string.pref_video_upscale_summary,
-    ),
-    DOWNSCALING_FILTER(
-        PlayerDrawerAction.DOWNSCALING_FILTER,
-        R.string.pref_video_downscale_title,
-        R.string.pref_video_downscale_summary,
-    ),
-    DEBANDING(
-        PlayerDrawerAction.DEBANDING,
-        R.string.pref_video_debanding_title,
-        R.string.pref_video_debanding_summary,
-    ),
     DEINTERLACING(
         PlayerDrawerAction.DEINTERLACING,
         R.string.pref_video_deinterlace_title,
         R.string.pref_video_deinterlace_summary,
     ),
-    INTERPOLATION(
-        PlayerDrawerAction.INTERPOLATION,
-        R.string.pref_video_interpolation_title,
-        R.string.pref_video_interpolation_message,
-    ),
-    TEMPORAL_FILTER(
-        PlayerDrawerAction.TEMPORAL_FILTER,
-        R.string.pref_video_tscale_title,
-        R.string.pref_video_tscale_summary,
-    ),
-    SHADERS(
-        PlayerDrawerAction.SHADERS,
-        R.string.shader_manager_title,
-        R.string.shader_manager_summary,
-    ),
     SEEK_STEP(
         PlayerDrawerAction.SEEK_STEP,
         R.string.pref_seek_step_title,
         R.string.pref_seek_step_summary,
-    ),
-    SCREENSAVER(
-        PlayerDrawerAction.SCREENSAVER,
-        R.string.pref_screensaver_title,
-        R.string.pref_screensaver_summary,
-    ),
-    UI_FONT(
-        PlayerDrawerAction.UI_FONT,
-        R.string.appearance_ui_font_title,
-        R.string.appearance_ui_font_summary,
-    ),
-    APPEARANCE_COLORS(
-        PlayerDrawerAction.APPEARANCE_COLORS,
-        R.string.color_theme_studio_title,
-        R.string.color_theme_studio_summary,
-    ),
-    TITLE_STYLE(
-        PlayerDrawerAction.TITLE_STYLE,
-        R.string.player_title_style_title,
-        R.string.player_title_style_summary,
-    ),
-    PLAYER_UI_STYLE(
-        PlayerDrawerAction.PLAYER_UI_STYLE,
-        R.string.player_ui_customization_title,
-        R.string.player_ui_customization_summary,
     ),
 }
 
@@ -368,10 +227,8 @@ internal sealed class PlayerDrawerRow {
         val left: PlayerDrawerButtonSpec,
         val right: PlayerDrawerButtonSpec,
     ) : PlayerDrawerRow()
-    object Stats : PlayerDrawerRow()
     data class Preference(val preference: PlayerDrawerPreference) : PlayerDrawerRow()
     data class Option(val option: PlayerDrawerOption) : PlayerDrawerRow()
-    data class Network(val setting: NetworkSetting) : PlayerDrawerRow()
     data class Spacer(val heightDp: Int) : PlayerDrawerRow()
 }
 
@@ -379,42 +236,19 @@ internal fun MPVActivity.buildPlayerDrawerRows(tab: DrawerTab): List<PlayerDrawe
     val rows = mutableListOf<PlayerDrawerRow>()
     when (tab) {
         DrawerTab.VIDEO -> addVideoRows(rows)
-        DrawerTab.PROCESSING -> addProcessingRows(rows)
         DrawerTab.AUDIO -> addAudioRows(rows)
         DrawerTab.SUBTITLES -> addSubtitleRows(rows)
         DrawerTab.PLAYBACK -> addPlaybackRows(rows)
-        DrawerTab.NETWORK -> NetworkSetting.entries.forEach { rows.add(PlayerDrawerRow.Network(it)) }
         DrawerTab.INTERFACE -> addInterfaceRows(rows)
     }
     return rows
-}
-
-private fun addProcessingRows(rows: MutableList<PlayerDrawerRow>) {
-    rows.addOption(PlayerDrawerOption.FILTER_PRESETS)
-    rows.addOption(PlayerDrawerOption.UPSCALING_FILTER)
-    rows.addOption(PlayerDrawerOption.DOWNSCALING_FILTER)
-    rows.addOption(PlayerDrawerOption.DEBANDING)
-    rows.addOption(PlayerDrawerOption.DEINTERLACING)
-    rows.addOption(PlayerDrawerOption.INTERPOLATION)
-    rows.addOption(PlayerDrawerOption.TEMPORAL_FILTER)
-    rows.addOption(PlayerDrawerOption.SHADERS)
-    rows.addPref(PlayerDrawerPreference.LOW_QUALITY_DECODING)
 }
 
 private fun MPVActivity.addVideoRows(rows: MutableList<PlayerDrawerRow>) {
     rows.addButton(PlayerDrawerAction.DECODER, R.string.btn_decoder)
     if (psc.vid != -1) {
         rows.addButton(PlayerDrawerAction.ASPECT, R.string.aspect_ratio)
-        rows.addPair(
-            PlayerDrawerAction.CONTRAST to R.string.contrast,
-            PlayerDrawerAction.BRIGHTNESS to R.string.btn_brightness,
-        )
-        rows.addPair(
-            PlayerDrawerAction.GAMMA to R.string.gamma,
-            PlayerDrawerAction.SATURATION to R.string.saturation,
-        )
     }
-    rows.addButton(PlayerDrawerAction.SCREENSHOT, R.string.btn_screenshot)
     rows.add(PlayerDrawerRow.Spacer(DRAWER_SECTION_SPACER_DP))
     rows.addPref(PlayerDrawerPreference.DECODER_AUTO_FALLBACK)
     if (!decoderFallback.autoDecoderFallback) {
@@ -422,12 +256,13 @@ private fun MPVActivity.addVideoRows(rows: MutableList<PlayerDrawerRow>) {
     }
     rows.addPref(PlayerDrawerPreference.HI10P_FALLBACK)
     rows.addOption(PlayerDrawerOption.SOFTWARE_FALLBACKS)
-    rows.addOption(PlayerDrawerOption.VIDEO_EDGE_CLEANUP)
+    rows.addOption(PlayerDrawerOption.DEINTERLACING)
+    rows.addPref(PlayerDrawerPreference.LOW_QUALITY_DECODING)
     rows.addPref(PlayerDrawerPreference.AUTOPAUSE_HI10P)
 }
 
 private fun MPVActivity.addAudioRows(rows: MutableList<PlayerDrawerRow>) {
-    rows.addButton(PlayerDrawerAction.AUDIO_TRACK, R.string.btn_audio_filters)
+    rows.addButton(PlayerDrawerAction.AUDIO_TRACK, R.string.btn_audio_track)
     rows.addButton(PlayerDrawerAction.OPEN_AUDIO, R.string.open_external_audio)
     if (psc.aid != -1 && psc.vid != -1) {
         rows.addButton(PlayerDrawerAction.AUDIO_DELAY, R.string.audio_delay)
@@ -436,8 +271,7 @@ private fun MPVActivity.addAudioRows(rows: MutableList<PlayerDrawerRow>) {
 
 private fun MPVActivity.addSubtitleRows(rows: MutableList<PlayerDrawerRow>) {
     rows.addButton(PlayerDrawerAction.OPEN_SUB, R.string.open_external_sub)
-    if (SubtitleProviderSettings.isAnyProviderAvailable(this))
-        rows.addButton(PlayerDrawerAction.SEARCH_SUBTITLES, R.string.opensubtitles_search_title)
+    rows.addButton(PlayerDrawerAction.SEARCH_SUBTITLES, R.string.opensubtitles_search_title)
     rows.addButton(PlayerDrawerAction.SUB_TRACK, R.string.btn_sub_track)
     if (psc.sid != -1) {
         rows.addButton(PlayerDrawerAction.SUB_DELAY, R.string.sub_delay)
@@ -446,16 +280,10 @@ private fun MPVActivity.addSubtitleRows(rows: MutableList<PlayerDrawerRow>) {
             PlayerDrawerAction.SUB_SEEK_NEXT to R.string.btn_sub_seek_next,
         )
     }
-    rows.addPref(PlayerDrawerPreference.PREFER_EXTERNAL_FORWARDED_SUBTITLES)
     rows.addPref(PlayerDrawerPreference.LIMIT_PREFERRED_LANGUAGE_SUBTITLES)
-    rows.addPref(PlayerDrawerPreference.PRESERVE_COMPANION_SUBTITLE_STYLE)
-    rows.addPref(PlayerDrawerPreference.AUTO_SYNC_EXTERNAL_SUBTITLES)
 }
 
 private fun MPVActivity.addPlaybackRows(rows: MutableList<PlayerDrawerRow>) {
-    if (isPlayingAudio) {
-        rows.addButton(PlayerDrawerAction.BACKGROUND_PLAY, R.string.resume_bg_playback)
-    }
     rows.addButton(PlayerDrawerAction.PLAYLIST, R.string.action_playlist)
     rows.addButton(PlayerDrawerAction.PLAYBACK_SPEED, R.string.btn_play_speed)
     val hasChapters = playbackSession.cachedChapters.isNotEmpty() ||
@@ -467,27 +295,18 @@ private fun MPVActivity.addPlaybackRows(rows: MutableList<PlayerDrawerRow>) {
             PlayerDrawerAction.CHAPTER_NEXT to R.string.btn_chapter_next,
         )
     }
-    rows.add(PlayerDrawerRow.Stats)
     rows.add(PlayerDrawerRow.Spacer(DRAWER_SECTION_SPACER_DP))
-    rows.addButton(PlayerDrawerAction.SEGMENT_SKIPPING, R.string.pref_segment_skipping_title)
     rows.addOption(PlayerDrawerOption.SEEK_STEP)
     rows.addPref(PlayerDrawerPreference.FAST_SEEK)
-    rows.addPref(PlayerDrawerPreference.SEEK_KEYS_INPUTCONF)
     rows.addPref(PlayerDrawerPreference.SAVE_POSITION)
     rows.addPref(PlayerDrawerPreference.LOCAL_AUTO_NEXT)
     rows.addPref(PlayerDrawerPreference.PLAYLIST_EXIT_WARNING)
 }
 
 private fun addInterfaceRows(rows: MutableList<PlayerDrawerRow>) {
-    rows.addOption(PlayerDrawerOption.UI_FONT)
-    rows.addOption(PlayerDrawerOption.APPEARANCE_COLORS)
-    rows.addOption(PlayerDrawerOption.TITLE_STYLE)
-    rows.addOption(PlayerDrawerOption.PLAYER_UI_STYLE)
-    rows.addPref(PlayerDrawerPreference.TOP_ACTIONS_IN_PLAYERBAR)
     rows.addPref(PlayerDrawerPreference.DPAD_UP_JUMPS_TOP)
     rows.addPref(PlayerDrawerPreference.AUTOPAUSE_CONTROLS)
     rows.addPref(PlayerDrawerPreference.KEEP_CONTROLS_VISIBLE)
-    rows.addOption(PlayerDrawerOption.SCREENSAVER)
     rows.addPref(PlayerDrawerPreference.SHOW_CLOCK)
     rows.addPref(PlayerDrawerPreference.SHOW_CLOCK_ON_PAUSE)
     rows.addPref(PlayerDrawerPreference.SHOW_TITLE_ON_PAUSE)

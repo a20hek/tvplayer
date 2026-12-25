@@ -198,6 +198,6 @@
             android:minWidth="76dp"
             android:paddingStart="16dp"
             android:paddingEnd="16dp"
-            android:text="@string/update_close" />
+            android:text="@string/dialog_close" />
     </LinearLayout>
 </LinearLayout>

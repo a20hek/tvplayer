@@ -1,16 +1,13 @@
 package app.mpvnova.player
 
-import android.content.res.ColorStateList
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.Button
 import androidx.appcompat.app.AlertDialog
-import androidx.core.widget.TextViewCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import app.mpvnova.player.databinding.DialogPlayerDrawerBinding
-import app.mpvnova.player.preferences.AppUpdateAvailability
 
 /**
  * Player settings drawer: right-edge panel. Tabs swap the
@@ -44,8 +41,6 @@ internal fun MPVActivity.openPlayerDrawer() {
     val binding = ensurePlayerDrawerBinding()
     // Detach from prior dialog's window tree if needed before setView.
     binding.root.detachFromParent()
-    syncUpdateTabVisibility(binding)
-    triggerSilentAppUpdateCheckNow()
     selectDrawerTab(binding, overlayChrome.lastDrawerTab, revealScrollbar = false)
 
     var drawerCloseHandled = false
@@ -120,11 +115,9 @@ internal fun MPVActivity.reopenDrawerIfPending() {
 private fun MPVActivity.bindDrawerTabSwitching(binding: DialogPlayerDrawerBinding) {
     val pairs = listOf(
         DrawerTab.VIDEO to binding.tabBtnVideo,
-        DrawerTab.PROCESSING to binding.tabBtnProcessing,
         DrawerTab.AUDIO to binding.tabBtnAudio,
         DrawerTab.SUBTITLES to binding.tabBtnSubtitles,
         DrawerTab.PLAYBACK to binding.tabBtnPlayback,
-        DrawerTab.NETWORK to binding.tabBtnNetwork,
         DrawerTab.INTERFACE to binding.tabBtnInterface,
     )
     for ((tab, button) in pairs) {
@@ -140,19 +133,6 @@ private fun MPVActivity.bindDrawerTabSwitching(binding: DialogPlayerDrawerBindin
             }
         }
     }
-    binding.tabBtnUpdate.setOnClickListener {
-        val release = AppUpdateAvailability.availableUpdate(this) ?: return@setOnClickListener
-        overlayChrome.drawerReopenPending = true
-        overlayChrome.currentDrawerDialog?.dismiss()
-        showInPlayerAppUpdatePanel(release)
-    }
-    binding.tabBtnUpdate.setOnKeyListener { _, keyCode, event ->
-        if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT && event.action == KeyEvent.ACTION_DOWN) {
-            focusFirstDrawerContentRow(binding)
-        } else {
-            false
-        }
-    }
 }
 
 internal fun MPVActivity.selectDrawerTab(
@@ -163,24 +143,20 @@ internal fun MPVActivity.selectDrawerTab(
     val active = drawerTabButton(binding, tab)
     listOf(
         binding.tabBtnVideo,
-        binding.tabBtnProcessing,
         binding.tabBtnAudio,
         binding.tabBtnSubtitles,
         binding.tabBtnPlayback,
-        binding.tabBtnNetwork,
         binding.tabBtnInterface,
     ).forEach { it.isSelected = (it === active) }
 
     val titleRes = when (tab) {
         DrawerTab.VIDEO -> R.string.drawer_section_video
-        DrawerTab.PROCESSING -> R.string.drawer_section_processing
         DrawerTab.AUDIO -> R.string.drawer_section_audio
         DrawerTab.SUBTITLES -> R.string.drawer_section_subtitles
         DrawerTab.PLAYBACK -> R.string.drawer_section_playback
-        DrawerTab.NETWORK -> R.string.network_title
         DrawerTab.INTERFACE -> R.string.drawer_section_interface
     }
-    binding.drawerStaticHeader.drawerRowEyebrow.setText(R.string.mpv_activity)
+    binding.drawerStaticHeader.drawerRowEyebrow.setText(R.string.app_name)
     binding.drawerStaticHeader.drawerRowTitle.setText(titleRes)
 
     val adapter = binding.drawerContentList.adapter as? PlayerDrawerAdapter ?: return
@@ -249,39 +225,11 @@ internal fun MPVActivity.refreshDrawerRowsIfVisible(tab: DrawerTab? = null) {
     restoreDrawerRefreshState(list, adapter.itemCount, savedState)
 }
 
-internal fun MPVActivity.refreshDrawerUpdateState() {
-    val binding = dialogCache.drawerBinding ?: return
-    if (overlayChrome.currentDrawerDialog?.isShowing != true) return
-    val updateFocused = binding.tabBtnUpdate.hasFocus()
-    syncUpdateTabVisibility(binding)
-    if (updateFocused && binding.tabBtnUpdate.visibility != View.VISIBLE) {
-        drawerTabButton(binding, overlayChrome.lastDrawerTab).requestFocus()
-    }
-}
-
-private fun MPVActivity.syncUpdateTabVisibility(binding: DialogPlayerDrawerBinding) {
-    val release = AppUpdateAvailability.availableUpdate(this)
-    binding.tabBtnUpdate.setVisibilityIfChanged(if (release != null) View.VISIBLE else View.GONE)
-    if (release != null && !AppUpdateAvailability.isIgnored(this, release)) {
-        binding.tabBtnUpdate.setCompoundDrawablesRelativeWithIntrinsicBounds(
-            0, 0, R.drawable.ic_update_dot_6dp, 0,
-        )
-        TextViewCompat.setCompoundDrawableTintList(
-            binding.tabBtnUpdate,
-            ColorStateList.valueOf(activeFilterColor()),
-        )
-    } else {
-        binding.tabBtnUpdate.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0)
-    }
-}
-
 private fun drawerTabButton(binding: DialogPlayerDrawerBinding, tab: DrawerTab): Button = when (tab) {
     DrawerTab.VIDEO -> binding.tabBtnVideo
-    DrawerTab.PROCESSING -> binding.tabBtnProcessing
     DrawerTab.AUDIO -> binding.tabBtnAudio
     DrawerTab.SUBTITLES -> binding.tabBtnSubtitles
     DrawerTab.PLAYBACK -> binding.tabBtnPlayback
-    DrawerTab.NETWORK -> binding.tabBtnNetwork
     DrawerTab.INTERFACE -> binding.tabBtnInterface
 }
 

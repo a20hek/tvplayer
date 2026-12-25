@@ -8,7 +8,6 @@ import android.view.WindowManager
 import kotlin.math.roundToInt
 
 internal fun MPVActivity.cycleAudio() = trackSwitchNotification {
-    recordPlaybackDiagnostic("audio-cycle-request")
     prepareAudioPassthroughForTrackSwitch()
     player.cycleAudio(); TrackData(player.aid, "audio")
 }
@@ -20,11 +19,9 @@ internal fun MPVActivity.cycleSub() = trackSwitchNotification {
 internal fun MPVActivity.showWidePlayerDialog(
     dialog: AlertDialog,
     layout: PlayerDialogLayout = PlayerDialogLayout(),
-    chrome: PlayerDialogChrome = PlayerDialogChrome.HIDE_ALL,
     animateChrome: Boolean = false,
 ) {
-    showPlayerDialog(dialog, chrome, animateChrome, rehostToast = false)
-    AppearanceTheme.applyDialogShellDepth(this, dialog)
+    showPlayerDialog(dialog, animateChrome, rehostToast = false)
     dialog.window?.apply {
         setBackgroundDrawableResource(android.R.color.transparent)
         decorView.setPadding(0, 0, 0, 0)
@@ -64,7 +61,6 @@ internal fun MPVActivity.showWidePlayerDialog(
 
 internal fun MPVActivity.showPlayerDialog(
     dialog: AlertDialog,
-    chrome: PlayerDialogChrome = PlayerDialogChrome.HIDE_ALL,
     animateChrome: Boolean = false,
     rehostToast: Boolean = true,
 ) {
@@ -73,11 +69,7 @@ internal fun MPVActivity.showPlayerDialog(
         overlayChrome.playerChromeSnapshot = capturePlayerChrome()
     }
     overlayChrome.topPlayerDialog = dialog
-    // Any key inside a panel counts as activity, so the idle timer only fires when the user
-    // truly stops moving; navigating a menu keeps the screensaver away.
-    dialog.setOnKeyListener { _, _, _ -> noteScreensaverActivity(); false }
     dialog.show()
-    AppearanceTheme.applyDialogBackdropDim(this, dialog)
     if (dialog !in overlayChrome.playerDialogStack) {
         overlayChrome.playerDialogStack += dialog
     }
@@ -87,7 +79,7 @@ internal fun MPVActivity.showPlayerDialog(
         onClosed = { onPlayerDialogDetached(dialog) },
         onTopRestored = { repositionOverlayToast() },
     )
-    applyPlayerDialogChrome(chrome, animateChrome)
+    hidePlayerChromeForDialog(animateChrome)
     if (rehostToast) rehostActivePlayerToast()
 }
 
@@ -197,14 +189,6 @@ internal fun MPVActivity.pickSub(
         dialog.dismiss()
         openSubDelayDialog()
     }
-    impl.onSubStyleClick = {
-        overlayChrome.trackPanelChildTransition = true
-        dialog.dismiss()
-        openSubtitleStyleDialog {
-            if (canReopenTrackPicker()) pickSub(TrackPanelReturnFocus.SUBTITLE_STYLE)
-            overlayChrome.trackPanelChildTransition = false
-        }
-    }
     dialog = createSubPickerDialog(
         impl = impl,
         restore = restore,
@@ -214,7 +198,6 @@ internal fun MPVActivity.pickSub(
     dialog.window?.decorView?.post {
         when (returnFocus) {
             TrackPanelReturnFocus.DELAY -> impl.focusDelayRow()
-            TrackPanelReturnFocus.SUBTITLE_STYLE -> impl.focusSubtitleStyleRow()
             TrackPanelReturnFocus.TRACK -> if (openSubtitles.pendingFocus != null) {
                 refreshSubPickerAfterTrackChange()
             }
@@ -237,31 +220,10 @@ internal fun MPVActivity.openPlaylistMenu(restore: StateRestoreCallback) {
     lateinit var dialog: AlertDialog
 
     impl.listeners = object : PlaylistDialog.Listeners {
-        private fun openFilePicker(skip: Int) {
-            openFilePickerFor("", skip) { result, data ->
-                if (result == RESULT_OK) {
-                    val path = data?.getStringExtra("path") ?: return@openFilePickerFor
-                    mpvCommand(arrayOf("loadfile", path, "append"))
-                    impl.refresh()
-                }
-            }
-        }
-        override fun pickFile() = openFilePicker(FilePickerDialogFragment.MODE_FILE_PICKER)
-
-        override fun openUrl() {
-            val helper = Utils.OpenUrlDialog(activityContext)
-            with (helper) {
-                builder.setPositiveButton(R.string.dialog_ok) { _, _ ->
-                    mpvCommand(arrayOf("loadfile", helper.text, "append"))
-                    impl.refresh()
-                }
-                builder.setNegativeButton(R.string.dialog_cancel) { dialog, _ -> dialog.cancel() }
-                val urlDialog = create()
-                showPlayerDialog(urlDialog)
-                urlDialog.window?.decorView?.let { decor ->
-                    UiFont.applyToViewTree(decor)
-                    AppearanceTheme.applyTextPaletteToViewTree(decor)
-                }
+        override fun pickFile() = pickLocalFile(R.string.file_picker_title, PickedFileKind.VIDEO) { file ->
+            if (file != null) {
+                mpvCommand(arrayOf("loadfile", file.path, "append"))
+                impl.refresh()
             }
         }
 

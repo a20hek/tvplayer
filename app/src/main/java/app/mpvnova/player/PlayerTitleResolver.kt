@@ -10,38 +10,32 @@ internal data class PlayerTitlePresentation(
 internal object PlayerTitleResolver {
     fun resolve(
         displayTitle: String?,
-        sourceTitle: String?,
         mediaTitle: String?,
         fileName: String?,
     ): PlayerTitlePresentation? {
         val display = AnimeReleaseTitle.cleanSource(displayTitle, fileName)
-        val source = AnimeReleaseTitle.cleanSource(sourceTitle, fileName)
         val media = AnimeReleaseTitle.cleanSource(mediaTitle, fileName)
         val filename = AnimeReleaseTitle.cleanSource(fileName, fileName)
-        val sourceRelease = AnimeReleaseTitle.parse(sourceTitle)
-        val release = sourceRelease ?: AnimeReleaseTitle.parse(fileName)
-        return resolveCleaned(display, source, media, filename, release, sourceRelease != null)?.let { presentation ->
+        return resolveCleaned(display, media, filename, AnimeReleaseTitle.parse(fileName))?.let { presentation ->
             presentation.copy(episodeTitle = presentation.episodeTitle ?: filenameEpisodeTitle(fileName, presentation))
         }
     }
 
     private fun resolveCleaned(
         displayTitle: String?,
-        sourceTitle: String?,
         mediaTitle: String?,
         fileName: String?,
         release: PlayerTitlePresentation?,
-        sourceIsFilename: Boolean,
     ): PlayerTitlePresentation? {
-        return MediaTitleResolver.titleSourceFromExtra(displayTitle)
+        return displayTitle.trimmedOrNull()
             ?.replace(FINAL_MEDIA_EXTENSION_PATTERN, "")?.let { fallbackTitle ->
-            val candidates = listOfNotNull(sourceTitle, fallbackTitle, mediaTitle, fileName)
+            val candidates = listOfNotNull(fallbackTitle, mediaTitle, fileName)
                 .mapNotNull(::episodeTitleParts)
             val primaryParts = candidates.firstOrNull()
             if (primaryParts == null) {
-                if (release != null && acceptsRelease(sourceTitle, release, fileName, sourceIsFilename)) {
+                if (release != null) {
                     release.copy(episodeTitle = release.episodeTitle
-                        ?: embeddedEpisodeTitle(mediaTitle, release, sourceTitle, fileName))
+                        ?: embeddedEpisodeTitle(mediaTitle, release, fileName))
                 } else {
                     cleanTitleBrackets(fallbackTitle).takeIf { it.isNotBlank() }
                         ?.let { PlayerTitlePresentation(it) }
@@ -62,7 +56,7 @@ internal object PlayerTitleResolver {
                     episodeTitle = episodeTitle,
                 )
                 if (episodeTitle != null) presentation else presentation.copy(
-                    episodeTitle = embeddedEpisodeTitle(mediaTitle, presentation, sourceTitle, fileName),
+                    episodeTitle = embeddedEpisodeTitle(mediaTitle, presentation, fileName),
                 )
             }
         }?.let(::cleanEpisodeTitle)
@@ -70,7 +64,7 @@ internal object PlayerTitleResolver {
 
     @Suppress("ReturnCount") // Only an explicit, matching leading marker can identify an episode-only filename.
     private fun filenameEpisodeTitle(filename: String?, identity: PlayerTitlePresentation): String? {
-        val name = MediaTitleResolver.titleSourceFromExtra(filename)
+        val name = filename.trimmedOrNull()
             ?.replace(FINAL_MEDIA_EXTENSION_PATTERN, "") ?: return null
         val marker = SEASON_EPISODE_CAPTURE_PATTERN.find(name) ?: return null
         // Episode-only filenames can supply a subtitle, never a series identity.
@@ -83,13 +77,6 @@ internal object PlayerTitleResolver {
             sameSeriesTitle(it, identity.title) }
     }
 
-    private fun acceptsRelease(
-        sourceTitle: String?, release: PlayerTitlePresentation, fileName: String?, sourceIsFilename: Boolean,
-    ): Boolean =
-        sourceTitle.isNullOrBlank() || sourceIsFilename ||
-            sameSeriesTitle(sourceTitle, release.title) ||
-            sourceTitle == MediaTitleResolver.titleFromFileName(fileName)
-
     private fun reconcileAbsoluteEpisode(primary: EpisodeTitleParts, release: PlayerTitlePresentation?): String {
         val title = release?.takeIf {
             it.season == primary.season && (it.episode == null || it.episode == primary.episode)
@@ -100,12 +87,12 @@ internal object PlayerTitleResolver {
     }
 
     private fun embeddedEpisodeTitle(
-        mediaTitle: String?, identity: PlayerTitlePresentation, sourceTitle: String?, fileName: String?,
+        mediaTitle: String?, identity: PlayerTitlePresentation, fileName: String?,
     ): String? {
-        val title = MediaTitleResolver.titleSourceFromExtra(mediaTitle)
+        val title = mediaTitle.trimmedOrNull()
             ?.takeIf { it.length <= MAX_EMBEDDED_TITLE_LENGTH }
             ?: return null
-        val duplicatesSource = title == fileName || title == sourceTitle || sameSeriesTitle(title, identity.title)
+        val duplicatesSource = title == fileName || sameSeriesTitle(title, identity.title)
         // Validate and remove a redundant identity before deciding whether the remainder is release metadata.
         val cleaned = cleanEpisodeTitle(identity.copy(episodeTitle = title)).episodeTitle
         return cleaned?.takeUnless { duplicatesSource || isReleaseMetadata(it) }
@@ -121,7 +108,7 @@ internal object PlayerTitleResolver {
     }
 
     private fun episodeTitleParts(candidate: String?): EpisodeTitleParts? {
-        val decoded = MediaTitleResolver.titleSourceFromExtra(candidate)
+        val decoded = candidate.trimmedOrNull()
             ?.trim()
             ?.takeIf { it.isNotBlank() }
             ?: return null
@@ -145,14 +132,14 @@ internal object PlayerTitleResolver {
     }
 
     private fun normalizeTitle(value: String): String? {
-        val safeValue = MediaTitleResolver.titleSourceFromExtra(value) ?: return null
+        val safeValue = value.trimmedOrNull() ?: return null
         return safeValue
             .replace(RELEASE_SEPARATOR_PATTERN, " ")
             .let(::cleanTitleBrackets)
             .trim(' ', '-', '_', '.')
             .replace(RELEASE_WHITESPACE_PATTERN, " ")
             .trim()
-            .let(MediaTitleResolver::titleSourceFromExtra)
+            .trimmedOrNull()
     }
 
     private fun looksLikeMediaExtension(value: String): Boolean =

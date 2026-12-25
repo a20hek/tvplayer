@@ -1,9 +1,7 @@
 package app.mpvnova.player
 
-import android.app.Activity
 import android.app.Dialog
 import android.content.DialogInterface
-import android.content.Intent
 import android.os.Bundle
 import android.os.Environment
 import android.view.Gravity
@@ -14,6 +12,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.core.os.bundleOf
 import androidx.core.view.isVisible
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.Fragment
@@ -27,7 +26,7 @@ import java.io.File
 import kotlin.math.roundToInt
 
 @Suppress("TooManyFunctions")
-class FilePickerDialogFragment :
+internal class FilePickerDialogFragment :
     DialogFragment(),
     AbstractFilePickerFragment.OnFilePickedListener,
     MPVFilePickerFragment.OnLocationChangedListener,
@@ -40,7 +39,6 @@ class FilePickerDialogFragment :
 
     private var pickerFragment: MPVFilePickerFragment? = null
     private var availableVolumes: List<Utils.StoragePath>? = null
-    private var filterMode: StorageFilterMode = StorageFilterMode.ALL
     private var resultDelivered = false
     private var initializedContent = false
 
@@ -57,18 +55,12 @@ class FilePickerDialogFragment :
         }
     }
 
-    private val pickerMode: Int
-        get() = arguments?.getInt(ARG_MODE, MODE_FILE_PICKER) ?: MODE_FILE_PICKER
-
-    private val requestKey: String
-        get() = arguments?.getString(ARG_REQUEST_KEY).orEmpty().ifBlank { DEFAULT_REQUEST_KEY }
+    private val kind: PickedFileKind
+        get() = PickedFileKind.valueOf(requireArguments().getString(ARG_KIND).orEmpty())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         childFragmentManager.registerFragmentLifecycleCallbacks(pickerLifecycleCallbacks, false)
-        filterMode = StorageFilterMode.readFromPrefs(
-            PreferenceManager.getDefaultSharedPreferences(requireContext()),
-        )
     }
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
@@ -97,14 +89,10 @@ class FilePickerDialogFragment :
             getString(R.string.file_picker_title)
         }
         binding.pickerTitle.text = title
-        binding.selectFolderBtn.isVisible = pickerMode == MODE_FOLDER_PICKER
-        binding.filterToggleBtn.isVisible = pickerMode == MODE_FILE_PICKER
 
         bindActions()
         populateVolumeChips()
         ensurePickerFragment(restoreState = savedInstanceState != null)
-        UiFont.applyToViewTree(binding.root)
-        AppearanceTheme.applyTextPaletteToViewTree(binding.root)
     }
 
     override fun onStart() {
@@ -132,12 +120,12 @@ class FilePickerDialogFragment :
     }
 
     override fun onCancel(dialog: DialogInterface) {
-        deliverCanceledIfNeeded()
+        deliver(null)
         super.onCancel(dialog)
     }
 
     override fun onDismiss(dialog: DialogInterface) {
-        deliverCanceledIfNeeded()
+        deliver(null)
         super.onDismiss(dialog)
     }
 
@@ -154,26 +142,19 @@ class FilePickerDialogFragment :
     }
 
     override fun onFilePicked(file: File) {
-        if (pickerMode == MODE_FOLDER_PICKER) {
-            _binding?.selectFolderBtn?.requestFocus()
-            return
-        }
-        deliverSuccess(
-            path = file.absolutePath,
-            localFile = file.canQueueFromSelectedDirectory(),
-        )
+        deliver(file)
+        dismissAllowingStateLoss()
     }
 
-    override fun onDirPicked(dir: File) {
-        deliverSuccess(path = dir.absolutePath, localFile = false)
-    }
+    // A long press on a folder; there is nothing to do with a folder here.
+    override fun onDirPicked(dir: File) = Unit
 
     override fun onCancelled() {
         if (!isAdded) return
         if (!FilePickerFragment.hasPermission(requireContext(), File("/"))) {
             showPermissionFallback()
         } else {
-            deliverCanceledIfNeeded()
+            deliver(null)
             dismissAllowingStateLoss()
         }
     }
@@ -199,14 +180,8 @@ class FilePickerDialogFragment :
 
     private fun bindActions() {
         binding.cancelBtn.setOnClickListener {
-            deliverCanceledIfNeeded()
+            deliver(null)
             dismissAllowingStateLoss()
-        }
-        binding.selectFolderBtn.setOnClickListener {
-            pickerFragment?.currentDirectory()?.let(::onDirPicked)
-        }
-        binding.filterToggleBtn.setOnClickListener {
-            toggleFileFilter()
         }
         binding.grantPermissionBtn.setOnClickListener {
             pickerFragment?.requestStoragePermission()
@@ -224,6 +199,7 @@ class FilePickerDialogFragment :
                 .commitNow()
         }
         fragment.setAutoRequestPermission(false)
+        fragment.setAllowedExtensions(kind.extensions)
         pickerFragment = fragment
         fragment.view?.let(::wirePickerScrollbar)
 
@@ -234,15 +210,11 @@ class FilePickerDialogFragment :
         showPickerContent()
         if (!restoreState || !initializedContent) {
             configureInitialLocation(forceReset = true)
-        } else {
-            updateFilterToggleLabel()
         }
     }
 
     private fun configureInitialLocation(forceReset: Boolean) {
         val fragment = pickerFragment ?: return
-        applyConfiguredFilter(fragment)
-        updateFilterToggleLabel()
         if (!forceReset && fragment.currentDirectory() != null) {
             initializedContent = true
             return
@@ -316,8 +288,6 @@ class FilePickerDialogFragment :
             container.addView(chip)
         }
         updateActiveVolumeChip()
-        UiFont.applyToViewTree(container)
-        AppearanceTheme.applyTextPaletteToViewTree(container)
     }
 
     private fun updateActiveVolumeChip() {
@@ -371,54 +341,18 @@ class FilePickerDialogFragment :
         TvScrollbars.bind(recycler, thumb)
     }
 
-    private fun toggleFileFilter() {
-        val fragment = pickerFragment ?: return
-        filterMode = filterMode.next()
-        fragment.filterPredicate = filterMode.toFileFilter()
-        updateFilterToggleLabel()
-        val notice = if (filterMode == StorageFilterMode.ALL) {
-            getString(R.string.notice_show_all_files)
-        } else {
-            getString(filterMode.labelRes())
-        }
-        Toast.makeText(requireContext(), notice, Toast.LENGTH_SHORT).show()
-    }
-
-    private fun applyConfiguredFilter(fragment: MPVFilePickerFragment) {
-        val activeMode = if (pickerMode == MODE_FILE_PICKER) filterMode else StorageFilterMode.ALL
-        fragment.filterPredicate = activeMode.toFileFilter()
-    }
-
-    private fun updateFilterToggleLabel() {
-        val b = _binding ?: return
-        val activeMode = if (pickerMode == MODE_FILE_PICKER) filterMode else StorageFilterMode.ALL
-        val filterActive = activeMode != StorageFilterMode.ALL
-        b.filterToggleBtn.setText(activeMode.labelRes())
-        b.filterToggleBtn.isActivated = filterActive
-        b.filterToggleBtn.setTextColor(
-            resolveAttrOrColor(
-                requireContext(),
-                if (filterActive) R.attr.mpvAccentHot else R.attr.mpvTextDim,
-                if (filterActive) R.color.tv_purple_hot else R.color.tv_text_dim,
-            ),
-        )
-    }
-
     private fun showPermissionFallback() {
         binding.filePickerFragmentContainer.isVisible = false
         binding.permissionFallbackContainer.isVisible = true
-        binding.selectFolderBtn.isEnabled = false
         binding.grantPermissionBtn.post { binding.grantPermissionBtn.requestFocus() }
     }
 
     private fun showPickerContent() {
         binding.permissionFallbackContainer.isVisible = false
         binding.filePickerFragmentContainer.isVisible = true
-        binding.selectFolderBtn.isEnabled = true
     }
 
     private fun handleDialogKeyEvent(keyCode: Int, event: KeyEvent): Boolean {
-        (activity as? MPVActivity)?.noteScreensaverActivity()
         if (keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
             val fragment = pickerFragment
             if (fragment != null && _binding?.filePickerFragmentContainer?.isVisible == true && !fragment.isBackTop) {
@@ -432,8 +366,6 @@ class FilePickerDialogFragment :
     private fun configureDialogWindow() {
         val activeDialog = dialog ?: return
         val context = requireContext()
-        AppearanceTheme.applyDialogShellDepth(context, activeDialog)
-        AppearanceTheme.applyDialogBackdropDim(context, activeDialog)
         val metrics = resources.displayMetrics
         val maxWidthPx = (DIALOG_MAX_WIDTH_DP * metrics.density).roundToInt()
         val maxHeightPx = (DIALOG_MAX_HEIGHT_DP * metrics.density).roundToInt()
@@ -447,50 +379,23 @@ class FilePickerDialogFragment :
         }
     }
 
-    private fun deliverSuccess(path: String, localFile: Boolean) {
+    private fun deliver(file: File?) {
         if (resultDelivered) return
         resultDelivered = true
-        val bundle = Bundle().apply {
-            putBoolean(RESULT_OK, true)
-            putString(RESULT_PATH, path)
-            putString(RESULT_LAST_PATH, pickerFragment?.currentDirectory()?.absolutePath)
-            putBoolean(RESULT_LOCAL_FILE, localFile)
-        }
-        parentFragmentManager.setFragmentResult(requestKey, bundle)
-        dismissAllowingStateLoss()
-    }
-
-    private fun deliverCanceledIfNeeded() {
-        if (resultDelivered) return
-        resultDelivered = true
-        val bundle = Bundle().apply {
-            putBoolean(RESULT_OK, false)
-            putString(RESULT_LAST_PATH, pickerFragment?.currentDirectory()?.absolutePath)
-        }
-        parentFragmentManager.setFragmentResult(requestKey, bundle)
+        parentFragmentManager.setFragmentResult(REQUEST_KEY, bundleOf(RESULT_PATH to file?.path))
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
 
     companion object {
-        const val MODE_URL_DIALOG = 0
-        const val MODE_FILE_PICKER = 1
-        const val MODE_FOLDER_PICKER = 3
-        const val MODE_SHADER_FILE_PICKER = 4
-        const val MODE_ALL_FILES_PICKER = 5
-
-        const val DEFAULT_REQUEST_KEY = "mpvnova.file_picker_result"
-        const val RESULT_OK = "result_ok"
-        const val RESULT_PATH = "path"
-        const val RESULT_LAST_PATH = "last_path"
-        const val RESULT_LOCAL_FILE = PICKER_RESULT_LOCAL_FILE
+        const val REQUEST_KEY = "file_picker_result"
+        private const val RESULT_PATH = "path"
 
         private const val FRAGMENT_TAG = "mpvnova.file_picker_dialog"
         private const val PICKER_CHILD_TAG = "mpvnova.file_picker_child"
         private const val ARG_TITLE = "title"
-        private const val ARG_MODE = "mode"
+        private const val ARG_KIND = "kind"
         private const val ARG_DEFAULT_PATH = "default_path"
-        private const val ARG_REQUEST_KEY = "request_key"
         private const val STATE_INITIALIZED = "picker_initialized"
         private const val PREF_DEFAULT_FILE_MANAGER_PATH = "default_file_manager_path"
         private const val DIALOG_WIDTH_FRACTION = 0.82f
@@ -503,37 +408,22 @@ class FilePickerDialogFragment :
         private const val LIST_PADDING_START_DP = 6
         private const val LIST_PADDING_END_DP = 14
 
-        fun show(
-            fragmentManager: FragmentManager,
-            title: String,
-            mode: Int,
-            defaultPath: String? = null,
-            requestKey: String = DEFAULT_REQUEST_KEY,
-        ) {
+        fun show(fragmentManager: FragmentManager, title: String, kind: PickedFileKind, defaultPath: String?) {
             if (fragmentManager.isStateSaved) return
             (fragmentManager.findFragmentByTag(FRAGMENT_TAG) as? DialogFragment)?.dismissAllowingStateLoss()
-            val fragment = FilePickerDialogFragment().apply {
-                arguments = Bundle().apply {
-                    putString(ARG_TITLE, title)
-                    putInt(ARG_MODE, mode)
-                    if (!defaultPath.isNullOrBlank()) putString(ARG_DEFAULT_PATH, defaultPath)
-                    putString(ARG_REQUEST_KEY, requestKey)
-                }
-            }
-            fragment.show(fragmentManager, FRAGMENT_TAG)
+            FilePickerDialogFragment().apply {
+                arguments = bundleOf(ARG_TITLE to title, ARG_KIND to kind.name, ARG_DEFAULT_PATH to defaultPath)
+            }.show(fragmentManager, FRAGMENT_TAG)
         }
 
-        fun toActivityResult(bundle: Bundle): Pair<Int, Intent?> {
-            val ok = bundle.getBoolean(RESULT_OK, false)
-            val path = bundle.getString(RESULT_PATH)
-            val lastPath = bundle.getString(RESULT_LAST_PATH)
-            val localFile = bundle.getBoolean(RESULT_LOCAL_FILE, false)
-            val intent = Intent().apply {
-                if (path != null) putExtra("path", path)
-                if (lastPath != null) putExtra("last_path", lastPath)
-                if (localFile) putExtra(PICKER_RESULT_LOCAL_FILE, true)
-            }
-            return (if (ok && path != null) Activity.RESULT_OK else Activity.RESULT_CANCELED) to intent
-        }
+        /** The picked file, checked again, or null when nothing was picked. */
+        fun pickedFile(result: Bundle, kind: PickedFileKind): File? =
+            LocalMedia.resolve(result.getString(RESULT_PATH), kind.extensions)
     }
+}
+
+internal enum class PickedFileKind(val extensions: Set<String>) {
+    AUDIO(LocalMedia.AUDIO_EXTENSIONS),
+    SUBTITLE(LocalMedia.SUBTITLE_EXTENSIONS),
+    VIDEO(LocalMedia.VIDEO_EXTENSIONS),
 }

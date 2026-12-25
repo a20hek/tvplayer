@@ -13,7 +13,7 @@ internal val MPVView.currentDecoderMode: String
             else -> hwdecActive.trim().lowercase()
         }
         return when {
-            isHi10pFallbackModeActive() -> MPVView.DECODER_MODE_SHIELD_H10P
+            isHi10pFallbackModeActive() -> MPVView.DECODER_MODE_GNEXT_SW
             requestedHwdec == MPV_VIEW_HWDEC_AUTO_SAFE -> MPVView.DECODER_MODE_AUTO_SAFE
             requestedVo.startsWith(MPV_VIEW_VO_GPU_NEXT) &&
                 requestedHwdec == MPV_VIEW_HWDEC_MEDIACODEC -> MPVView.DECODER_MODE_GNEXT_DIRECT
@@ -37,7 +37,6 @@ internal val MPVView.currentDecoderMode: String
             requestedHwdec == MPV_VIEW_HWDEC_NONE -> MPVView.DECODER_MODE_SW
             hwdecActive == MPV_VIEW_HWDEC_MEDIACODEC -> MPVView.DECODER_MODE_HW_PLUS
             hwdecActive == MPV_VIEW_HWDEC_MEDIACODEC_COPY -> MPVView.DECODER_MODE_HW
-            requestedVo.isNotBlank() || requestedHwdec.isNotBlank() -> MPVView.DECODER_MODE_MPV_CONF
             else -> MPVView.DECODER_MODE_SW
         }
     }
@@ -75,7 +74,7 @@ internal fun MPVView.applyDecoderMode(mode: String) {
     decoderState.implicitHi10pDefaultSoftwareActive = false
     decoderState.interlacedSoftwareFallbackActive = false
     val sharedPreferences = PreferenceManager.getDefaultSharedPreferences(context)
-    if (mode == MPVView.DECODER_MODE_SW || mode == MPVView.DECODER_MODE_SHIELD_H10P)
+    if (mode == MPVView.DECODER_MODE_SW || mode == MPVView.DECODER_MODE_GNEXT_SW)
         applyNativeDecoderFallbackPolicy(mode)
     when (mode) {
         MPVView.DECODER_MODE_AUTO_SAFE -> {
@@ -102,11 +101,8 @@ internal fun MPVView.applyDecoderMode(mode: String) {
             applyStandardDecoderTuning(sharedPreferences, MPV_VIEW_VO_GPU_NEXT)
             setRuntimeOption("hwdec", MPV_VIEW_HWDEC_MEDIACODEC)
         }
-        MPVView.DECODER_MODE_SHIELD_H10P -> {
+        MPVView.DECODER_MODE_GNEXT_SW -> {
             applyHi10pFallback(sharedPreferences)
-        }
-        MPVView.DECODER_MODE_MPV_CONF -> {
-            applyMpvConfDecoderOptions()
         }
     }
     applyNativeDecoderFallbackPolicy(mode)
@@ -132,10 +128,6 @@ internal fun MPVView.fallbackGpuNextToCopyHwdec() {
 
 internal fun MPVView.applyStandardDecoderTuning(sharedPreferences: SharedPreferences, vo: String) {
     setRuntimeVo(vo)
-    setRuntimeOption(
-        "video-sync",
-        if (isAudioProcessingBypassed()) AUDIO_PASSTHROUGH_VIDEO_SYNC else defaultVideoSync(sharedPreferences),
-    )
     if (sharedPreferences.getBoolean("video_fastdecode", false)) {
         setRuntimeOption("vd-lavc-fast", "yes")
         setRuntimeOption("vd-lavc-skiploopfilter", "nonkey")
@@ -149,7 +141,6 @@ internal fun MPVView.applyStandardDecoderTuning(sharedPreferences: SharedPrefere
     if (currentGpuApi.isNotEmpty() && !currentGpuApi.equals("auto", ignoreCase = true)) {
         setRuntimeOption("gpu-api", "auto")
     }
-    applyNetworkSettings()
 }
 
 internal fun MPVView.setRuntimeVo(vo: String) {
@@ -161,16 +152,6 @@ internal fun MPVView.setRuntimeVo(vo: String) {
 internal fun setRuntimeOption(name: String, value: String) {
     mpvSetOptionString(name, value)
     mpvSetPropertyString(name, value)
-}
-
-internal fun MPVView.applyMpvConfDecoderOptions() {
-    invalidateHi10pH264Cache()
-    decoderState.implicitHi10pDefaultSoftwareActive = false
-    decoderState.interlacedSoftwareFallbackActive = false
-    applyNativeDecoderFallbackPolicy(MPVView.DECODER_MODE_MPV_CONF)
-    setVo(null)
-    context.mpvConfOption("vo")?.let(::setRuntimeVo)
-    context.mpvConfOption("hwdec")?.let { setRuntimeOption("hwdec", it) }
 }
 
 private fun String.primaryVideoOutput(): String {

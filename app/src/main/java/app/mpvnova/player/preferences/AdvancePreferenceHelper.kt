@@ -4,45 +4,23 @@ import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.Preference.SummaryProvider
 import androidx.preference.PreferenceFragmentCompat
-import androidx.preference.PreferenceManager
 import androidx.preference.SwitchPreferenceCompat
 import app.mpvnova.player.MPVView
-import app.mpvnova.player.PREF_ASS_RENDERING_MODE
 import app.mpvnova.player.R
-import app.mpvnova.player.assRenderingModeDescriptionRes
-import app.mpvnova.player.assRenderingModeOptions
 import app.mpvnova.player.decoderModeDescriptionRes
-import app.mpvnova.player.migrateDeviceCompatibilityPreferences
-import app.mpvnova.player.migrateRetiredPreferences
-import app.mpvnova.player.normalizedAssRenderingMode
 import app.mpvnova.player.normalizedPreferredDecoderMode
 import app.mpvnova.player.preferredDecoderModeOptions
 
-internal fun PreferenceFragmentCompat.migrateAdvancePreferences() {
-    val prefs = PreferenceManager.getDefaultSharedPreferences(requireContext())
-    prefs.migrateRetiredPreferences()
-    prefs.migrateDeviceCompatibilityPreferences()
-}
-
 internal fun PreferenceFragmentCompat.bindAdvancePreferences() {
     bindTrackMemorySettings()
-    bindAssRenderingModePreference()
     bindPreferredDecoderPreference()
 }
 
 internal fun PreferenceFragmentCompat.handleAdvancePreferenceDialog(preference: Preference): Boolean {
     val listPref = preference as? ListPreference ?: return false
-    return when (listPref.key) {
-        PREF_ASS_RENDERING_MODE -> {
-            showAssRenderingModeChoice(listPref)
-            true
-        }
-        "preferred_decoder_mode" -> {
-            showPreferredDecoderModeChoice(listPref)
-            true
-        }
-        else -> false
-    }
+    if (listPref.key != "preferred_decoder_mode") return false
+    showPreferredDecoderModeChoice(listPref)
+    return true
 }
 
 private fun PreferenceFragmentCompat.bindPreferredDecoderPreference() {
@@ -123,48 +101,6 @@ private fun PreferenceFragmentCompat.showPreferredDecoderModeChoice(pref: ListPr
         title = pref.title ?: getString(R.string.pref_preferred_decoder_mode_title),
         items = items,
         message = pref.dialogMessage ?: getString(R.string.pref_preferred_decoder_mode_summary),
-    )
-}
-
-private fun PreferenceFragmentCompat.bindAssRenderingModePreference() {
-    val pref = findPreference<ListPreference>(PREF_ASS_RENDERING_MODE) ?: return
-    val options = assRenderingModeOptions()
-    pref.entries = options.map { getString(it.titleRes) as CharSequence }.toTypedArray()
-    pref.entryValues = options.map { it.value as CharSequence }.toTypedArray()
-    val stored = pref.value
-    val normalized = normalizedAssRenderingMode(stored)
-    if (!stored.isNullOrBlank() && stored != normalized) {
-        pref.value = normalized
-    }
-    pref.summaryProvider = SummaryProvider<ListPreference> { listPref ->
-        val mode = normalizedAssRenderingMode(listPref.value)
-        val entry = options.firstOrNull { it.value == mode }?.let { getString(it.titleRes) }
-            ?: getString(R.string.pref_ass_rendering_mode_performance)
-        getString(
-            R.string.pref_ass_rendering_mode_summary_format,
-            entry,
-            getString(assRenderingModeDescriptionRes(mode)),
-        )
-    }
-}
-
-private fun PreferenceFragmentCompat.showAssRenderingModeChoice(pref: ListPreference) {
-    val current = normalizedAssRenderingMode(pref.value)
-    val items = assRenderingModeOptions().map { option ->
-        SettingsChoiceItem(
-            title = getString(option.titleRes),
-            detail = getString(option.descriptionRes),
-            checked = current == option.value,
-        ) {
-            if (pref.callChangeListener(option.value)) {
-                pref.value = option.value
-            }
-        }
-    }
-    requireActivity().showSettingsChoiceDialog(
-        title = pref.title ?: getString(R.string.pref_ass_rendering_mode_title),
-        items = items,
-        message = pref.dialogMessage ?: getString(R.string.pref_ass_rendering_mode_dialog_message),
     )
 }
 

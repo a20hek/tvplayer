@@ -66,7 +66,7 @@ internal class TmdbTitleController(
         pendingPrepareInputs = inputs
         pendingPrepare = worker.submit {
             val parsed = titleCache.peek(inputs)
-                ?: PlayerTitleResolver.resolve(inputs.display, inputs.source, inputs.media, inputs.filename)
+                ?: PlayerTitleResolver.resolve(inputs.display, inputs.media, inputs.filename)
                 ?: PlayerTitlePresentation(inputs.display)
             if (loadToken) TmdbSettings.token(context)
             handler.post {

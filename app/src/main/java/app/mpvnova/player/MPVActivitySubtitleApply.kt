@@ -95,13 +95,8 @@ internal fun MPVActivity.swapPrimaryAndSecondarySub() {
     )
 }
 
-internal fun MPVActivity.applySavedSubFilterDefaults() {
-    if (!subtitleState.persistSubFilters) return
+internal fun MPVActivity.applySavedSubtitleDefaults() {
     mpvSetOptionString("sub-scale", SUB_SCALE_STEPS[subtitleState.subScaleLevel].toString())
     mpvSetOptionString("sub-pos", SUB_POSITION_STEPS[subtitleState.subPosLevel].toString())
     mpvSetOptionString("secondary-sub-pos", SUB_POSITION_STEPS[subtitleState.secondaryPosLevel].toString())
-    if (isSubWidthOn()) {
-        snapshotSubStyleBaselineIfNeeded()
-        mpvSetPropertyInt("sub-margin-x", subWidthMarginX(SUB_WIDTH_STEPS[subtitleState.subWidthLevel]))
-    }
 }

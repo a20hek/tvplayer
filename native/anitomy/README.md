@@ -18,7 +18,7 @@ using PowerShell 7 on Windows, Linux, or macOS:
 ./buildscripts/build-anitomy.ps1 -AndroidNdk /path/to/ndk/30.0.16248370
 ```
 
-This builds all four architectures and copies only `libmpvnova_anitomy.so` into
+This builds both shipped architectures and copies only `libmpvnova_anitomy.so` into
 their existing `app/src/main/jniLibs` directories. Gradle packages these prebuilts;
 ordinary APK builds do not require Rust. The `build-anitomy` GitHub workflow can
 also produce downloadable parser-only artifacts without rebuilding the player.
@@ -38,19 +38,18 @@ DLL/shared library is for local tests only; never put it in the Android APK.
    `Cargo.toml`. Do not switch to an unpinned branch or wildcard version.
 2. In this directory, run `cargo update -p anitomy-ng --precise NEW_VERSION` and
    review the resulting `Cargo.lock` changes. Update `rust-toolchain.toml` only
-   when needed and update the version/source link in `docs/licenses.html`.
+   when needed and update the version/source link in
+   `app/src/main/assets/licenses/THIRD_PARTY_LICENSES.txt`.
 3. Rebuild the host bridge and run the filename/metadata regression cases. Include
    launcher season/episode priority, real brackets and years, release credits,
    Unicode titles, multiple episodes, and missing or misleading metadata.
-4. Rebuild all four Android parser libraries locally, or push the reviewed source
+4. Rebuild both Android parser libraries locally, or push the reviewed source
    to an approved branch and run the `build-anitomy` workflow on that branch.
-   Download the parser artifact and replace only its four parser libraries.
-5. Build and verify the APKs, including ARM32 and the API-29 flavor. Review the
+   Download the parser artifact and replace only its two parser libraries.
+5. Record the new hashes (see the main README), then build and verify both APKs. Review the
    source/lockfile/binary diff together before committing and releasing.
 
-Parser updates ship as app updates. The app does not download executable parser
-updates or silently change parsing rules. Nuvio-supplied season and episode data
-retain priority; an offline filename parser cannot establish a missing series ID.
+The app never downloads parser updates.
 
 Upstream: https://github.com/tylergibbs2/anitomy-ng (MPL-2.0).
 The upstream parser is unmodified; this directory contains mpvNova's JNI bridge.

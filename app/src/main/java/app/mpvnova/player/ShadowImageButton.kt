@@ -250,15 +250,8 @@ open class ShadowImageButton @JvmOverloads constructor(
 ) : AppCompatImageButton(context, attrs, defStyleAttr) {
     private val iconPainter = OutlinedIconPainter(this)
 
-    var outlineAndShadowEnabled: Boolean = true
-        set(value) {
-            if (field == value) return
-            field = value
-            if (isShown) invalidate()
-        }
-
     override fun onDraw(canvas: Canvas) {
-        if (outlineAndShadowEnabled) iconPainter.draw(canvas)
+        iconPainter.draw(canvas)
         super.onDraw(canvas)
     }
 

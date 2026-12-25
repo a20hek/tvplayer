@@ -18,31 +18,21 @@ internal class DecoderFallbackState(
     val hi10pFallbackResyncRunnable = Runnable { onResync() }
     var sessionDecoderMode: String? = null
     var autoDecoderFallback = true
-    var hi10pFallbackEnabled = isNvidiaShieldDevice()
-    var mpeg2SoftwareFallbackEnabled = isNvidiaShieldDevice()
-    var mpeg4SoftwareFallbackEnabled = isNvidiaShieldDevice()
-    var interlacedSoftwareFallbackEnabled = isNvidiaShieldDevice()
+    var hi10pFallbackEnabled = false
+    var mpeg2SoftwareFallbackEnabled = false
+    var mpeg4SoftwareFallbackEnabled = false
+    var interlacedSoftwareFallbackEnabled = false
     var preferredDecoderMode = ""
     val gpuNextFallbackState = GpuNextFallbackState()
     @Volatile
     var automaticHi10pFallbackPath: String? = null
-    @Volatile
-    var lastProbedHttpInterlacedPath: String? = null
 
-    fun clearPendingResync(
-        handler: Handler,
-        resumePlayback: Boolean = false,
-        unpause: () -> Unit = {},
-    ) {
+    fun clearPendingResync(handler: Handler) {
         pendingHi10pFallbackResync.set(false)
         hi10pFallbackSkipResyncSeek = false
-        val shouldResume = hi10pFallbackResumeAfter
         hi10pFallbackResumeAfter = false
         handler.removeCallbacks(hi10pFallbackResyncRunnable)
         handler.removeCallbacks(hi10pFallbackResumeTimeoutRunnable)
-        if (resumePlayback && shouldResume) {
-            unpause()
-        }
     }
 
     fun onPlaybackRestart(handler: Handler) {
@@ -56,7 +46,6 @@ internal class DecoderFallbackState(
         player.invalidateHi10pH264Cache()
         player.decoderState.implicitHi10pDefaultSoftwareActive = false
         player.decoderState.videoInterlaced = false
-        lastProbedHttpInterlacedPath = null
         if (automaticHi10pFallbackPath != path) {
             player.decoderState.interlacedSoftwareFallbackActive = false
         }
@@ -70,12 +59,10 @@ internal class DecoderFallbackState(
         return restoreAfterFailure
     }
 
-    fun onPause(handler: Handler, resumePlayback: Boolean, unpause: () -> Unit) {
-        clearPendingResync(handler, resumePlayback, unpause)
-    }
+    fun onPause(handler: Handler) = clearPendingResync(handler)
 
     fun onDestroy(handler: Handler) {
-        clearPendingResync(handler, resumePlayback = false)
+        clearPendingResync(handler)
         gpuNextFallbackState.reset()
     }
 }

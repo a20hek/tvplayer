@@ -3,7 +3,7 @@
     android:shape="rectangle">
     <gradient
         android:angle="270"
-        android:endColor="?attr/mpvOverlayEnd"
+        android:endColor="#E00B0D12"
         android:startColor="?attr/mpvOverlayStart"
         android:type="linear" />
     <stroke

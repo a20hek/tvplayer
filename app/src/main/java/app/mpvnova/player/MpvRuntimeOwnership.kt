@@ -1,7 +1,6 @@
 package app.mpvnova.player
 
 import java.util.concurrent.locks.ReentrantReadWriteLock
-import kotlin.concurrent.read
 import kotlin.concurrent.write
 
 /** Coordinates access to libmpv, which exposes one process-wide native handle. */
@@ -32,11 +31,5 @@ internal object MpvRuntimeOwnership {
         }
     }
 
-    fun <T> withActiveRuntimeReadLock(block: () -> T): T? = runtimeLock.read {
-        if (owner == null) null else block()
-    }
-
     fun isOwnedBy(candidate: Any): Boolean = owner === candidate
-
-    fun hasOwner(): Boolean = owner != null
 }

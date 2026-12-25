@@ -1,7 +1,7 @@
 package app.mpvnova.player
 
 import android.content.Context
-import android.os.Environment
+import android.content.SharedPreferences
 import android.system.Os
 import android.util.AttributeSet
 import android.util.Log
@@ -12,10 +12,7 @@ import app.mpvnova.player.MpvFormat.MPV_FORMAT_FLAG
 import app.mpvnova.player.MpvFormat.MPV_FORMAT_INT64
 import app.mpvnova.player.MpvFormat.MPV_FORMAT_NONE
 import app.mpvnova.player.MpvFormat.MPV_FORMAT_STRING
-import kotlin.math.roundToInt
 import kotlin.reflect.KProperty
-
-private data class PreferredOption(val preferenceName: String, val mpvOption: String, val default: String = "")
 
 internal const val MPV_VIEW_LOG_TAG = "mpv"
 internal const val MPV_VIEW_HWDECS = "mediacodec,mediacodec-copy"
@@ -26,9 +23,6 @@ internal const val MPV_VIEW_HWDEC_NONE = "no"
 internal const val MPV_VIEW_HWDEC_CODECS = "h264,hevc,mpeg4,mpeg2video,vp8,vp9,av1"
 internal const val MPV_VIEW_VO_GPU = "gpu"
 internal const val MPV_VIEW_VO_GPU_NEXT = "gpu-next"
-internal const val MPV_VIEW_MIN_VALID_ASPECT = 0.001
-internal const val MPV_VIEW_HALF_ROTATION_DEGREES = 180
-internal const val MPV_VIEW_RIGHT_ANGLE_DEGREES = 90
 internal const val MPV_VIEW_MODERN_DEMUXER_CACHE_MIB = 64
 internal const val MPV_VIEW_LEGACY_DEMUXER_CACHE_MIB = 32
 internal const val MPV_VIEW_BYTES_PER_MIB = 1024 * 1024
@@ -49,12 +43,13 @@ internal val MPV_VIEW_PLAYBACK_SPEED_STEPS = doubleArrayOf(
     PLAYBACK_SPEED_DOUBLE
 )
 
+private fun SharedPreferences.languages(key: String): String =
+    getString(key, "eng").orEmpty()
+
 internal class MPVView(context: Context, attrs: AttributeSet) : BaseMPVView(context, attrs) {
     internal val decoderState = MPVViewDecoderState()
     internal var audioPassthroughBypass: AudioPassthroughBypassState? = null
-    private val appliedManagedShaderPaths = linkedSetOf<String>()
     internal val heldMpvKeys = MpvHeldKeyTracker()
-    internal val networkOptionSession = NetworkOptionSession()
 
     internal fun invalidateHi10pH264Cache() {
         decoderState.invalidateHi10pH264Cache()
@@ -62,23 +57,22 @@ internal class MPVView(context: Context, attrs: AttributeSet) : BaseMPVView(cont
 
     override fun initOptions() {
         val sharedPreferences = PreferenceManager.getDefaultSharedPreferences(context)
-        val assRenderingMode = sharedPreferences.assRenderingMode()
         runCatching {
-            Os.setenv("LIBASS_EXPERIMENTAL_EDGES", assRenderingMode, true)
+            // The bundled libass draws thick outlines much faster in this mode.
+            Os.setenv("LIBASS_EXPERIMENTAL_EDGES", "1", true)
         }.onFailure { error ->
-            Log.w(MPV_VIEW_LOG_TAG, "Could not configure ASS rendering mode", error)
+            Log.w(MPV_VIEW_LOG_TAG, "Could not turn on fast ASS outlines", error)
         }
         val startupDecoderMode = startupPreferredDecoderMode(sharedPreferences)
 
         mpvSetOptionString("profile", "fast")
-        val vo = startupVo(sharedPreferences, startupDecoderMode)
-        vo?.let(::setVo)
+        setVo(startupVo(sharedPreferences, startupDecoderMode))
         val hwdec = startupHwdec(sharedPreferences, startupDecoderMode)
         applyDisplayRefreshRate()
-        applyPreferredOptions(sharedPreferences)
+        mpvSetOptionString("alang", sharedPreferences.languages("default_audio_language"))
+        mpvSetOptionString("slang", sharedPreferences.languages("default_subtitle_language"))
         applyVideoPreferenceOptions(sharedPreferences)
         applyCorePlaybackOptions(hwdec)
-        applyScreenshotOptions()
     }
 
     private fun applyDisplayRefreshRate() {
@@ -89,68 +83,26 @@ internal class MPVView(context: Context, attrs: AttributeSet) : BaseMPVView(cont
         mpvSetOptionString("display-fps-override", refreshRate.toString())
     }
 
-    private fun applyPreferredOptions(sharedPreferences: android.content.SharedPreferences) {
-        val opts = arrayOf(
-                PreferredOption("default_audio_language", "alang", "eng"),
-                PreferredOption("default_subtitle_language", "slang", "eng"),
-
-                PreferredOption("video_scale", "scale"),
-                PreferredOption("video_scale_param1", "scale-param1"),
-                PreferredOption("video_scale_param2", "scale-param2"),
-
-                PreferredOption("video_downscale", "dscale"),
-                PreferredOption("video_downscale_param1", "dscale-param1"),
-                PreferredOption("video_downscale_param2", "dscale-param2"),
-
-                PreferredOption("video_tscale", "tscale"),
-                PreferredOption("video_tscale_param1", "tscale-param1"),
-                PreferredOption("video_tscale_param2", "tscale-param2")
-        )
-
-        for ((preferenceName, mpvOption, default) in opts) {
-            val preference = sharedPreferences.getString(preferenceName, default)
-            if (!preference.isNullOrBlank())
-                mpvSetOptionString(mpvOption, preference)
-        }
-    }
-
-    private fun applyVideoPreferenceOptions(sharedPreferences: android.content.SharedPreferences) {
-        val debandMode = sharedPreferences.getString("video_debanding", "")
-        mpvSetOptionString("deband", if (debandMode == "gpu") "yes" else "no")
+    private fun applyVideoPreferenceOptions(sharedPreferences: SharedPreferences) {
         val startupFilters = mutableListOf<String>()
-        if (debandMode == "gradfun") {
-            // lower the default radius (16) to improve performance
-            startupFilters += "@mpvnova-deband:gradfun=radius=12"
-        }
-
-        val hasExplicitDeinterlace = sharedPreferences.contains(PREF_VIDEO_DEINTERLACE)
-        if (hasExplicitDeinterlace || context.mpvConfOption("deinterlace") == null) {
-            when (sharedPreferences.videoDeinterlaceMode()) {
-                VideoDeinterlaceMode.AUTO -> mpvSetOptionString("deinterlace", "auto")
-                VideoDeinterlaceMode.BWDIF -> mpvSetOptionString("deinterlace", "yes")
-                VideoDeinterlaceMode.YADIF_BOB -> {
-                    mpvSetOptionString("deinterlace", "no")
-                    startupFilters += MPVNOVA_DEINT_YADIF_BOB_FILTER
-                }
-                VideoDeinterlaceMode.YADIF -> {
-                    mpvSetOptionString("deinterlace", "no")
-                    startupFilters += MPVNOVA_DEINT_YADIF_FRAME_FILTER
-                }
-                VideoDeinterlaceMode.OFF -> mpvSetOptionString("deinterlace", "no")
+        when (sharedPreferences.videoDeinterlaceMode()) {
+            VideoDeinterlaceMode.AUTO -> mpvSetOptionString("deinterlace", "auto")
+            VideoDeinterlaceMode.BWDIF -> mpvSetOptionString("deinterlace", "yes")
+            VideoDeinterlaceMode.YADIF_BOB -> {
+                mpvSetOptionString("deinterlace", "no")
+                startupFilters += MPVNOVA_DEINT_YADIF_BOB_FILTER
             }
+            VideoDeinterlaceMode.YADIF -> {
+                mpvSetOptionString("deinterlace", "no")
+                startupFilters += MPVNOVA_DEINT_YADIF_FRAME_FILTER
+            }
+            VideoDeinterlaceMode.OFF -> mpvSetOptionString("deinterlace", "no")
         }
         if (startupFilters.isNotEmpty()) {
             mpvSetOptionString("vf", startupFilters.joinToString(","))
         }
 
-        mpvSetOptionString("video-sync", defaultVideoSync(sharedPreferences))
-        mpvSetOptionString(
-            "interpolation",
-            if (sharedPreferences.getBoolean("video_interpolation", false)) "yes" else "no",
-        )
-
-        if (sharedPreferences.getBoolean("gpudebug", false))
-            mpvSetOptionString("gpu-debug", "yes")
+        mpvSetOptionString("video-sync", DEFAULT_VIDEO_SYNC)
 
         if (sharedPreferences.getBoolean(PREF_DOVI_FEL_DECODING, false))
             mpvSetOptionString("vd-lavc-dovi-fel", "yes")
@@ -161,16 +113,14 @@ internal class MPVView(context: Context, attrs: AttributeSet) : BaseMPVView(cont
         }
     }
 
-    private fun applySeekPreferenceOptions(sharedPreferences: android.content.SharedPreferences) {
-        // Only override mpv's hr-seek when the user opts into fast seeking; otherwise mpv.conf wins.
+    private fun applySeekPreferenceOptions(sharedPreferences: SharedPreferences) {
         if (sharedPreferences.getBoolean("fast_seek_enabled", false))
             mpvSetOptionString("hr-seek", "no")
     }
 
-    private fun applyAudioPassthroughOptions(sharedPreferences: android.content.SharedPreferences) {
+    private fun applyAudioPassthroughOptions(sharedPreferences: SharedPreferences) {
         val passthroughMode = audioPassthroughMode(sharedPreferences)
         if (passthroughMode == AUDIO_PASSTHROUGH_OFF) return
-        // Auto/Manual explicitly own audio-spdif after mpv.conf loads; Off leaves mpv.conf alone.
         val passthroughCodecs = context.audioPassthroughMpvCodecs(sharedPreferences)
         mpvSetOptionString("audio-spdif", passthroughCodecs.joinToString(","))
         if (passthroughCodecs.isNotEmpty()) {
@@ -180,17 +130,18 @@ internal class MPVView(context: Context, attrs: AttributeSet) : BaseMPVView(cont
         }
     }
 
-    private fun applyCorePlaybackOptions(hwdec: String?) {
+    private fun applyCorePlaybackOptions(hwdec: String) {
         mpvSetOptionString("gpu-context", "android")
         mpvSetOptionString("opengl-es", "yes")
-        if (hwdec != null)
-            mpvSetOptionString("hwdec", hwdec)
+        mpvSetOptionString("hwdec", hwdec)
         mpvSetOptionString("hwdec-codecs", MPV_VIEW_HWDEC_CODECS)
         mpvSetOptionString("ao", "audiotrack,opensles")
         mpvSetOptionString("audio-set-media-role", "yes")
-        mpvSetOptionString("tls-verify", "yes")
-        mpvSetOptionString("tls-ca-file", "${this.context.filesDir.path}/cacert.pem")
         mpvSetOptionString("input-default-bindings", "yes")
+        // Play next: only the video files beside this one, never folders or playlists.
+        mpvSetOptionString("directory-mode", "ignore")
+        val films = LocalMedia.VIDEO_EXTENSIONS - LocalMedia.PLAYLIST_EXTENSIONS
+        mpvSetOptionString("video-exts", films.joinToString(","))
         // Never let libmpv draw its legacy seek/progress OSD. The app provides
         // its own timeline UI and routes supported seek inputs through it.
         mpvSetOptionString("osd-on-seek", "no")
@@ -203,36 +154,14 @@ internal class MPVView(context: Context, attrs: AttributeSet) : BaseMPVView(cont
         mpvSetOptionString("demuxer-mkv-subtitle-preroll", "yes")
     }
 
-    private fun applyScreenshotOptions() {
-        val screenshotDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
-        mpvSetOptionString("screenshot-directory", screenshotDir.path)
-    }
-
     override fun postInitOptions() {
-        networkOptionSession.initialize(::getOptionString)
-        applyNetworkSettings()
         decoderState.configuredHwdecCodecs = getOptionString("hwdec-codecs").ifBlank { MPV_VIEW_HWDEC_CODECS }
         val preferences = PreferenceManager.getDefaultSharedPreferences(context)
         decoderState.configuredSoftwareFallback = getOptionString("hwdec-software-fallback").ifBlank { "3" }
         decoderState.configuredHrSeek = getOptionString("hr-seek").ifBlank { "default" }
-        decoderState.configuredVideoAdjustments = VIDEO_FILTER_ADJUSTMENTS.associate { spec ->
-            spec.property to (
-                getOptionString(spec.property)
-                    .toDoubleOrNull()
-                    ?.roundToInt()
-                    ?.coerceIn(VIDEO_ADJUSTMENT_MIN_INT, VIDEO_ADJUSTMENT_MAX_INT)
-                    ?: VIDEO_ADJUSTMENT_DEFAULT_INT
-                )
-        }
         applySeekPreferenceOptions(preferences)
         applyAudioPassthroughOptions(preferences)
         val startupMode = startupPreferredDecoderMode(preferences)
-        if (startupMode != null && startupMode != DECODER_MODE_MPV_CONF) {
-            startupVo(preferences, startupMode)?.let(::setVo)
-            startupHwdec(preferences, startupMode)?.let { mpvSetOptionString("hwdec", it) }
-        } else {
-            syncVoInUse(getOptionString("vo"))
-        }
         applyNativeDecoderFallbackPolicy(startupMode)
         val autoFallbackEnabled = preferences.getBoolean("decoder_auto_fallback", true)
         applySoftwareFallbackCodecSettings(
@@ -240,21 +169,6 @@ internal class MPVView(context: Context, attrs: AttributeSet) : BaseMPVView(cont
             mpeg4Enabled = autoFallbackEnabled && preferences.mpeg4SoftwareFallbackEnabled(),
         )
         mpvSetOptionString("save-position-on-quit", "no")
-        reconcileManagedShaders()
-    }
-
-    internal fun reconcileManagedShaders() {
-        val requestedPaths = UserShaderManager.enabledPaths(context)
-        if (requestedPaths == appliedManagedShaderPaths.toList()) return
-
-        appliedManagedShaderPaths.forEach { path ->
-            mpvCommand(arrayOf("change-list", "glsl-shaders", "remove", path))
-        }
-        appliedManagedShaderPaths.clear()
-        requestedPaths.forEach { path ->
-            mpvCommand(arrayOf("change-list", "glsl-shaders", "append", path))
-            appliedManagedShaderPaths += path
-        }
     }
 
     override fun observeProperties() {
@@ -283,10 +197,7 @@ internal class MPVView(context: Context, attrs: AttributeSet) : BaseMPVView(cont
             Property("eof-reached", MPV_FORMAT_FLAG),
             Property("video-params/aspect", MPV_FORMAT_DOUBLE),
             Property("video-params/rotate", MPV_FORMAT_DOUBLE),
-            Property("video-params/gamma", MPV_FORMAT_STRING),
             Property("video-frame-info/interlaced", MPV_FORMAT_FLAG),
-            Property("video-dec-params/w", MPV_FORMAT_INT64),
-            Property("video-dec-params/h", MPV_FORMAT_INT64),
             Property("playlist-pos", MPV_FORMAT_INT64),
             Property("playlist-count", MPV_FORMAT_INT64),
             Property("current-tracks/video/image", MPV_FORMAT_STRING),
@@ -352,8 +263,7 @@ internal class MPVView(context: Context, attrs: AttributeSet) : BaseMPVView(cont
         const val DECODER_MODE_SW = "sw"
         const val DECODER_MODE_GNEXT = "g_next"
         const val DECODER_MODE_GNEXT_DIRECT = "g_next_direct"
-        const val DECODER_MODE_SHIELD_H10P = "shield_h10p"
-        const val DECODER_MODE_MPV_CONF = "mpv_conf"
+        const val DECODER_MODE_GNEXT_SW = "gnext_sw"
         const val PREF_DOVI_FEL_DECODING = "dovi_fel_decoding"
     }
 }

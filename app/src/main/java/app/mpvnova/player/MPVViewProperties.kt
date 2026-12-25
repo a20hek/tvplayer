@@ -45,9 +45,6 @@ internal var MPVView.secondarySubDelay: Double?
         speed?.let { mpvSetPropertyDouble("secondary-sub-delay", it) }
     }
 
-internal val MPVView.estimatedVfFps: Double?
-    get() = mpvGetPropertyDouble("estimated-vf-fps")
-
 internal fun MPVView.getOptionString(name: String): String {
     return mpvGetPropertyString(name)
         ?: mpvGetPropertyString("options/$name")

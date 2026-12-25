@@ -3,28 +3,16 @@ package app.mpvnova.player
 import android.content.res.Resources
 import android.view.View
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-private const val ORDINAL_TEEN_MIN = 11
-private const val ORDINAL_TEEN_MAX = 13
-private const val ORDINAL_ONE = 1
-private const val ORDINAL_TWO = 2
-private const val ORDINAL_THREE = 3
-private const val ORDINAL_TEN = 10
-private const val ORDINAL_HUNDRED = 100
 private const val CLOCK_MINUTE_MS = 60_000L
-private const val CLOCK_DAY_MS = 86_400_000L
 
 @Suppress("MatchingDeclarationName")
 internal class ClockLabels(val locale: Locale, val timeZone: TimeZone) {
     private val clock = MinuteLabel()
     private val endsAt = MinuteLabel()
-    private val monthFormatter by lazy(LazyThreadSafetyMode.NONE) { formatter("MMMM") }
-    private var dateDay = Long.MIN_VALUE
-    private var dateText = ""
 
     fun timeFormatter(is24Hour: Boolean): SimpleDateFormat =
         formatter(if (is24Hour) "HH:mm" else "h:mm a")
@@ -34,23 +22,11 @@ internal class ClockLabels(val locale: Locale, val timeZone: TimeZone) {
     fun end(format: SimpleDateFormat, millis: Long, resources: Resources): String =
         endsAt.format(format, millis, resources)
 
-    fun date(millis: Long): String {
-        val dayKey = localBucket(millis, CLOCK_DAY_MS)
-        if (dateDay != dayKey) {
-            val calendar = Calendar.getInstance(timeZone).apply { timeInMillis = millis }
-            val day = calendar.get(Calendar.DAY_OF_MONTH)
-            val year = calendar.get(Calendar.YEAR)
-            dateText = "${monthFormatter.format(Date(millis))} $day${ordinalSuffix(day)}, $year"
-            dateDay = dayKey
-        }
-        return dateText
-    }
-
     private fun formatter(pattern: String): SimpleDateFormat =
         SimpleDateFormat(pattern, locale).apply { timeZone = this@ClockLabels.timeZone }
 
     private fun localBucket(millis: Long, size: Long): Long {
-        // Use the offset at this instant, before flooring to a local minute or day.
+        // Use the offset at this instant, before flooring to a local minute.
         val remainder = millis % size + timeZone.getOffset(millis)
         val bucketOffset = if (remainder < 0) (remainder + 1) / size - 1 else remainder / size
         return millis / size + bucketOffset
@@ -82,24 +58,7 @@ internal class ClockLabels(val locale: Locale, val timeZone: TimeZone) {
     }
 }
 
-/**
- * Clock + "Ends at" + stats overlay updates for the time-info panel and
- * the stats text view in the player UI. Both update once per second on
- * the clock heartbeat (driven by [MPVActivity.clockRunnable]); the
- * tick guard inside [updateClockInfo] makes the call effectively free
- * if it gets invoked more than once per second.
- */
-
-internal fun MPVActivity.updateStats(force: Boolean = false) {
-    if (!statsFPS)
-        return
-    if (!force && binding.statsTextView.visibility != View.VISIBLE)
-        return
-    val fps = player.estimatedVfFps ?: return
-    val statsText = getString(R.string.ui_fps, fps)
-    binding.statsTextView.setTextIfChanged(statsText)
-}
-
+/** Clock and "Ends at" labels. Safe to call often: it does nothing until the next second. */
 internal fun MPVActivity.updateClockInfo(force: Boolean = false) {
     val now = System.currentTimeMillis()
     val tick = now / MILLIS_PER_SECOND_LONG
@@ -124,16 +83,12 @@ internal fun MPVActivity.updateClockInfo(force: Boolean = false) {
             clockFormatter = it
             clockFormatterIs24 = is24Hour
         }
-    updateClockDate(labels, now)
     val clockText = labels.now(formatter, now)
     binding.clockTextView.setTextIfChanged(clockText)
     binding.clockTextView.setVisibilityIfChanged(
-        if (playerTitleStyle.clock.visible && clockText.isNotBlank()) View.VISIBLE else View.GONE,
+        if (clockText.isNotBlank()) View.VISIBLE else View.GONE,
     )
     updateEndsAtText(labels, formatter, now)
-    if (appliedPlayerTitleStyle != playerTitleStyle) {
-        applyPlayerTitleStyle()
-    }
 }
 
 private fun MPVActivity.updateEndsAtText(labels: ClockLabels, formatter: SimpleDateFormat, now: Long) {
@@ -147,28 +102,6 @@ private fun MPVActivity.updateEndsAtText(labels: ClockLabels, formatter: SimpleD
     val endsAtText = labels.end(formatter, now + wallClockRemainingMs, resources)
     binding.endsAtTextView.setTextIfChanged(endsAtText)
     binding.endsAtTextView.setVisibilityIfChanged(
-        if (playerTitleStyle.endsAt.visible && endsAtText.isNotBlank()) View.VISIBLE else View.GONE,
+        if (endsAtText.isNotBlank()) View.VISIBLE else View.GONE,
     )
-}
-
-private fun MPVActivity.updateClockDate(labels: ClockLabels, now: Long) {
-    if (!playerTitleStyle.date.visible) {
-        binding.dateTextView.setVisibilityIfChanged(View.GONE)
-        return
-    }
-    val dateText = labels.date(now)
-    binding.dateTextView.setTextIfChanged(dateText)
-    binding.dateTextView.setVisibilityIfChanged(if (dateText.isNotBlank()) View.VISIBLE else View.GONE)
-}
-
-private fun ordinalSuffix(day: Int): String {
-    val hundredRemainder = day % ORDINAL_HUNDRED
-    if (hundredRemainder in ORDINAL_TEEN_MIN..ORDINAL_TEEN_MAX)
-        return "th"
-    return when (day % ORDINAL_TEN) {
-        ORDINAL_ONE -> "st"
-        ORDINAL_TWO -> "nd"
-        ORDINAL_THREE -> "rd"
-        else -> "th"
-    }
 }

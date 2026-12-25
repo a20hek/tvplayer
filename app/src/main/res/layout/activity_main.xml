@@ -38,7 +38,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="38dp"
                 android:adjustViewBounds="true"
-                android:contentDescription="@string/mpv_activity"
+                android:contentDescription="@string/app_name"
                 android:scaleType="fitCenter"
                 app:srcCompat="@drawable/mpv_shell_logo" />
         </LinearLayout>
@@ -148,7 +148,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="32dp"
                 android:adjustViewBounds="true"
-                android:contentDescription="@string/mpv_activity"
+                android:contentDescription="@string/app_name"
                 android:scaleType="fitCenter"
                 app:srcCompat="@drawable/mpv_shell_logo" />
 
