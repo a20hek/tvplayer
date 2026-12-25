@@ -20,10 +20,9 @@ Unmodified anitomy-ng 1.0.10 source (MPL-2.0):
 Application & UI Components
 ---------------------------
 * mpvNova & mpv-android: MIT
-* NoNonsense-FilePicker (is.xyz.filepicker): MPL-2.0
 * JetBrains kotlin-stdlib: Apache-2.0
 * AndroidX libraries: Apache-2.0
-* Google Material Components: Apache-2.0
+* Inter typeface: SIL Open Font License 1.1 (LICENSE.Inter.txt)
 * anitomy-ng 1.0.10: MPL-2.0 (based on Anitomy, anitomy-rs, and Anitopy)
 * Rust standard library, regex, jni-rs, and transitive Rust crates
   (see native/anitomy/Cargo.lock): MIT, Apache-2.0, or Unlicense
@@ -48,5 +47,5 @@ Native Playback Libraries
 
 Third-Party API Attribution
 ---------------------------
-Optional title metadata is provided by The Movie Database (TMDB).
+Optional pictures and descriptions come from The Movie Database (TMDB).
 This product uses the TMDB API but is not endorsed or certified by TMDB.

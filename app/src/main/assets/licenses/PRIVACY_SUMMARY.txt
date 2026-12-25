@@ -6,8 +6,8 @@ collected or sent to whoever made the app.
 When the app goes online
 ------------------------
 Films and playlists are only ever opened from the TV's own storage or a
-USB drive. The app contacts these services, always over HTTPS, and only
-when you ask it to:
+USB drive. Without a key of yours the app never goes online. With one, it
+contacts these services, always over HTTPS:
 
 * OpenSubtitles.com, SubDL and Wyzie
   When you save a key for one of them, or search for subtitles. They
@@ -16,12 +16,15 @@ when you ask it to:
   file to find an exact match, and your login if you sign in.
 
 * The Movie Database (TMDB)
-  When you save a TMDB key, and while title lookup is on. It receives
-  your key, the cleaned title, year, season and episode.
+  When you save a TMDB key, and as long as Posters is set to TMDB.
+  It receives your key and, for each film or show on your drives, the
+  title, year, season and episode numbers. The pictures come from its
+  image server, which receives no key. Answers are kept for a month, so
+  a title isn't asked for every time.
 
 What stays on the TV
 --------------------
 Keys and logins are encrypted with a key held by Android's Keystore.
-Those, the list of recent films and the places you stopped at are left
-out of backups and device transfers. The app never changes, moves or
-deletes your files.
+Those, what you watched, where you stopped and the tracks you chose are
+left out of backups and device transfers. The app never changes, moves
+or deletes your files.

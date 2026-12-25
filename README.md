@@ -8,11 +8,16 @@ It isn't an official mpvNova build.
 
 ## What it does
 
-- Browse folders and play video, `.edl` cuts and local playlists
-- Recent films, resume, watched marks, play next
-- Subtitles beside the video, inside it, or from OpenSubtitles.com, SubDL and Wyzie with your own key
-- Audio and subtitle tracks (remembered per series), delays, subtitle size and position, chapters, speed, aspect ratio
-- HDMI passthrough, and a choice of video decoders with automatic fallbacks
+- A Home screen with what you're watching, your shows and your films, read from the names of the files
+- The next episode by itself, seasons, watched marks, and Hide Spoilers for the episodes you haven't reached
+- Subtitles inside the file, beside it, or from OpenSubtitles.com, SubDL and Wyzie with your own key
+- Subtitle and sound delay, size, language and track, remembered for the whole show
+- Chapters, speed, pictures while you move through a film, and Dolby and DTS sent on to a receiver
+- Posters and descriptions from TMDB with your own key, or frames from the files without one
+- `.edl` cuts and local playlists
+
+Everything is drawn in points of a 1920 × 1080 screen and scaled by the width of the real one, so it takes up the same
+part of every TV, whatever its resolution or text size.
 
 ## What it can and can't reach
 
@@ -28,7 +33,8 @@ You need JDK 21 and the Android SDK (platform 37.2, build tools 37.0.0).
 
 ```sh
 ./gradlew :app:assembleDefaultDebug                          # an APK per ABI in app/build/outputs/apk
-./gradlew :app:testDefaultDebugUnitTest :app:detekt          # tests and lint
+./gradlew :app:testDefaultDebugUnitTest                      # tests
+./gradlew :app:detekt :app:lintDefaultDebug                  # style and Android's own checks
 ./gradlew :app:assembleDefaultRelease                        # minified, no file names in the log
 ```
 
@@ -51,11 +57,12 @@ After changing a version, write it again and look at what changed:
 
 ```sh
 ./gradlew --write-verification-metadata sha256 :app:assembleDefaultDebug :app:assembleDefaultRelease \
-    :app:testDefaultDebugUnitTest :app:detekt
+    :app:testDefaultDebugUnitTest :app:detekt :app:lintDefaultDebug
 ```
 
 ## Licences
 
-The app's own code is under the MIT licence ([LICENSE](LICENSE)), and the file picker under MPL-2.0. The APK also contains
-FFmpeg and other GPL libraries, so as a whole it is under the GPL, version 3 or later ([COPYING.GPLv3](COPYING.GPLv3)).
+The app's own code is under the MIT licence ([LICENSE](LICENSE)), and its typeface, Inter, under the SIL Open Font
+License. The APK also contains FFmpeg and other GPL libraries, so as a whole it is under the GPL, version 3 or later
+([COPYING.GPLv3](COPYING.GPLv3)).
 The full list is in [THIRD_PARTY_LICENSES.txt](app/src/main/assets/licenses/THIRD_PARTY_LICENSES.txt).

@@ -8,7 +8,7 @@ This process is supported on Linux and macOS. Windows (or WSL) will **not** work
 
 mpvNova applies `patches/mpv-dovi-fel-toggle.patch` to its pinned mpv source during dependency download. This makes enhancement-layer decoding default-off while retaining the base layer and in-band Dolby Vision RPU metadata. The patch covers decoder packet filtering and enhancement-stream creation/pairing; disabling only the output enhancement filter is not equivalent. The native CI workflow verifies the patch and that curl remains enabled.
 
-After an mpv revision change, check the patch against that revision and rebuild every shipped ABI. It can be enabled from **Settings > Advanced > Device compatibility > Dolby Vision FEL decoding**.
+After an mpv revision change, check the patch against that revision and rebuild every shipped ABI.
 
 `download.sh` will take care of installing the Android SDK, NDK and downloading the sources.
 
