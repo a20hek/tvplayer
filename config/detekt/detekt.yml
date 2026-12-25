@@ -78,6 +78,8 @@ style:
     active: false
   MagicNumber:
     active: true
+    # Sizes and places on the screen are plain numbers there: points on a canvas of 1920 by 1080.
+    excludes: ['**/ui/**']
     ignoreNumbers:
       - '-1'
       - '0'
