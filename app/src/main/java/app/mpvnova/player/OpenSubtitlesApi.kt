@@ -98,14 +98,6 @@ class OpenSubtitlesClient internal constructor(private val https: HttpsClient) {
         Unit
     }
 
-    fun languages(credentials: OpenSubtitlesCredentials): List<OpenSubtitlesLanguage> = subtitleCall(active) { call ->
-        val data = json(call, credentials, "GET", "infos/languages").getJSONArray("data")
-        (0 until data.length()).map { index ->
-            val entry = data.getJSONObject(index)
-            OpenSubtitlesLanguage(entry.requiredString("language_code"), entry.requiredString("language_name"))
-        }
-    }
-
     fun search(
         credentials: OpenSubtitlesCredentials,
         query: OpenSubtitlesQuery,

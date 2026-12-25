@@ -1,7 +1,6 @@
 package app.mpvnova.player
 
 import android.content.Context
-import androidx.preference.PreferenceManager
 import java.io.File
 
 /** Searches the services the user has switched on, with the keys saved for them. */
@@ -16,15 +15,6 @@ internal class MultiProviderSubtitleService(
         openSubtitles.cancel()
         wyzie.cancel()
         subdl.cancel()
-    }
-
-    fun languages(): List<OpenSubtitlesLanguage> {
-        val osAuth = OpenSubtitlesSettings.takeIf { it.isAvailable(context) }?.credentials(context)
-        if (osAuth != null) {
-            val remote = runCatching { openSubtitles.languages(osAuth) }.getOrNull()
-            if (!remote.isNullOrEmpty()) return remote
-        }
-        return COMMON_SUBTITLE_LANGUAGES
     }
 
     fun search(
@@ -77,9 +67,8 @@ internal class MultiProviderSubtitleService(
     }
 
     private fun resolveImdbIdForQuery(query: OpenSubtitlesQuery): String? {
-        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-        val tmdbEnabled = prefs.getBoolean(TmdbSettings.ENABLED, false)
-        return imdbLookup.resolve(query, if (tmdbEnabled) TmdbSettings.key(context) else "")
+        val isOn = Preferences.of(context).getBoolean(TmdbSettings.ENABLED, true)
+        return imdbLookup.resolve(query, if (isOn) TmdbSettings.key(context) else "")
     }
 
     private fun executeMultiProviderSearch(

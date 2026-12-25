@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="accessibility_selected">Selected</string>
-    <string name="player_time_separator" translatable="false">" / "</string>
-    <string name="player_metadata_separator" translatable="false">&#8226;</string>
-</resources>

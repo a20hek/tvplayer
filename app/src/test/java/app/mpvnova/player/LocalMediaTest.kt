@@ -1,5 +1,6 @@
 package app.mpvnova.player
 
+import app.mpvnova.player.playback.lockdownOptions
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule

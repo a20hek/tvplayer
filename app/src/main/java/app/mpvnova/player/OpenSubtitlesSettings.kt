@@ -1,7 +1,6 @@
 package app.mpvnova.player
 
 import android.content.Context
-import androidx.preference.PreferenceManager
 import org.json.JSONObject
 
 internal object OpenSubtitlesSettings {
@@ -10,15 +9,15 @@ internal object OpenSubtitlesSettings {
     private val secrets = SecretFile("opensubtitles-account")
 
     fun isAvailable(context: Context): Boolean =
-        PreferenceManager.getDefaultSharedPreferences(context).getBoolean(ENABLED, false) &&
+        Preferences.of(context).getBoolean(ENABLED, false) &&
             credentials(context) != null
 
     fun language(context: Context): String =
-        PreferenceManager.getDefaultSharedPreferences(context).getString(LANGUAGE, "en") ?: "en"
+        Preferences.of(context).getString(LANGUAGE, "en") ?: "en"
 
     fun setLanguage(context: Context, value: String) {
         if (OPEN_SUBTITLES_PREFERENCE_LANGUAGE.matches(value))
-            PreferenceManager.getDefaultSharedPreferences(context).edit().putString(LANGUAGE, value).apply()
+            Preferences.of(context).edit().putString(LANGUAGE, value).apply()
     }
 
     fun credentials(context: Context): OpenSubtitlesCredentials? = secrets.read(context)?.let { state ->
@@ -48,7 +47,7 @@ internal object OpenSubtitlesSettings {
     }
 
     fun clear(context: Context) {
-        PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(ENABLED, false).apply()
+        Preferences.of(context).edit().putBoolean(ENABLED, false).apply()
         secrets.clear(context)
     }
 }

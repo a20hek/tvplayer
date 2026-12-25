@@ -1,6 +1,0 @@
-<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto">
-
-    <Preference android:key="video_deinterlace" android:summary="@string/pref_video_deinterlace_summary" android:title="@string/pref_video_deinterlace_title" app:iconSpaceReserved="false" />
-    <SwitchPreferenceCompat android:defaultValue="false" android:key="video_fastdecode" android:summary="@string/pref_video_fastdecode_summary" android:title="@string/pref_video_fastdecode_title" app:iconSpaceReserved="false" />
-</PreferenceScreen>
