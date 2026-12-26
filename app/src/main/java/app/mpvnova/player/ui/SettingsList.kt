@@ -243,7 +243,7 @@ internal class SettingsList(private val browser: Browser, private val changed: (
 
     private fun signIn() {
         val key = OpenSubtitlesSettings.credentials(context)?.apiKey ?: return
-        val who = Question("OpenSubtitles User Name", "Signing in allows more downloads a day.", Icon.INFO)
+        val who = Question("OpenSubtitles User Name", "Signing in allows more downloads a day.")
         TextEntry(stage, who) { name, next ->
             next(null)
             val question = Question("OpenSubtitles Password", "It is sent once and not kept.", hidden = true)

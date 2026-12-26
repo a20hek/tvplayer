@@ -1,8 +1,7 @@
 package app.mpvnova.player.ui
 
 import android.widget.FrameLayout
-import android.widget.LinearLayout
-import java.util.concurrent.Executors
+import kotlin.concurrent.thread
 
 /** Shows text files from the app's assets, one after the other. Up and Down scroll. */
 internal class Reader(private val stage: Stage, files: List<String>) : Layer {
@@ -11,12 +10,10 @@ internal class Reader(private val stage: Stage, files: List<String>) : Layer {
     private val column = Column(context)
 
     init {
-        // A paragraph for each piece keeps every text view small enough to draw.
         screen.place(column, left = 360, top = 90, width = 1200)
         stage.addView(screen, FrameLayout.LayoutParams(FILL, FILL))
         stage.open(this)
-        val reader = Executors.newSingleThreadExecutor()
-        reader.execute {
+        thread(name = "reader", isDaemon = true) {
             val pieces = files.flatMap { name ->
                 context.assets.open("licenses/$name").bufferedReader().use { it.readText() }
                     .split("\n\n").chunked(PARAGRAPHS).map { it.joinToString("\n\n") }
@@ -32,7 +29,6 @@ internal class Reader(private val stage: Stage, files: List<String>) : Layer {
                 }
             }
         }
-        reader.shutdown()
     }
 
     override fun focus(on: Boolean) = Unit
@@ -55,6 +51,7 @@ internal class Reader(private val stage: Stage, files: List<String>) : Layer {
     }
 
     private companion object {
+        /** So many share a text view, which keeps each one small enough to draw. */
         const val PARAGRAPHS = 8
         const val STEP = 220
     }

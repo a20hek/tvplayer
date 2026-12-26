@@ -55,8 +55,7 @@ internal class UpNext(stage: Stage) : LinearLayout(stage.context) {
             Pictures.episode(title, video, found, revealed = true)
         }) { art.bitmap = it }
         visibility = View.VISIBLE
-        animate().alpha(1f).translationX(0f).setInterpolator(Spring.POP).setDuration(Spring.GLIDE_MS)
-            .withEndAction(null).start()
+        animate().alpha(1f).translationX(0f).setInterpolator(Spring.POP).setDuration(Spring.GLIDE_MS).start()
     }
 
     fun hide() {

@@ -2,7 +2,6 @@ package app.mpvnova.player.ui
 
 import android.view.Gravity
 import android.view.View
-import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 
@@ -24,7 +23,6 @@ internal class Toast(private val stage: Stage, icon: Icon, text: String) {
         stage.photograph()
         view.background = Glass(view, stage.backdrop, GlassKind.THICK, stage.uf(HEIGHT))
         stage.place(view, top = TOP, height = HEIGHT)
-        (view.layoutParams as FrameLayout.LayoutParams).gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
         view.translationY = -stage.uf(AWAY)
         view.animate().translationY(0f).setInterpolator(Spring.POP).setDuration(Spring.GLIDE_MS).start()
         view.postDelayed(::leave, SHOWN_MS)

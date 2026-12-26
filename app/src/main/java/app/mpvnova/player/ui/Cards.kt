@@ -20,7 +20,6 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.TextView
 import app.mpvnova.player.library.Finish
 import kotlin.math.max
 
@@ -28,7 +27,7 @@ private const val OPAQUE = 255
 
 /** A picture that fills its rounded frame, with the light that falls on the highlighted one. */
 @SuppressLint("ViewConstructor")
-internal class ArtView(context: Context, private val radius: Float) : View(context), Lit {
+internal class ArtView(context: Context, private val radius: Float) : View(context) {
     private val picture = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val foot = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -54,7 +53,7 @@ internal class ArtView(context: Context, private val radius: Float) : View(conte
             invalidate()
         }
 
-    override var lit = false
+    var lit = false
         set(value) {
             if (field == value) return
             field = value
@@ -126,9 +125,6 @@ internal open class Card(context: Context, private val width: Number, private va
     FrameLayout(context), Lit {
     val art = ArtView(context, uf(corner))
 
-    /** What the card stands for, for whoever handles OK. */
-    var subject: Any? = null
-
     override var lit = false
         set(value) {
             if (field == value) return
@@ -162,14 +158,13 @@ internal open class Card(context: Context, private val width: Number, private va
 }
 
 /** The play sign, how far in, and how long: the line at the foot of a card. */
-@SuppressLint("ViewConstructor")
-internal class PlayLine(context: Context, size: Number) : LinearLayout(context) {
+internal class PlayLine(context: Context) : LinearLayout(context) {
     private val bar = ProgressPill(context)
-    private val words = context.label(size, Weight.SEMIBOLD, Ink.white(0.88), tracking = -0.005)
+    private val words = context.label(20, Weight.SEMIBOLD, Ink.white(0.88), tracking = -0.005)
 
     init {
         gravity = Gravity.CENTER_VERTICAL
-        val sign = u(size.toFloat() * 0.85f)
+        val sign = u(17)
         addView(ImageView(context).apply { setImageDrawable(IconDrawable(Icon.PLAY, sign)) }, LayoutParams(sign, sign))
         addView(bar, LayoutParams(u(38), u(6)).apply { marginStart = u(10) })
         addView(words, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = u(10) })
@@ -186,12 +181,12 @@ internal class PlayLine(context: Context, size: Number) : LinearLayout(context) 
 @SuppressLint("ViewConstructor")
 internal class WideCard(context: Context, width: Number = 320, height: Number = 180) :
     Card(context, width, height, 20) {
-    private val name = context.label(25, Weight.BOLD, tracking = -0.02).apply { shadow(9, 0.7) }
+    private val name = context.label(25, Weight.BOLD, tracking = -0.02).shadow(9, 0.7)
     private val logo = ImageView(context).apply {
         scaleType = ImageView.ScaleType.FIT_START
         adjustViewBounds = true
     }
-    private val line = PlayLine(context, 20)
+    private val line = PlayLine(context)
     private val caption = context.label(22, Weight.SEMIBOLD, Ink.white(0.70))
 
     init {
@@ -211,12 +206,11 @@ internal class WideCard(context: Context, width: Number = 320, height: Number = 
     fun logo(bitmap: Bitmap?) {
         logo.setImageBitmap(bitmap)
         logo.visibility = if (bitmap == null) View.GONE else View.VISIBLE
-        name.visibility = if (bitmap == null && name.text.isNotEmpty()) View.VISIBLE else View.GONE
+        name.visibility = if (bitmap == null) View.VISIBLE else View.GONE
     }
 
     fun line(text: String, fraction: Float) = line.show(text, fraction)
 
-    /** Words under the card, as wide as the card. */
     fun caption(text: String) { caption.say(text); contentDescription = text }
 
     override fun onLit(on: Boolean) = caption.setTextColor(if (on) Color.WHITE else Ink.white(0.70))
@@ -226,7 +220,7 @@ internal class WideCard(context: Context, width: Number = 320, height: Number = 
 @SuppressLint("ViewConstructor")
 internal class PosterCard(context: Context, width: Number = 260, height: Number = 390, corner: Number = 20) :
     Card(context, width, height, corner) {
-    private val name: TextView = context.label(
+    private val name = context.label(
         if (width.toInt() < SMALL) 23 else 29, Weight.BOLD, leading = 1.1, tracking = -0.022, lines = 3,
     ).apply {
         gravity = Gravity.CENTER
@@ -245,24 +239,22 @@ internal class PosterCard(context: Context, width: Number = 260, height: Number 
     /** A real poster already says its name. */
     fun poster(isPoster: Boolean) {
         name.visibility = if (isPoster) View.GONE else View.VISIBLE
-        art.footHeight = if (isPoster) 0 else (u(218))
+        art.footHeight = if (isPoster) 0 else u(218)
     }
 
     private companion object { const val SMALL = 240 }
 }
 
 /** An episode on the title page: its frame, then its number, name and what happens. */
-@SuppressLint("ViewConstructor")
 internal class EpisodeCard(context: Context) : Card(context, WIDTH, HEIGHT, 24) {
     private val number = context.label(18, Weight.BOLD, Ink.white(0.62), tracking = 0.03)
     private val name = context.label(27, Weight.BOLD, leading = 1.26, tracking = -0.02)
     private val about = context.label(20.5, color = Ink.white(0.74), leading = 1.34, lines = 2)
-    private val line = PlayLine(context, 20)
+    private val line = PlayLine(context)
     private val seen = ImageView(context).apply {
         scaleType = ImageView.ScaleType.CENTER
         setImageDrawable(IconDrawable(Icon.CHECK, u(24)))
         background = roundRect(Ink.black(0.44), uf(20))
-        visibility = View.GONE
     }
 
     init {

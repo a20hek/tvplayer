@@ -7,7 +7,6 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.View
-import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import app.mpvnova.player.COMMON_SUBTITLE_LANGUAGES
@@ -63,7 +62,6 @@ internal class FindPage(
         addView(haze, LayoutParams(FILL, FILL))
         addView(View(context).apply { setBackgroundColor(Ink.black(0.62)) }, LayoutParams(FILL, FILL))
         place(context.label(58, Weight.BOLD, tracking = -0.034).apply { text = "Find Subtitles" }, top = 62)
-            .let { (it.layoutParams as FrameLayout.LayoutParams).gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL }
         shot.elevation = uf(40)
         shot.outlineProvider = RoundOutline(uf(32))
         place(shot, left = 124, top = 236, width = 800, height = 450)
@@ -180,7 +178,7 @@ internal class FindPage(
     }
 
     private fun askName() {
-        val question = Question("Search By Name", "Type the name as the subtitle services would know it.", Icon.SEARCH)
+        val question = Question("Search By Name", "Type the name as the subtitle services would know it.")
         TextEntry(stage, question) { text, answer ->
             answer(null)
             name = text

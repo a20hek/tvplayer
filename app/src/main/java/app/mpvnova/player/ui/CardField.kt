@@ -37,12 +37,8 @@ internal class CardField<T : Any>(
     val current: T? get() = items.getOrNull(selected)
     val currentCard: Card? get() = shown[selected]
 
-    init {
-        clipChildren = false
-        clipToPadding = false
-    }
+    init { clipChildren = false }
 
-    /** Shows [items], keeping the highlight on [select]. */
     fun show(items: List<T>, select: Int = selected) {
         this.items = items
         selected = select.coerceIn(0, maxOf(0, items.lastIndex))
@@ -78,10 +74,10 @@ internal class CardField<T : Any>(
         return true
     }
 
-    fun select(index: Int, animated: Boolean = true) {
+    fun select(index: Int) {
         currentCard?.light(false)
         selected = index.coerceIn(0, maxOf(0, items.lastIndex))
-        arrange(animated)
+        arrange(animated = true)
     }
 
     private fun arrange(animated: Boolean) {

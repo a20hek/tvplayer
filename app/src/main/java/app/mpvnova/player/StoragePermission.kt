@@ -11,14 +11,13 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
-import app.mpvnova.player.ui.StorageAccess
 
 /** Asks Android for the right to read the drives. Must be made before the activity starts. */
-internal class StoragePermission(private val activity: ComponentActivity, onAnswer: () -> Unit) : StorageAccess {
+internal class StoragePermission(private val activity: ComponentActivity, onAnswer: () -> Unit) {
     private val question =
         activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { onAnswer() }
 
-    override val granted: Boolean
+    val granted: Boolean
         get() = when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager() -> true
             // Up to Android 12 the older permission opens videos and the subtitles beside them as well.
@@ -28,7 +27,7 @@ internal class StoragePermission(private val activity: ComponentActivity, onAnsw
             else -> false
         }
 
-    override fun ask() {
+    fun ask() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return askOldWay()
         val app = Uri.fromParts("package", activity.packageName, null)
         val opened = open(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, app)) ||

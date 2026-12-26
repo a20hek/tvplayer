@@ -21,12 +21,10 @@ internal class Entry(
 /** Where a menu hangs, in canvas points. [Corner.right] and [Corner.bottom] count from the right and the bottom. */
 internal class Corner(val left: Int? = null, val top: Int? = null, val right: Int? = null, val bottom: Int? = null)
 
-/** A sheet of glass with choices. */
 internal class Menu(
     private val stage: Stage,
     private val entries: List<Entry>,
     private val corner: Corner,
-    private val closed: () -> Unit = {},
 ) : Layer {
     private val column = Column(stage.context)
     private val sheet = FrameLayout(stage.context)
@@ -41,7 +39,6 @@ internal class Menu(
         stage.photograph()
         lines.forEach(column::addView)
         val clip = FrameLayout(stage.context).apply {
-            clipToPadding = false
             addView(column, FrameLayout.LayoutParams(FILL, FrameLayout.LayoutParams.WRAP_CONTENT))
         }
         column.setPadding(stage.u(PADDING), stage.u(PADDING), stage.u(PADDING), stage.u(PADDING))
@@ -63,12 +60,11 @@ internal class Menu(
         when (key) {
             Key.UP -> step(-1)
             Key.DOWN -> step(1)
-            Key.LEFT, Key.RIGHT -> entry.adjust?.let {
-                it(if (key == Key.LEFT) -1 else 1)
-                refresh()
+            Key.LEFT, Key.RIGHT -> entry.adjust?.let { adjust ->
+                adjust(if (key == Key.LEFT) -1 else 1)
+                entry.value?.let { (lines[selected] as ListItem).value(it()) }
             }
             Key.OK, Key.PLAY -> entry.act?.let {
-                (lines[selected] as? ListItem)?.press()
                 leave()
                 it()
             }
@@ -101,31 +97,23 @@ internal class Menu(
         }
     }
 
-    private fun refresh() = entries.forEachIndexed { index, entry ->
-        entry.value?.let { (lines[index] as ListItem).value(it(), entry.adjust != null) }
-    }
-
-    private fun lineFor(entry: Entry): View {
-        val context = stage.context
-        val view = when {
-            entry.selectable -> itemFor(entry)
-            entry.title.isEmpty() -> View(context).apply { setBackgroundColor(Ink.white(0.10)) }
-            else -> context.label(HEADING, Weight.SEMIBOLD, Ink.white(0.55)).apply { text = entry.title }
+    private fun lineFor(entry: Entry): View = when {
+        entry.selectable -> itemFor(entry)
+        entry.title.isEmpty() -> View(stage.context).apply {
+            setBackgroundColor(Ink.white(0.10))
+            layoutParams = across(RULE_GAP, RULE_GAP, RULE_SIDE, RULE_SIDE).apply { height = u(2) }
         }
-        val rule = !entry.selectable && entry.title.isEmpty()
-        view.layoutParams = LinearLayout.LayoutParams(FILL, stage.u(if (rule) 2 else heightOf(entry))).apply {
-            val side = if (rule) RULE_SIDE else 0
-            val gap = if (rule) RULE_GAP else 0
-            setMargins(stage.u(side), stage.u(gap), stage.u(side), stage.u(gap))
+        else -> stage.context.label(HEADING, Weight.SEMIBOLD, Ink.white(0.55)).apply {
+            text = entry.title
+            setPadding(u(24), u(12), u(24), 0)
+            layoutParams = LinearLayout.LayoutParams(FILL, u(HEADING_HEIGHT))
         }
-        if (!entry.selectable && !rule) view.setPadding(stage.u(24), stage.u(12), stage.u(24), 0)
-        return view
     }
 
     private fun itemFor(entry: Entry): ListItem {
         val icon = entry.icon ?: if (entry.chosen) Icon.CHECK else null
         return ListItem(stage.context, icon, entry.title, ListItem.Style.MENU).apply {
-            entry.value?.let { value(it(), entry.adjust != null) }
+            entry.value?.let { value(it()) }
             if (entry.more) sign(Icon.RIGHT)
         }
     }
@@ -149,7 +137,6 @@ internal class Menu(
 
     private fun leave() {
         stage.close(this)
-        closed()
         sheet.animate().alpha(0f).scaleX(LEAVING).scaleY(LEAVING).setDuration(LEAVE_MS)
             .withEndAction { stage.removeView(sheet) }.start()
     }

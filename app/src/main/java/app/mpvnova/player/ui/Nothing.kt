@@ -7,12 +7,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import app.mpvnova.player.library.Library
 
-/** Whether the app may read the drives, and the question to Android about it. */
-internal interface StorageAccess {
-    val granted: Boolean
-    fun ask()
-}
-
 /** What Home says while there is nothing to watch: why, and what to do about it. */
 @SuppressLint("ViewConstructor")
 internal class Nothing(private val browser: Browser) : LinearLayout(browser.stage.context) {
@@ -29,7 +23,6 @@ internal class Nothing(private val browser: Browser) : LinearLayout(browser.stag
         orientation = VERTICAL
         gravity = Gravity.CENTER
         clipChildren = false
-        visibility = View.GONE
         val wrap = LayoutParams.WRAP_CONTENT
         addView(sign, LayoutParams(u(SIGN), u(SIGN)))
         addView(name, LayoutParams(wrap, wrap).apply { topMargin = u(30) })

@@ -4,10 +4,10 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.graphics.Color
+import android.os.Build
 import android.text.InputFilter
 import android.text.InputType
 import android.util.TypedValue
-import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
@@ -16,8 +16,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 
-/** What to ask for with a [TextEntry]. */
-internal class Question(val title: String, val help: String, val icon: Icon = Icon.KEY, val hidden: Boolean = false)
+internal class Question(val title: String, val help: String, val hidden: Boolean = false)
 
 /**
  * Asks for a key, a name or a password. [submit] gets the text and answers through its second argument:
@@ -33,7 +32,6 @@ internal class TextEntry(
     private val screen = FrameLayout(context).apply { setBackgroundColor(Ink.black(0.62)) }
     private val status = context.label(25, color = Ink.white(0.62), leading = 1.4, lines = 3)
     private val field = EditText(context).apply {
-        typeface = Weight.MEDIUM.typeface(context)
         setTextSize(TypedValue.COMPLEX_UNIT_PX, uf(32))
         setTextColor(Ink.BLACK)
         background = roundRect(Color.WHITE, uf(20))
@@ -47,7 +45,7 @@ internal class TextEntry(
         @SuppressLint("InlinedApi")
         imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI or
             EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
-        importantForAutofill()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
         setOnEditorActionListener { _, _, _ -> send(); true }
     }
     private var busy = false
@@ -60,15 +58,13 @@ internal class TextEntry(
             background = Glass(this, stage.backdrop, GlassKind.THICK, uf(44))
             setPadding(u(48), u(44), u(48), u(44))
         }
-        val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
         val name = context.label(40, Weight.BOLD, tracking = -0.03).apply { text = question.title }
-        sheet.addView(name, LinearLayout.LayoutParams(FILL, wrap))
+        sheet.addView(name)
         status.text = question.help
         sheet.addView(status, status.across(top = 10))
         sheet.addView(field, LinearLayout.LayoutParams(FILL, context.u(84)).apply { topMargin = context.u(28) })
         // Above the middle, where the keyboard doesn't cover it.
         screen.place(sheet, top = 110, width = 1000)
-        (sheet.layoutParams as FrameLayout.LayoutParams).gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
         screen.alpha = 0f
         stage.addView(screen, FrameLayout.LayoutParams(FILL, FILL))
         screen.animate().alpha(1f).setDuration(Spring.FADE_MS).start()
@@ -112,12 +108,6 @@ internal class TextEntry(
         window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         stage.close(this)
         stage.removeView(screen)
-    }
-
-    private fun EditText.importantForAutofill() {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
-        }
     }
 
     private companion object { const val MAX_LENGTH = 512 }

@@ -3,6 +3,7 @@ package app.mpvnova.player.ui
 import android.content.Context
 import app.mpvnova.player.Preferences
 import app.mpvnova.player.Progress
+import app.mpvnova.player.StoragePermission
 import app.mpvnova.player.WatchHistory
 import app.mpvnova.player.library.Library
 import app.mpvnova.player.library.Shelf
@@ -15,7 +16,7 @@ internal const val PREF_HIDE_SPOILERS = "hide_spoilers"
 /** The pages outside the player, and the way from one to the next. */
 internal class Browser(
     val stage: Stage,
-    val access: StorageAccess,
+    val access: StoragePermission,
     private val start: (video: Video, fromStart: Boolean) -> Unit,
     private val leave: () -> Unit,
 ) {

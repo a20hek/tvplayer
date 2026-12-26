@@ -35,11 +35,8 @@ internal class Sidebar(
             addView(time)
         }
         sheet.place(header, left = 28, right = 28, top = 26, height = 40)
-        val list = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            clipChildren = false
-            lines.forEach { addView(it, LinearLayout.LayoutParams(FILL, u(74)).apply { bottomMargin = u(6) }) }
-        }
+        val list = Column(context)
+        lines.forEach { list.addView(it, it.across(bottom = 6)) }
         sheet.clipChildren = false
         sheet.place(list, left = 14, right = 14, top = 118)
         sheet.background = Glass(sheet, stage.backdrop, GlassKind.THICK, stage.uf(44))
@@ -60,8 +57,7 @@ internal class Sidebar(
         dim.animate().alpha(DIM).setDuration(DIM_MS).start()
         sheet.visibility = View.VISIBLE
         sheet.translationX = -stage.uf(AWAY)
-        sheet.animate().alpha(1f).translationX(0f).setInterpolator(Spring.POP).setDuration(Spring.POP_MS)
-            .withEndAction(null).start()
+        sheet.animate().alpha(1f).translationX(0f).setInterpolator(Spring.POP).setDuration(Spring.POP_MS).start()
         stage.open(this)
     }
 
@@ -70,7 +66,6 @@ internal class Sidebar(
             Key.UP -> select(selected - 1)
             Key.DOWN -> select(selected + 1)
             Key.OK, Key.PLAY -> {
-                lines[selected].press()
                 close()
                 go(pages[selected])
             }

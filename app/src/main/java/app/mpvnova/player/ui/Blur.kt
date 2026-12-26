@@ -10,8 +10,8 @@ private const val CHANNEL = 0xFF
 
 /** Three box blurs, which together look like a Gaussian. Meant for pictures a few hundred pixels wide. */
 internal fun Bitmap.blurred(radius: Int, saturation: Float): Bitmap {
-    var from = IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }
-    var to = IntArray(from.size)
+    val from = IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }
+    val to = IntArray(from.size)
     repeat(PASSES) {
         // Each call also turns the picture on its side, so two of them blur both ways.
         blurAndTurn(from, to, width, height, radius)

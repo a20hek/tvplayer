@@ -44,18 +44,16 @@ internal const val FILL = ViewGroup.LayoutParams.MATCH_PARENT
 internal fun View.across(top: Number = 0, bottom: Number = 0, start: Number = 0, end: Number = 0) =
     LinearLayout.LayoutParams(FILL, WRAP).apply { setMargins(u(start), u(top), u(end), u(bottom)) }
 
-/** Puts [view] at a canvas position. Leave out a size to let the view decide it. */
-internal fun <T : View> FrameLayout.place(
-    view: T,
+/** Puts [view] at a canvas position. A size left out is the view's own, or all the room between two given edges. */
+internal fun FrameLayout.place(
+    view: View,
     left: Number? = null,
     top: Number? = null,
     right: Number? = null,
     bottom: Number? = null,
     width: Number? = null,
     height: Number? = null,
-): T {
-    val fillsWidth = left != null && right != null && width == null
-    val fillsHeight = top != null && bottom != null && height == null
+) {
     val horizontal = when {
         left != null -> Gravity.START
         right != null -> Gravity.END
@@ -67,17 +65,13 @@ internal fun <T : View> FrameLayout.place(
         else -> Gravity.CENTER_VERTICAL
     }
     val params = FrameLayout.LayoutParams(
-        width?.let(::u) ?: if (fillsWidth) FILL else WRAP,
-        height?.let(::u) ?: if (fillsHeight) FILL else WRAP,
+        width?.let(::u) ?: if (left != null && right != null) FILL else WRAP,
+        height?.let(::u) ?: if (top != null && bottom != null) FILL else WRAP,
         horizontal or vertical,
     )
     params.setMargins(u(left ?: 0), u(top ?: 0), u(right ?: 0), u(bottom ?: 0))
     addView(view, params)
-    return view
 }
 
 /** A plain container whose children may be larger than it, as a scrolled page is. */
-internal fun Context.layer(): FrameLayout = FrameLayout(this).apply {
-    clipChildren = false
-    clipToPadding = false
-}
+internal fun Context.layer(): FrameLayout = FrameLayout(this).apply { clipChildren = false }

@@ -1,16 +1,13 @@
 package app.mpvnova.player.ui
 
 import android.graphics.Canvas
-import android.graphics.ColorFilter
 import android.graphics.Paint
-import android.graphics.PixelFormat
 import android.graphics.RectF
-import android.graphics.drawable.Drawable
 import android.view.animation.Animation
 import android.view.animation.LinearInterpolator
 import android.view.animation.RotateAnimation
 
-internal class Spinner(stroke: Float, private val color: Int = Ink.BLACK) : Drawable() {
+internal class Spinner(stroke: Float, private val color: Int = Ink.BLACK) : Painted() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = stroke
@@ -27,12 +24,6 @@ internal class Spinner(stroke: Float, private val color: Int = Ink.BLACK) : Draw
         paint.alpha = FULL
         canvas.drawArc(circle, -QUARTER, QUARTER, false, paint)
     }
-
-    override fun setAlpha(alpha: Int) = Unit
-    override fun setColorFilter(filter: ColorFilter?) = Unit
-
-    @Deprecated("Deprecated in Java")
-    override fun getOpacity() = PixelFormat.TRANSLUCENT
 
     companion object {
         private const val FAINT = 41

@@ -14,7 +14,7 @@ private const val LINE = 2f
 private const val ICON_BOX = 24f
 
 private class Part(data: String, val stroke: Float) {
-    val path: Path = checkNotNull(PathParser.createPathFromPathData(data))
+    val path: Path = PathParser.createPathFromPathData(data)
 }
 
 private fun line(data: String, stroke: Float = LINE) = Part(data, stroke)
@@ -37,7 +37,6 @@ internal enum class Icon(private vararg val parts: Part) {
         line("M12 2.8v2.7M12 18.5v2.7M2.8 12h2.7M18.5 12h2.7M5.5 5.5l1.9 1.9M16.6 16.6l1.9 1.9M18.5 5.5l-1.9 1.9M7.4 16.6l-1.9 1.9"),
     ),
     PLAY(solid("M6.5 4.3c0 -1 1.1 -1.6 2 -1.1l12 7.7c0.8 0.5 0.8 1.7 0 2.2l-12 7.7c-0.9 0.5 -2 -0.1 -2 -1.1z")),
-    PAUSE(box(6.0, 4.0, 4.2, 16.0, 1.3, FILLED), box(13.8, 4.0, 4.2, 16.0, 1.3, FILLED)),
     CHECK(line("M5 12.8l4.7 4.7L19.3 7", 2.6f)),
     INFO(ring(12.0, 12.0, 9.0), line("M12 11v5.3M9.9 16.3h4.2M10.6 11H12"), ring(12.0, 7.6, 1.1, FILLED)),
     RIGHT(line("M9 5l7 7l-7 7", 2.8f)),
@@ -69,6 +68,15 @@ internal enum class Icon(private vararg val parts: Part) {
         paint.strokeWidth = part.stroke
         canvas.drawPath(part.path, paint)
     }
+}
+
+/** A drawing that always looks the same, whatever alpha or filter it is given. */
+internal abstract class Painted : Drawable() {
+    override fun setAlpha(alpha: Int) = Unit
+    override fun setColorFilter(filter: ColorFilter?) = Unit
+
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
 internal class IconDrawable(private val icon: Icon, private val size: Int, color: Int = Color.WHITE) : Drawable() {

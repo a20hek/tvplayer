@@ -4,16 +4,13 @@ import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.ColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.Shader
-import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.Looper
 import android.view.View
@@ -76,7 +73,7 @@ internal class Glass(
     private val backdrop: Backdrop,
     private val kind: GlassKind,
     private val radius: Float,
-) : Drawable() {
+) : Painted() {
     private val picture = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val tint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -103,7 +100,7 @@ internal class Glass(
     }
 
     override fun draw(canvas: Canvas) {
-        val corner = corner(shape)
+        val corner = corner()
         val behind = if (kind == GlassKind.THICK) backdrop.thick else backdrop.clear
         if (behind == null) {
             tint.shader?.let { tint.shader = null; tint.color = kind.alone }
@@ -124,7 +121,6 @@ internal class Glass(
             source = behind
             shader = BitmapShader(behind, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
         }
-        picture.shader = shader
         bend(behind, 0f)
         canvas.drawRoundRect(shape, corner, corner, picture)
         val bezel = min(host.uf(kind.bezel), shape.height() / 3)
@@ -161,19 +157,13 @@ internal class Glass(
         picture.shader = shader
     }
 
-    private fun corner(of: RectF) = min(radius, min(of.width(), of.height()) / 2)
+    private fun corner() = min(radius, min(shape.width(), shape.height()) / 2)
 
     override fun getOutline(outline: Outline) {
-        outline.setRoundRect(bounds, corner(shape))
+        outline.setRoundRect(bounds, corner())
         // Keeps Android from drawing the shadow under the glass itself.
         outline.alpha = 1f
     }
-
-    override fun setAlpha(alpha: Int) = Unit
-    override fun setColorFilter(filter: ColorFilter?) = Unit
-
-    @Deprecated("Deprecated in Java")
-    override fun getOpacity() = PixelFormat.TRANSLUCENT
 
     private companion object {
         const val RINGS = 6

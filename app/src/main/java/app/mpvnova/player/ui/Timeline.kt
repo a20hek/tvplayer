@@ -1,7 +1,6 @@
 package app.mpvnova.player.ui
 
 import android.animation.ValueAnimator
-import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -14,7 +13,6 @@ import android.graphics.Shader
 import android.view.View
 
 /** How far the video is, with the time below the playhead. It grows while the playhead is being moved. */
-@SuppressLint("ViewConstructor")
 internal class Timeline(context: Context) : View(context) {
     private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Ink.white(0.24) }
     private val light =

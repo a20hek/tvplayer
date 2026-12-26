@@ -63,12 +63,6 @@ internal class Column(context: Context) : LinearLayout(context) {
         super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
 }
 
-/** White when lit, otherwise [resting]. Also the shape of the shadow. */
-private class Fill(private val resting: Drawable?, radius: Float) {
-    val bright = roundRect(Color.WHITE, radius)
-    fun of(lit: Boolean): Drawable? = if (lit) bright else resting
-}
-
 /** A glass capsule with a label, or a circle with only an icon. */
 @SuppressLint("ViewConstructor")
 internal class GlassButton(
@@ -84,7 +78,10 @@ internal class GlassButton(
     private val image = picture?.let { ImageView(context).apply { setImageDrawable(it) } }
     private val text: TextView? = title.ifEmpty { null }
         ?.let { context.label(PILL_TEXT, Weight.SEMIBOLD).apply { text = it } }
-    private val fill = Fill(Glass(this, backdrop, kind, uf(PILL)), uf(PILL))
+
+    // The background is also the shape of the shadow.
+    private val glass = Glass(this, backdrop, kind, uf(PILL))
+    private val bright = roundRect(Color.WHITE, uf(PILL))
 
     /** Kept a little brighter while its panel is open. */
     var chosen = false
@@ -97,7 +94,7 @@ internal class GlassButton(
         set(value) {
             if (field == value) return
             field = value
-            background = fill.of(value)
+            background = if (value) bright else glass
             val ink = if (value) Ink.BLACK else Color.WHITE
             picture?.tint(ink)
             text?.setTextColor(ink)
@@ -107,7 +104,7 @@ internal class GlassButton(
 
     init {
         gravity = Gravity.CENTER
-        background = fill.of(false)
+        background = glass
         contentDescription = description
         val space = if (title.isEmpty()) 0 else u(PILL_SPACE)
         setPadding(space, 0, space, 0)
@@ -140,7 +137,6 @@ internal class GlassButton(
     }
 }
 
-/** A line of the sidebar, of the library's list, or of a glass menu. */
 @SuppressLint("ViewConstructor")
 internal class ListItem(
     context: Context,
@@ -148,14 +144,14 @@ internal class ListItem(
     title: String,
     private val style: Style = Style.SIDEBAR,
 ) : LinearLayout(context), Lit {
-    enum class Style(val height: Int, val text: Int, val icon: Int, val space: Int, val gap: Int, val corner: Int) {
-        SIDEBAR(74, 27, 30, 24, 20, 37),
-        LIBRARY(72, 27, 30, 24, 20, 36),
-        MENU(68, 27, 26, 24, 16, 26),
+    enum class Style(val height: Int, val icon: Int, val gap: Int, val corner: Int) {
+        SIDEBAR(74, 30, 20, 37),
+        LIBRARY(72, 30, 20, 36),
+        MENU(68, 26, 16, 26),
     }
 
     private val picture = icon?.let { IconDrawable(it, u(style.icon)) }
-    private val name = context.label(style.text, color = Ink.white(0.92)).apply { text = title }
+    private val name = context.label(TEXT).apply { text = title }
     private val extras = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
     private val bright = roundRect(Color.WHITE, uf(style.corner))
     private val marked = roundRect(Ink.white(0.14), uf(style.corner))
@@ -177,23 +173,22 @@ internal class ListItem(
     init {
         gravity = Gravity.CENTER_VERTICAL
         contentDescription = title
-        setPadding(u(style.space), 0, u(style.space), 0)
-        if (picture != null || style == Style.MENU) {
-            addView(ImageView(context).apply { setImageDrawable(picture) }, LayoutParams(u(style.icon), u(style.icon)))
-        }
+        setPadding(u(24), 0, u(24), 0)
+        addView(ImageView(context).apply { setImageDrawable(picture) }, LayoutParams(u(style.icon), u(style.icon)))
         addView(name, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = u(style.gap) })
         addView(extras)
         paint()
     }
 
-    /** The value on the right, between a minus and a plus when Left and Right change it. */
-    fun value(text: String, adjustable: Boolean) {
-        val shown = value ?: context.label(style.text).steadyDigits().also {
-            if (adjustable) sign(Icon.MINUS)
+    /** The value on the right, between a minus and a plus: Left and Right change it. */
+    fun value(text: String) {
+        val shown = value ?: context.label(TEXT).steadyDigits().also {
+            sign(Icon.MINUS)
             extras.addView(it, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
-                if (adjustable) { marginStart = u(VALUE_GAP); marginEnd = u(VALUE_GAP) }
+                marginStart = u(VALUE_GAP)
+                marginEnd = u(VALUE_GAP)
             })
-            if (adjustable) sign(Icon.PLUS)
+            sign(Icon.PLUS)
             value = it
         }
         shown.text = text
@@ -219,9 +214,8 @@ internal class ListItem(
     override fun onMeasure(widthSpec: Int, heightSpec: Int) =
         super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(u(style.height), MeasureSpec.EXACTLY))
 
-    fun press() = press(if (lit) FOCUS else 1f)
-
     private companion object {
+        const val TEXT = 27
         const val FOCUS = 1.03f
         const val LIFT = 10
         const val SIGN = 22
@@ -258,7 +252,6 @@ internal class RowItem(context: Context, title: String, detail: String = "") : L
         addView(value, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = u(20) })
         addView(mark, LayoutParams(u(MARK), u(MARK)).apply { marginStart = u(12) })
         mark(null)
-        paint()
     }
 
     fun value(text: String) { value.text = text }
@@ -297,8 +290,6 @@ internal class RowItem(context: Context, title: String, detail: String = "") : L
     }
 }
 
-/** How far a video has been watched. */
-@SuppressLint("ViewConstructor")
 internal class ProgressPill(context: Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shape = RectF()

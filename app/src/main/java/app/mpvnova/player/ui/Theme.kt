@@ -61,7 +61,7 @@ internal fun TextView.shadow(radius: Number, alpha: Double): TextView =
 
 /** Shows [value], or takes no room when there is nothing to say. */
 internal fun TextView.say(value: CharSequence?) {
-    if (text?.toString() != value?.toString().orEmpty()) text = value
+    if (text.toString() != value?.toString().orEmpty()) text = value
     visibility = if (value.isNullOrEmpty()) View.GONE else View.VISIBLE
 }
 

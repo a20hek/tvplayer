@@ -5,13 +5,10 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.ColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.Shader
-import android.graphics.drawable.Drawable
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -23,7 +20,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /** Darkens a picture on the left and at the bottom, where the words are, and lets it run into the page. */
-private class HeroShade(private val deep: Boolean) : Drawable() {
+private class HeroShade(private val deep: Boolean) : Painted() {
     private val side = Paint()
     private val top = Paint()
     private val bottom = Paint()
@@ -51,12 +48,6 @@ private class HeroShade(private val deep: Boolean) : Drawable() {
         canvas.drawRect(0f, 0f, width, height * 0.17f, top)
         canvas.drawRect(0f, height * 0.46f, width, height, bottom)
     }
-
-    override fun setAlpha(alpha: Int) = Unit
-    override fun setColorFilter(filter: ColorFilter?) = Unit
-
-    @Deprecated("Deprecated in Java")
-    override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
 /** A picture as large as the screen. A new one fades in over the old. */

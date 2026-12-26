@@ -1,6 +1,5 @@
 package app.mpvnova.player.ui
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -9,7 +8,6 @@ import android.view.View
 import android.widget.FrameLayout
 
 /** The whole television picture: screens and menus lie on each other, and the top one has the remote. */
-@SuppressLint("ViewConstructor")
 internal class Stage(context: Context) : FrameLayout(context) {
     /** What the glass of menus and the sidebar shows: a picture taken when they open. */
     val backdrop = Backdrop()
@@ -26,7 +24,6 @@ internal class Stage(context: Context) : FrameLayout(context) {
 
     fun send(key: Key, repeats: Int = 0) { top?.key(key, repeats) }
 
-    /** Puts [layer] on top. */
     fun open(layer: Layer) {
         top?.focus(false)
         layers += layer
@@ -60,7 +57,6 @@ internal fun View.smallPicture(): Bitmap? {
 }
 
 /** A full page. Pages fade into each other. */
-@SuppressLint("ViewConstructor")
 internal abstract class Page(protected val stage: Stage) : FrameLayout(stage.context), Layer {
     init {
         clipChildren = false
@@ -70,7 +66,7 @@ internal abstract class Page(protected val stage: Stage) : FrameLayout(stage.con
     }
 
     open fun enter() = fade(true, PAGE_MS)
-    open fun exit() = fade(false, PAGE_MS)
+    fun exit() = fade(false, PAGE_MS)
 
     /** The pages keep to the screen even where their children are larger. */
     override fun dispatchDraw(canvas: Canvas) {
