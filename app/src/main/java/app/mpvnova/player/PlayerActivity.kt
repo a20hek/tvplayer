@@ -72,6 +72,7 @@ class PlayerActivity : ComponentActivity(), PlayerScreen, SurfaceHolder.Callback
     override fun onStart() {
         super.onStart()
         if (!started) return start()
+        player.away = false
         hud.run(on = true)
         if (pausedByLeaving) hud.changed()
         pausedByLeaving = false
@@ -82,7 +83,7 @@ class PlayerActivity : ComponentActivity(), PlayerScreen, SurfaceHolder.Callback
         stage.removeCallbacks(tryStart)
         if (started) {
             pausedByLeaving = !player.paused
-            player.setPaused(true)
+            player.away = true
             hud.run(on = false)
         }
         super.onStop()

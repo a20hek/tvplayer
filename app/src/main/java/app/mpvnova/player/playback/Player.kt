@@ -69,6 +69,13 @@ internal class Player(private val context: Context, private val screen: PlayerSc
         private set
     var paused = false
         private set
+
+    /** Whether the video is off the screen. It pauses then, and nothing starts it again until it's back. */
+    var away = false
+        set(value) {
+            field = value
+            if (value) setPaused(true)
+        }
     var speed = 1.0
         private set
     var textSize = TextSize.of(preferences)
@@ -124,7 +131,7 @@ internal class Player(private val context: Context, private val screen: PlayerSc
         hasPlace = false
         this.video = video
         goesOn = true
-        paused = false
+        paused = away
         startsAtMs = WatchHistory[video.path]?.takeIf { it.isUnderway && !fromStart }?.positionMs ?: 0L
         // The disk may have to wake up, which takes a while.
         onDisk({
@@ -158,7 +165,7 @@ internal class Player(private val context: Context, private val screen: PlayerSc
 
     fun setPaused(on: Boolean) {
         if (on) savePlace()
-        if (paused == on) return
+        if (paused == on || (away && !on)) return
         paused = on
         engine.pause(on)
         sound.follow(!on)
