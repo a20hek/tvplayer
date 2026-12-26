@@ -6,11 +6,6 @@
 #include "log.h"
 #include "globals.h"
 
-extern "C" {
-    jni_func(void, attachSurface, jobject surface_);
-    jni_func(void, detachSurface);
-};
-
 static jobject surface;
 
 jni_func(void, attachSurface, jobject surface_) {

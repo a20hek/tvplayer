@@ -50,24 +50,14 @@ internal fun configure(context: Context) {
 
 /**
  * mpv must stay offline and run nothing but the file it is given. mpv counts http links inside a
- * playlist as safe. With its own curl client off they all go to FFmpeg, whose protocol list
- * refuses them, both when mpv opens a stream and when a demuxer opens another one.
+ * playlist as safe. They all go to FFmpeg, whose protocol list refuses them, both when mpv opens
+ * a stream and when a demuxer opens another one.
  */
 internal fun lockdownOptions(): List<Pair<String, String>> = listOf(
     "config" to "no",
     "load-scripts" to "no",
-    "load-auto-profiles" to "no",
-    "load-commands" to "no",
-    "load-console" to "no",
-    "load-context-menu" to "no",
-    "load-positioning" to "no",
-    "load-select" to "no",
-    "load-stats-overlay" to "no",
-    "osc" to "no",
-    "ytdl" to "no",
     "input-ipc-server" to "",
     "load-unsafe-playlists" to "no",
-    "curl-enabled" to "no",
     "stream-lavf-o" to "protocol_whitelist=[$LOCAL_PROTOCOLS]",
     "demuxer-lavf-o" to "protocol_whitelist=[$LOCAL_PROTOCOLS]",
 )

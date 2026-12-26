@@ -72,12 +72,9 @@ android {
             // Keep the pre-stripped player libraries intact; let the NDK strip libc++.
             keepDebugSymbols += [
                 "**/libavcodec.so",
-                "**/libavdevice.so",
                 "**/libavfilter.so",
                 "**/libavformat.so",
                 "**/libavutil.so",
-                "**/libcrypto.so",
-                "**/libssl.so",
                 "**/libmpv.so",
                 "**/libplayer.so",
                 "**/libmpvnova_anitomy.so",

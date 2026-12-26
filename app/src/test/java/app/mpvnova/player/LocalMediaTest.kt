@@ -54,7 +54,7 @@ class LocalMediaTest {
     @Test
     fun mpvStaysOfflineAndInert() {
         val options = lockdownOptions().toMap()
-        for (name in listOf("config", "ytdl", "load-scripts", "load-unsafe-playlists", "curl-enabled"))
+        for (name in listOf("config", "load-scripts", "load-unsafe-playlists"))
             assertEquals(name, "no", options[name])
         assertEquals("", options["input-ipc-server"])
         for (name in listOf("demuxer-lavf-o", "stream-lavf-o"))

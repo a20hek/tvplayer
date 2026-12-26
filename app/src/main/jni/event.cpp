@@ -1,5 +1,4 @@
 #include <jni.h>
-#include <string.h>
 #include <string>
 
 #include <mpv/client.h>
@@ -36,45 +35,14 @@ static void sendPropertyUpdateToJava(JNIEnv *env, mpv_event_property *prop)
         ALOGV("sendPropertyUpdateToJava: Unknown property update format received in callback: %d!", prop->format);
         break;
     }
-    if (jprop)
-        env->DeleteLocalRef(jprop);
-    if (jvalue)
-        env->DeleteLocalRef(jvalue);
-}
-
-static void sendEventToJava(JNIEnv *env, int event)
-{
-    env->CallStaticVoidMethod(mpv_MPVLib, mpv_MPVLib_event, event);
-}
-
-static bool shouldForwardLogMessageToJava(const mpv_event_log_message *msg)
-{
-    if (!msg || !msg->prefix)
-        return false;
-    if (msg->log_level <= MPV_LOG_LEVEL_INFO)
-        return true;
-    return msg->log_level <= MPV_LOG_LEVEL_V && strcmp(msg->prefix, "cplayer") == 0;
-}
-
-static void sendLogMessageToJava(JNIEnv *env, mpv_event_log_message *msg)
-{
-    jstring jprefix = new_utf8_string(env, msg->prefix);
-    jstring jtext = new_utf8_string(env, msg->text);
-
-    env->CallStaticVoidMethod(mpv_MPVLib, mpv_MPVLib_logMessage_SiS,
-        jprefix, (jint) msg->log_level, jtext);
-
-    if (jprefix)
-        env->DeleteLocalRef(jprefix);
-    if (jtext)
-        env->DeleteLocalRef(jtext);
+    env->DeleteLocalRef(jprop);
+    env->DeleteLocalRef(jvalue);
 }
 
 void *event_thread(void *arg)
 {
     JNIEnv *env = NULL;
-    acquire_jni_env(g_vm, &env);
-    if (!env)
+    if (g_vm->AttachCurrentThread(&env, NULL) != JNI_OK)
         die("failed to acquire java env");
 
     while (1) {
@@ -94,8 +62,6 @@ void *event_thread(void *arg)
         case MPV_EVENT_LOG_MESSAGE:
             msg = (mpv_event_log_message*)mp_event->data;
             ALOGV("[%s:%s] %s", msg->prefix, msg->level, msg->text);
-            if (shouldForwardLogMessageToJava(msg))
-                sendLogMessageToJava(env, msg);
             break;
         case MPV_EVENT_PROPERTY_CHANGE:
             mp_property = (mpv_event_property*)mp_event->data;
@@ -110,44 +76,28 @@ void *event_thread(void *arg)
         }
         case MPV_EVENT_HOOK: {
             const auto *hook = static_cast<mpv_event_hook*>(mp_event->data);
-            if (hook) {
-                if (hook->name) {
-                    const std::string name = std::string("hook/") + hook->name;
-                    int64_t hook_id = static_cast<int64_t>(hook->id);
-                    mpv_event_property prop = {name.c_str(), MPV_FORMAT_INT64, &hook_id};
-                    sendPropertyUpdateToJava(env, &prop);
-                    if (env->ExceptionCheck()) {
-                        ALOGE("Unhandled exception in hook %s", hook->name);
-                        env->ExceptionClear();
-                    }
-                }
-                mpv_hook_continue(g_mpv, hook->id);
+            const std::string name = std::string("hook/") + hook->name;
+            int64_t hook_id = static_cast<int64_t>(hook->id);
+            mpv_event_property prop = {name.c_str(), MPV_FORMAT_INT64, &hook_id};
+            sendPropertyUpdateToJava(env, &prop);
+            if (env->ExceptionCheck()) {
+                ALOGE("Unhandled exception in hook %s", hook->name);
+                env->ExceptionClear();
             }
+            mpv_hook_continue(g_mpv, hook->id);
             break;
         }
         default:
-            if (mp_event->event_id == MPV_EVENT_START_FILE) {
-                const auto *start = static_cast<mpv_event_start_file*>(mp_event->data);
-                int64_t entry_id = start ? start->playlist_entry_id : -1;
-                mpv_event_property entry_property = {
-                    "file-event-entry-id", MPV_FORMAT_INT64, &entry_id
-                };
-                sendPropertyUpdateToJava(env, &entry_property);
-            } else if (mp_event->event_id == MPV_EVENT_END_FILE) {
+            if (mp_event->event_id == MPV_EVENT_END_FILE) {
                 const auto *end = static_cast<mpv_event_end_file*>(mp_event->data);
-                int64_t reason = end ? end->reason : -1;
+                int64_t reason = end->reason;
                 mpv_event_property reason_property = {
                     "end-file-reason", MPV_FORMAT_INT64, &reason
                 };
                 sendPropertyUpdateToJava(env, &reason_property);
-                int64_t entry_id = end ? end->playlist_entry_id : -1;
-                mpv_event_property entry_property = {
-                    "file-event-entry-id", MPV_FORMAT_INT64, &entry_id
-                };
-                sendPropertyUpdateToJava(env, &entry_property);
             }
             ALOGV("event: %s\n", mpv_event_name(mp_event->event_id));
-            sendEventToJava(env, mp_event->event_id);
+            env->CallStaticVoidMethod(mpv_MPVLib, mpv_MPVLib_event, (jint) mp_event->event_id);
             break;
         }
     }

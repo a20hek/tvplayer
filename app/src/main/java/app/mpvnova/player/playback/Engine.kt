@@ -10,10 +10,8 @@ import app.mpvnova.player.MpvEvent
 import app.mpvnova.player.MpvEventObserver
 import app.mpvnova.player.MpvFormat
 import app.mpvnova.player.MpvRuntimeOwnership
-import app.mpvnova.player.addMpvObserver
 import app.mpvnova.player.mpvCommandFireAndForget
 import app.mpvnova.player.mpvSetPropertyAsync
-import app.mpvnova.player.removeMpvObserver
 import java.io.File
 import kotlin.math.abs
 import kotlin.concurrent.thread
@@ -82,11 +80,11 @@ internal class Engine(private val context: Context, private val listener: Engine
     /** False while a player that is closing still holds mpv; there can only be one. */
     fun start(): Boolean {
         if (!MpvRuntimeOwnership.tryAcquire()) return false
-        MPVLib.create(context.applicationContext)
+        MPVLib.create()
         configure(context)
         MPVLib.init()
         running = true
-        addMpvObserver(this)
+        MPVLib.observer = this
         for ((name, format) in WATCHED) MPVLib.observeProperty(name, format)
         return true
     }
@@ -95,7 +93,7 @@ internal class Engine(private val context: Context, private val listener: Engine
     fun stop() {
         if (!running) return
         running = false
-        removeMpvObserver(this)
+        MPVLib.observer = null
         main.removeCallbacksAndMessages(null)
         thread(name = "mpv-close") { MpvRuntimeOwnership.destroyAndRelease(MPVLib::destroy) }
     }

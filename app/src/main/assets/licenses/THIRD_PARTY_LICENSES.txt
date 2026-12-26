@@ -30,7 +30,6 @@ Application & UI Components
 Native Playback Libraries
 -------------------------
 * LLVM libc++ (libc++_shared.so, Android NDK): Apache-2.0 WITH LLVM-exception
-* OpenSSL: Apache-2.0
 * dav1d: BSD-2-Clause
 * FFmpeg: GPL-3.0-or-later (--enable-gpl --enable-version3)
 * libxml2: MIT
@@ -40,9 +39,7 @@ Native Playback Libraries
 * harfbuzz: MIT
 * libunibreak: Zlib
 * mpvNova-libass (fork of libass): ISC
-* LuaJIT: MIT
 * libplacebo: LGPL-2.1-or-later
-* curl: MIT
 * libmpv: GPL-2.0-or-later
 
 Third-Party API Attribution
