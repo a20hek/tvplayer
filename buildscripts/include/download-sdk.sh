@@ -1,25 +1,19 @@
-#!/bin/bash -e
+#!/bin/bash
+set -e
 
 . ./include/depinfo.sh
 
 . ./include/path.sh # load $os var
 
-[ -z "$IN_CI" ] && IN_CI=0 # skip steps not required for CI?
-[ -z "$WGET" ] && WGET=wget # possibility of calling wget differently
-
 if [ "$os" == "linux" ]; then
-	if [ $IN_CI -eq 0 ]; then
-		if hash yum &>/dev/null; then
-			sudo yum install autoconf pkgconfig libtool ninja-build \
-				unzip wget meson gperf nasm \
-				glibc-devel.i686 libgcc.i686
-		elif apt-get -v &>/dev/null; then
-			sudo apt-get install autoconf pkg-config libtool ninja-build \
-				unzip wget meson gperf nasm \
-				gcc-multilib libc6-dev-i386
-		else
-			echo "Note: dependencies were not installed, you have to do that manually."
-		fi
+	if hash yum &>/dev/null; then
+		sudo yum install autoconf pkgconfig libtool ninja-build \
+			unzip wget meson gperf
+	elif apt-get -v &>/dev/null; then
+		sudo apt-get install autoconf pkg-config libtool ninja-build \
+			unzip wget meson gperf
+	else
+		echo "Note: dependencies were not installed, you have to do that manually."
 	fi
 
 	if ! javac -version &>/dev/null; then
@@ -30,18 +24,14 @@ if [ "$os" == "linux" ]; then
 			echo "Install it using e.g. sudo apt-get install default-jdk-headless"
 		exit 255
 	fi
-
-	os_ndk="linux"
 elif [ "$os" == "mac" ]; then
-	if [ $IN_CI -eq 0 ]; then
-		if ! hash brew 2>/dev/null; then
-			echo "Error: brew not found. You need to install Homebrew: https://brew.sh/"
-			exit 255
-		fi
-		brew install \
-			automake autoconf libtool pkg-config \
-			coreutils gnu-sed wget meson ninja gperf nasm
+	if ! hash brew 2>/dev/null; then
+		echo "Error: brew not found. You need to install Homebrew: https://brew.sh/"
+		exit 255
 	fi
+	brew install \
+		automake autoconf libtool pkg-config \
+		coreutils gnu-sed wget meson ninja gperf
 	if ! javac -version &>/dev/null; then
 		echo "Error: missing Java Development Kit. Install it manually."
 		exit 255
@@ -52,10 +42,12 @@ mkdir -p sdk && cd sdk
 
 if [ ! -d "android-sdk-${os}" ]; then
 	echo "Android SDK not found. Downloading commandline tools."
-	$WGET "https://dl.google.com/android/repository/commandlinetools-${os}-${v_sdk}.zip"
-	mkdir "android-sdk-${os}"
-	unzip -q -d "android-sdk-${os}" "commandlinetools-${os}-${v_sdk}.zip"
-	rm "commandlinetools-${os}-${v_sdk}.zip"
+	# Renamed at the end, so a failed download isn't taken for done.
+	rm -rf download
+	wget "https://dl.google.com/android/repository/commandlinetools-${os}-${v_sdk}.zip" -O download.zip
+	unzip -q -d download download.zip
+	rm download.zip
+	mv download "android-sdk-${os}"
 fi
 sdkmanager () {
 	local exe="./android-sdk-$os/cmdline-tools/latest/bin/sdkmanager"
@@ -63,33 +55,14 @@ sdkmanager () {
 	"$exe" --sdk_root="${ANDROID_HOME}" "$@"
 }
 echo y | sdkmanager \
-	"platforms;android-${v_sdk_platform}" "build-tools;${v_sdk_build_tools}" \
-	"extras;android;m2repository"
+	"platforms;android-${v_sdk_platform}" "build-tools;${v_sdk_build_tools}"
 
 # Android NDK (either standalone or installed by SDK)
-if [ -d "android-ndk-${v_ndk}" ]; then
-	echo "Android NDK directory found."
-elif [ -d "android-sdk-$os/ndk/${v_ndk_n}" ]; then
-	echo "Creating NDK symlink to SDK."
-	ln -s "android-sdk-$os/ndk/${v_ndk_n}" "android-ndk-${v_ndk}"
-elif [ -z "${os_ndk}" ]; then
-	echo "Downloading NDK with sdkmanager."
+if [ ! -d "android-ndk-${v_ndk}" ]; then
 	echo y | sdkmanager "ndk;${v_ndk_n}"
 	ln -s "android-sdk-$os/ndk/${v_ndk_n}" "android-ndk-${v_ndk}"
-else
-	echo "Downloading NDK."
-	$WGET "https://dl.google.com/android/repository/android-ndk-${v_ndk}-${os_ndk}.zip"
-	unzip -q "android-ndk-${v_ndk}-${os_ndk}.zip"
-	rm "android-ndk-${v_ndk}-${os_ndk}.zip"
 fi
 if ! grep -qF "${v_ndk_n}" "android-ndk-${v_ndk}/source.properties"; then
 	echo "Error: NDK exists but is not the correct version (expecting ${v_ndk_n})"
 	exit 255
 fi
-
-mkdir -p bin
-$WGET "https://github.com/FFmpeg/gas-preprocessor/raw/master/gas-preprocessor.pl" \
-	-O bin/gas-preprocessor.pl
-chmod +x bin/gas-preprocessor.pl
-
-cd ..

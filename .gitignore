@@ -5,6 +5,8 @@
 **/*.iml
 **/build/
 app/default/release/
+app/src/main/libs/
+app/src/main/obj/
 # Local agent/tool scratch
 .claude/
 .codex/

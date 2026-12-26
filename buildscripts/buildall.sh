@@ -1,4 +1,5 @@
-#!/bin/bash -e
+#!/bin/bash
+set -e
 
 cd "$( dirname "${BASH_SOURCE[0]}" )"
 . ./include/depinfo.sh
@@ -15,14 +16,14 @@ getdeps () {
 }
 
 wasbuilt () {
-	# don't use associative arrays to support bash 3 on macOS (thanks Tim Apple)
+	# no associative arrays: macOS has bash 3
 	varname="built_${1//-/_}"
 	return "${!varname:-1}"
 }
 
 markbuilt () {
 	varname="built_${1//-/_}"
-	declare -g "$varname=0"
+	printf -v "$varname" 0
 }
 
 loadndk () {
@@ -34,7 +35,7 @@ loadndk () {
 		echo "Can't find toolchain inside NDK" >&2
 		return 1
 	fi
-	export PATH="$toolchain/bin:$ndk:$PWD/sdk/bin:$PATH"
+	export PATH="$toolchain/bin:$ndk:$PATH"
 }
 
 loadarch () {
@@ -47,25 +48,15 @@ loadarch () {
 	if [[ "$1" == "armv7l" ]]; then
 		export ndk_triple=arm-linux-androideabi
 		cc_triple=armv7a-linux-androideabi$apilvl
-		prefix_name=armv7l
 	elif [[ "$1" == "arm64" ]]; then
 		export ndk_triple=aarch64-linux-android
 		cc_triple=$ndk_triple$apilvl
-		prefix_name=arm64
-	elif [[ "$1" == "x86" ]]; then
-		export ndk_triple=i686-linux-android
-		cc_triple=$ndk_triple$apilvl
-		prefix_name=x86
-	elif [[ "$1" == "x86_64" ]]; then
-		export ndk_triple=x86_64-linux-android
-		cc_triple=$ndk_triple$apilvl
-		prefix_name=x86_64
 	else
 		echo "Invalid architecture" >&2
 		exit 1
 	fi
-	export ndk_suffix=_$prefix_name
-	export prefix_dir="$PWD/prefix/$prefix_name"
+	export ndk_suffix=_$1
+	export prefix_dir="$PWD/prefix/$1"
 	export CC=$cc_triple-clang
 	export CXX=$cc_triple-clang++
 	export LDFLAGS="-Wl,-O1,--icf=safe -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384"
@@ -88,9 +79,6 @@ setup_prefix () {
 		ln -s . "$prefix_dir/local"
 	fi
 
-	local cpu_family=${ndk_triple%%-*}
-	[[ "$cpu_family" == "i686" ]] && cpu_family=x86
-
 	# meson wants to be spoonfed this file, so create it ahead of time
 	# and pin release/static/nodownload defaults in one place.
 	cat >"$prefix_dir/crossfile.tmp" <<CROSSFILE
@@ -105,11 +93,10 @@ cpp = '$CXX'
 ar = 'llvm-ar'
 nm = 'llvm-nm'
 strip = 'llvm-strip'
-pkgconfig = 'pkg-config'
 pkg-config = 'pkg-config'
 [host_machine]
 system = 'android'
-cpu_family = '$cpu_family'
+cpu_family = '${ndk_triple%%-*}'
 cpu = '${CC%%-*}'
 endian = 'little'
 CROSSFILE
@@ -156,7 +143,7 @@ usage () {
 		"-n             Do not build dependencies" \
 		"--only-deps    Build only dependencies of the specified target" \
 		"--clean        Clean build dirs before compiling" \
-		"--arch <arch>  Build for specified architecture (default: $arch; supported: armv7l, arm64, x86, x86_64)"
+		"--arch <arch>  Build for specified architecture (default: $arch; supported: armv7l, arm64)"
 	exit 0
 }
 
@@ -204,5 +191,3 @@ fi
 if wasbuilt "mpvnova"; then
 	ls -lh ../app/build/outputs/apk/default/*/*.apk || :
 fi
-
-exit 0

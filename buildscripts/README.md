@@ -25,18 +25,20 @@ A matching NDK version (inside the SDK) will be picked up automatically or downl
 
 ## Build
 
+The app ships 64-bit ARM (`arm64`) and 32-bit ARM (`armv7l`, which `buildall.sh` builds unless told otherwise). Build mpv
+for the first, then mpv for the second and the app:
+
 ```sh
+./buildall.sh --arch arm64 mpv
 ./buildall.sh
 ```
 
+The last step builds `libplayer.so` from `app/src/main/jni` for every ABI that has an mpv, puts the libraries in
+`app/src/main/jniLibs`, writes their hashes to `gradle/native-libraries.sha256` and builds the APKs. An ABI you didn't
+build keeps the libraries it has.
+
 Run `buildall.sh` with `--clean` to clean the build directories before building.
 For a guaranteed clean build also run `rm -rf prefix` beforehand.
-
-By default this will build only for 32-bit ARM (`armv7l`).
-The app ships AArch64 too. To build that run this **before** ./buildall.sh:
-```sh
-./buildall.sh --arch arm64 mpv
-```
 
 # Developing
 
@@ -49,21 +51,16 @@ adb logcat -s mpv # get only mpv logs
 
 ## Rebuilding a single component
 
-If you've made changes to a single component (e.g. ffmpeg or mpv) and want a new build you can of course just run ./buildall.sh but it's also possible to just build a single component like this:
+If you've made changes to a single component (e.g. ffmpeg or mpv), build it for each ABI, and then the app as above:
 
 ```sh
+./buildall.sh -n --arch arm64 ffmpeg # optional: add --clean to build from a clean state
 ./buildall.sh -n ffmpeg
-# optional: add --clean to build from a clean state
-```
-
-Note that you might need to rebuild for other architectures (`--arch`) too depending on your device.
-
-Afterwards, build the app and install the APK:
-
-```sh
 ./buildall.sh -n
 adb install -r ../app/build/outputs/apk/default/debug/app-default-arm64-v8a-debug.apk
 ```
+
+The last `buildall.sh -n` is enough after a change to `app/src/main/jni`.
 
 ## Using Android Studio
 
@@ -76,12 +73,3 @@ Then click "Open an existing Android Studio project" and select this repository 
 Note that Android Studio packages the bundled native
 libraries from `app/src/main/jniLibs` as-is. Do not rebuild or replace those
 libraries as part of normal app work.
-
-If you intentionally change libraries (ffmpeg, mpv, ...) or the app's native
-code (`app/src/main/jni/*`), rebuild native code separately with:
-
-```sh
-./buildall.sh -n
-```
-
-then build the project from Android Studio.

@@ -46,7 +46,8 @@ To sign a release, copy `keystore.properties.example` to `keystore.properties` a
 
 mpv, FFmpeg and the rest are checked in under `app/src/main/jniLibs`, for `arm64-v8a` and `armeabi-v7a`. Every build
 compares them with `gradle/native-libraries.sha256` and stops if one differs. To rebuild them see
-[buildscripts/README.md](buildscripts/README.md), or run the `build-native` workflow. Then record the new hashes:
+[buildscripts/README.md](buildscripts/README.md). If you copy them in yourself, as from the `build-native` or
+`build-anitomy` workflow, record the new hashes:
 
 ```sh
 shasum -a 256 app/src/main/jniLibs/*/*.so > gradle/native-libraries.sha256
