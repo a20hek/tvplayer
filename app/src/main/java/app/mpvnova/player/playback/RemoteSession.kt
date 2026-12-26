@@ -20,24 +20,19 @@ internal class RemoteSession(context: Context, private val player: Player) {
             override fun onSkipToPrevious() { player.previous?.let { player.open(it) } }
         })
     }
-    private var knownDuration = -1L
 
     fun opened() {
-        knownDuration = -1
         session.isActive = true
         update()
     }
 
     fun update() {
         if (!session.isActive) return
-        if (player.durationMs != knownDuration) {
-            knownDuration = player.durationMs
-            session.setMetadata(
-                MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, player.title.name)
-                    .putString(MediaMetadata.METADATA_KEY_ARTIST, player.video.number().orEmpty())
-                    .putLong(MediaMetadata.METADATA_KEY_DURATION, knownDuration).build(),
-            )
-        }
+        session.setMetadata(
+            MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, player.title.name)
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, player.video.number().orEmpty())
+                .putLong(MediaMetadata.METADATA_KEY_DURATION, player.durationMs).build(),
+        )
         val state = when {
             player.paused -> PlaybackState.STATE_PAUSED
             player.busy -> PlaybackState.STATE_BUFFERING

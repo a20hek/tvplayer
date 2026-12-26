@@ -2,23 +2,21 @@ package app.mpvnova.player
 
 /** Coordinates access to libmpv, which exposes one process-wide native handle. */
 internal object MpvRuntimeOwnership {
-    private var owner: Any? = null
+    private var taken = false
 
     @Synchronized
-    fun tryAcquire(candidate: Any): Boolean {
-        if (owner != null) return false
-        owner = candidate
+    fun tryAcquire(): Boolean {
+        if (taken) return false
+        taken = true
         return true
     }
 
     @Synchronized
-    fun destroyAndRelease(candidate: Any, destroyNative: () -> Unit) {
+    fun destroyAndRelease(destroyNative: () -> Unit) {
         try {
             destroyNative()
         } finally {
-            if (owner === candidate) {
-                owner = null
-            }
+            taken = false
         }
     }
 }

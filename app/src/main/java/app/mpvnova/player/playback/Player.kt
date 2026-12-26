@@ -50,8 +50,6 @@ internal class Player(private val context: Context, private val screen: PlayerSc
 
     @Volatile private var choices = Choices()
 
-    private var closed = false
-
     /** Whether the engine plays [video] yet, and still does. Until then it tells about the video before. */
     private var hasPlace = false
     private var startsAtMs = 0L
@@ -97,7 +95,6 @@ internal class Player(private val context: Context, private val screen: PlayerSc
     fun start(): Boolean = engine.start().also { if (it) main.postDelayed(keepPlace, SAVE_EVERY_MS) }
 
     fun close() {
-        closed = true
         savePlace()
         main.removeCallbacksAndMessages(null)
         session.close()
@@ -141,7 +138,7 @@ internal class Player(private val context: Context, private val screen: PlayerSc
     /** Runs [work] aside and hands what it finds to [then], unless this has closed by then. */
     private fun <T> onDisk(work: () -> T, then: (T) -> Unit) = disk.execute {
         val found = work()
-        main.post { if (!closed) then(found) }
+        main.post { if (!disk.isShutdown) then(found) }
     }
 
     private fun load(file: File, beside: List<File>) {
@@ -234,8 +231,6 @@ internal class Player(private val context: Context, private val screen: PlayerSc
     private fun applySoundDelay() {
         engine.set("audio-delay", seconds(sound.delayMs))
     }
-
-    private fun seconds(ms: Int): String = (ms / MS_PER_SECOND.toDouble()).toString()
 
     /** False when the sound is passed on untouched, which leaves no say in its speed. */
     fun changeSpeed(value: Double): Boolean {

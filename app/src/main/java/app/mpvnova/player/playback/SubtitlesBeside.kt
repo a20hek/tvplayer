@@ -7,38 +7,24 @@ import app.mpvnova.player.resolveConfinedChildFromCanonical
 import java.io.File
 import java.util.Locale
 
+/** The subtitles that belong to [videoFile], which has to be the real file and not a link to it. */
 internal fun matchingLocalSubtitleFiles(videoFile: File): List<File> {
-    val canonicalVideo = videoFile.canonicalFileOrNull()?.takeIf { it.isFile }
-    val parent = canonicalVideo?.parentFile?.canonicalFileOrNull()
-    return if (canonicalVideo == null || parent == null) {
-        emptyList()
-    } else {
-        val videoBase = canonicalVideo.nameWithoutExtension
-        val searchDirs = automaticSubtitleSearchDirs(parent)
-        val candidates = searchDirs.asSequence().flatMap { directory ->
-            val rawChildren = directory.listFiles()
-            if (rawChildren != null) {
-                rawChildren.asSequence()
-                    .filter { it.isMatchingSubtitleFor(videoBase, parent) }
-                    .mapNotNull { it.canonicalFileOrNull()?.takeIf { canon -> canon.startsWith(parent) } }
-            } else {
-                // Fallback when directory listing is restricted: probe exact sidecar filenames directly.
-                LocalMedia.SUBTITLE_EXTENSIONS.asSequence()
-                    .mapNotNull { ext -> directory.resolveConfinedChildFromCanonical("$videoBase.$ext") }
-            }
+    val parent = videoFile.parentFile ?: return emptyList()
+    val videoBase = videoFile.nameWithoutExtension
+    return automaticSubtitleSearchDirs(parent).asSequence()
+        .flatMap { directory -> directory.listFiles().orEmpty().asSequence() }
+        .filter { it.isMatchingSubtitleFor(videoBase, parent) }
+        .mapNotNull { it.canonicalFileOrNull()?.takeIf { canon -> canon.startsWith(parent) } }
+        .filter { candidate ->
+            candidate.isMatchingSubtitleFor(videoBase, parent) &&
+                candidate.isFile && candidate.canRead()
         }
-        candidates
-            .filter { candidate ->
-                candidate.isMatchingSubtitleFor(videoBase, parent) &&
-                    candidate.isFile && candidate.canRead()
-            }
-            .distinctBy { it.absolutePath }
-            .sortedWith(
-                compareBy<File> { !it.nameWithoutExtension.equals(videoBase, ignoreCase = true) }
-                    .thenBy { it.name.lowercase(Locale.ROOT) },
-            )
-            .toList()
-    }
+        .distinctBy { it.absolutePath }
+        .sortedWith(
+            compareBy<File> { !it.nameWithoutExtension.equals(videoBase, ignoreCase = true) }
+                .thenBy { it.name.lowercase(Locale.ROOT) },
+        )
+        .toList()
 }
 
 internal val AUTOMATIC_SUBTITLE_DIRS = listOf("subs", "sub", "subtitles", "subtitle")

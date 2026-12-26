@@ -64,12 +64,7 @@ internal class Sound(
         }
         if (playing == listening) return
         listening = playing
-        if (!playing) context.unregisterReceiver(unplugged)
-        else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.registerReceiver(unplugged, NOISY, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            context.registerReceiver(unplugged, NOISY)
-        }
+        if (playing) context.registerReceiver(unplugged, NOISY) else context.unregisterReceiver(unplugged)
     }
 
     fun close() {

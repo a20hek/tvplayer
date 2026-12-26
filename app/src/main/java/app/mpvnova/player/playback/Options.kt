@@ -72,23 +72,14 @@ internal fun lockdownOptions(): List<Pair<String, String>> = listOf(
     "demuxer-lavf-o" to "protocol_whitelist=[$LOCAL_PROTOCOLS]",
 )
 
-/** The app has its own screen, remote and memory, so mpv's are off. */
+/** The app has its own screen and remote, so mpv's are off. */
 private val PLAIN_OPTIONS = listOf(
-    "idle" to "yes",
     "osd-level" to "0",
-    "osd-on-seek" to "no",
-    "osd-bar" to "no",
-    "input-default-bindings" to "no",
     "input-builtin-bindings" to "no",
-    "autocreate-playlist" to "no",
-    "resume-playback" to "no",
-    "save-position-on-quit" to "no",
 )
 
 private fun pictureOptions(context: Context, preferences: SharedPreferences): List<Pair<String, String>> = listOf(
     "profile" to "fast",
-    // There is no surface to draw on yet.
-    "vo" to "null",
     "gpu-context" to "android",
     "opengl-es" to "yes",
     // mpv goes on in software by itself when the hardware can't do it.
@@ -100,10 +91,7 @@ private fun pictureOptions(context: Context, preferences: SharedPreferences): Li
     },
     "hwdec-codecs" to "h264,hevc,mpeg4,mpeg2video,vp8,vp9,av1",
     "display-fps-override" to ContextCompat.getDisplayOrDefault(context).mode.refreshRate.toString(),
-    "video-sync" to "audio",
-    "deinterlace" to "no",
     "gpu-shader-cache-dir" to context.cacheDir.path,
-    "icc-cache-dir" to context.cacheDir.path,
     "demuxer-max-bytes" to READ_AHEAD_BYTES.toString(),
     "demuxer-max-back-bytes" to KEPT_BYTES.toString(),
 )

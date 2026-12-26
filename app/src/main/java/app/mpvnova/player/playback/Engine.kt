@@ -15,7 +15,6 @@ import app.mpvnova.player.mpvCommandFireAndForget
 import app.mpvnova.player.mpvSetPropertyAsync
 import app.mpvnova.player.removeMpvObserver
 import java.io.File
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.concurrent.thread
 
@@ -34,6 +33,9 @@ internal interface EngineListener {
 
 /** A track to play, or none of its [type] when [id] is null. */
 internal data class TrackChoice(val type: String, val id: Int?)
+
+/** A time as mpv reads it. */
+internal fun seconds(ms: Number): String = (ms.toDouble() / MS_PER_SECOND).toString()
 
 /** libmpv and the one file it plays. For the main thread, except where mpv calls back. */
 internal class Engine(private val context: Context, private val listener: EngineListener) : MpvEventObserver {
@@ -79,15 +81,10 @@ internal class Engine(private val context: Context, private val listener: Engine
 
     /** False while a player that is closing still holds mpv; there can only be one. */
     fun start(): Boolean {
-        if (!MpvRuntimeOwnership.tryAcquire(this)) return false
-        try {
-            MPVLib.create(context.applicationContext)
-            configure(context)
-            MPVLib.init()
-        } catch (error: IllegalStateException) {
-            MpvRuntimeOwnership.destroyAndRelease(this, MPVLib::destroy)
-            throw error
-        }
+        if (!MpvRuntimeOwnership.tryAcquire()) return false
+        MPVLib.create(context.applicationContext)
+        configure(context)
+        MPVLib.init()
         running = true
         addMpvObserver(this)
         for ((name, format) in WATCHED) MPVLib.observeProperty(name, format)
@@ -100,7 +97,7 @@ internal class Engine(private val context: Context, private val listener: Engine
         running = false
         removeMpvObserver(this)
         main.removeCallbacksAndMessages(null)
-        thread(name = "mpv-close") { MpvRuntimeOwnership.destroyAndRelease(this, MPVLib::destroy) }
+        thread(name = "mpv-close") { MpvRuntimeOwnership.destroyAndRelease(MPVLib::destroy) }
     }
 
     fun attach(surface: Surface) {
@@ -144,8 +141,7 @@ internal class Engine(private val context: Context, private val listener: Engine
         mpvCommandFireAndForget("change-list", "sub-files", "clr", "")
         load.subtitles.forEach { mpvCommandFireAndForget("change-list", "sub-files", "append", it.path) }
         set("sub-auto", if (load.subtitles.isEmpty()) "fuzzy" else "no")
-        val start = "start=%.3f".format(Locale.ROOT, load.startMs / MS)
-        mpvCommandFireAndForget("loadfile", load.file.path, "replace", "-1", start)
+        mpvCommandFireAndForget("loadfile", load.file.path, "replace", "-1", "start=${seconds(load.startMs)}")
     }
 
     fun pause(on: Boolean) = set("pause", if (on) "yes" else "no")
@@ -157,8 +153,7 @@ internal class Engine(private val context: Context, private val listener: Engine
         seekTargetMs = target
         seekAnswered = false
         val number = ++seeks
-        val seconds = "%.3f".format(Locale.ROOT, target / MS)
-        ask("seek", seconds, if (far) "absolute+keyframes" else "absolute+exact") { done ->
+        ask("seek", seconds(target), if (far) "absolute+keyframes" else "absolute+exact") { done ->
             // Of several quick seeks only the newest counts.
             if (number == seeks) if (done) seekAnswered = true else seekTargetMs = null
         }
@@ -238,7 +233,7 @@ internal class Engine(private val context: Context, private val listener: Engine
 
     /** mpv waits for this to return, so what is set here holds before anything is decoded. */
     private fun chooseTracks() {
-        val found = tracksFrom(MPVLib.getPropertyString("track-list")).also { tracks = it }
+        val found = tracksFrom(MPVLib.getPropertyString("track-list"))
         for (choice in listener.choose(found)) {
             MPVLib.setPropertyString("file-local-options/${optionOf(choice.type)}", choice.id?.toString() ?: "no")
         }

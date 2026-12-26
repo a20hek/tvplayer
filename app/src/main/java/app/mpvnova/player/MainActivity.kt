@@ -4,7 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
@@ -41,11 +40,7 @@ internal class MainActivity : StageActivity() {
             addDataScheme("file")
         }
         // Only Android itself can send these.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(drives, plugged, RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(drives, plugged)
-        }
+        registerReceiver(drives, plugged)
         thread(name = "prune", isDaemon = true) { Artwork.prune(applicationContext) }
     }
 

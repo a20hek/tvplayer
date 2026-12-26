@@ -19,7 +19,7 @@ class SubtitlesBesideTest {
 
     @Test
     fun matchingLocalSubtitleFilesFindsExactPrefixAndSubdirectoryMatches() {
-        val root = folder.root
+        val root = folder.root.canonicalFile
         val video = File(root, "Episode_01.mp4").also { it.writeText("video") }
         File(root, "Episode_01.ass").writeText("exact")
         File(root, "Episode_01.extra.srt").writeText("prefix")
@@ -39,7 +39,7 @@ class SubtitlesBesideTest {
 
     @Test
     fun matchingLocalSubtitleFilesSupportsSharedAndEpisodeSpecificSubtitleFolders() {
-        val root = folder.root
+        val root = folder.root.canonicalFile
         val episodeOne = File(root, "Show.S01E01.mkv").also { it.writeText("episode one") }
         val episodeTwo = File(root, "Show.S01E02.mkv").also { it.writeText("episode two") }
         File(root, "subtitles").mkdir()

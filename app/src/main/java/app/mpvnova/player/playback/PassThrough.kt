@@ -96,10 +96,8 @@ private fun playsDirectly(encoding: Int): Boolean = Build.VERSION.SDK_INT >= Bui
 
 @Suppress("DEPRECATION") // getDirectPlaybackSupport, which replaces it, needs Android 13.
 @androidx.annotation.RequiresApi(Build.VERSION_CODES.Q)
-private fun supported(encoding: Int, sampleRate: Int, channelMask: Int): Boolean = try {
+private fun supported(encoding: Int, sampleRate: Int, channelMask: Int): Boolean {
     val format = AudioFormat.Builder()
         .setEncoding(encoding).setSampleRate(sampleRate).setChannelMask(channelMask).build()
-    AudioTrack.isDirectPlaybackSupported(format, FILM_SOUND)
-} catch (_: IllegalArgumentException) {
-    false
+    return AudioTrack.isDirectPlaybackSupported(format, FILM_SOUND)
 }

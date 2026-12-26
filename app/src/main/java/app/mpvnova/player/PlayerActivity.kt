@@ -23,7 +23,6 @@ internal class PlayerActivity : StageActivity(), PlayerScreen, SurfaceHolder.Cal
     private lateinit var player: Player
     private lateinit var hud: PlayerHud
     private var started = false
-    private var pausedByLeaving = false
     private val tryStart = Runnable(::start)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -58,15 +57,12 @@ internal class PlayerActivity : StageActivity(), PlayerScreen, SurfaceHolder.Cal
         if (!started) return start()
         player.away = false
         hud.run(on = true)
-        if (pausedByLeaving) hud.changed()
-        pausedByLeaving = false
     }
 
     /** Home was pressed, or the TV went to sleep. */
     override fun onStop() {
         stage.removeCallbacks(tryStart)
         if (started) {
-            pausedByLeaving = !player.paused
             player.away = true
             hud.run(on = false)
         }
@@ -99,14 +95,11 @@ internal class PlayerActivity : StageActivity(), PlayerScreen, SurfaceHolder.Cal
         finish()
     }
 
-    private var matched = 0.0
-
     /** Asks the TV to show as many pictures a second as the film has, if its own settings allow that. */
     @RequiresApi(Build.VERSION_CODES.R)
     private fun matchFrameRate(rate: Double) {
         val surface = picture.holder.surface
-        if (rate <= 0 || rate == matched || !surface.isValid) return
-        matched = rate
+        if (rate <= 0 || !surface.isValid) return
         val fixed = Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return surface.setFrameRate(rate.toFloat(), fixed)
         val displays = getSystemService(DISPLAY_SERVICE) as DisplayManager
