@@ -1,47 +1,34 @@
 package app.mpvnova.player
 
-import android.annotation.SuppressLint
 import android.app.Activity
-import android.content.Context
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
-import android.view.KeyEvent
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.WindowManager
 import android.widget.FrameLayout
-import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.annotation.RequiresApi
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import app.mpvnova.player.playback.Player
 import app.mpvnova.player.playback.PlayerScreen
 import app.mpvnova.player.ui.FILL
 import app.mpvnova.player.ui.Key
 import app.mpvnova.player.ui.PlayerHud
-import app.mpvnova.player.ui.Scale
-import app.mpvnova.player.ui.Stage
 
-/** The video, and on it a [Stage] with the controls. */
-class PlayerActivity : ComponentActivity(), PlayerScreen, SurfaceHolder.Callback {
+/** The video, and on it the [stage] with the controls. */
+internal class PlayerActivity : StageActivity(), PlayerScreen, SurfaceHolder.Callback {
     private lateinit var picture: SurfaceView
-    private lateinit var stage: Stage
     private lateinit var player: Player
     private lateinit var hud: PlayerHud
     private var started = false
     private var pausedByLeaving = false
     private val tryStart = Runnable(::start)
 
-    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(Scale.wrap(newBase))
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         picture = SurfaceView(this)
-        stage = Stage(this)
         player = Player(this, this)
         val root = FrameLayout(this)
         root.addView(picture, FrameLayout.LayoutParams(FILL, FILL))
@@ -65,9 +52,6 @@ class PlayerActivity : ComponentActivity(), PlayerScreen, SurfaceHolder.Callback
         player.open(path, fromStart)
         hud.run(on = true)
     }
-
-    @SuppressLint("RestrictedApi") // Lint mistakes the public method for the library's own.
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean = stage.read(event) || super.dispatchKeyEvent(event)
 
     override fun onStart() {
         super.onStart()
@@ -101,8 +85,6 @@ class PlayerActivity : ComponentActivity(), PlayerScreen, SurfaceHolder.Callback
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) =
         player.resize(width, height)
 
-    /* ---------- what the player says ---------- */
-
     override fun opened() = hud.opened()
 
     override fun changed() {
@@ -131,19 +113,6 @@ class PlayerActivity : ComponentActivity(), PlayerScreen, SurfaceHolder.Callback
         val always = displays.matchContentFrameRateUserPreference == DisplayManager.MATCH_CONTENT_FRAMERATE_ALWAYS
         val change = if (always) Surface.CHANGE_FRAME_RATE_ALWAYS else Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS
         surface.setFrameRate(rate.toFloat(), fixed, change)
-    }
-
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) hideSystemBars()
-    }
-
-    private fun hideSystemBars() {
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            hide(WindowInsetsCompat.Type.systemBars())
-        }
     }
 
     companion object {

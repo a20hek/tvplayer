@@ -59,15 +59,15 @@ class TracksTest {
     @Test
     fun findsTheChosenTrackInTheNextFile() {
         val next = listOf(
-            subtitle(1, "[Group] Signs and Songs (English)"), subtitle(2, "Full Subtitles [Group]", "en"),
-            subtitle(3, "Completo", "spa"),
+            subtitle(1, "[Group] Signs and Songs (English)"), subtitle(4, "Dialogue [Other]", "en"),
+            subtitle(2, "Full Subtitles [Group]", "en"), subtitle(3, "Completo", "spa"),
         )
         fun pick(title: String, lang: String = "eng", forced: Boolean = false) =
             saved(subtitle(9, title, lang, forced), listOf(subtitle(9, title, lang, forced))).match(next, Track.SUBTITLE)
         assertEquals("signs", 1, pick("Signs & Songs"))
         assertEquals("forced ones are signs", 1, pick("English", forced = true))
         assertEquals("dialogue", 2, pick("Full Subtitles"))
-        assertEquals("the only one that fits", 2, pick("Something Else"))
+        assertEquals("the only one that fits", 3, pick("Something Else", "spa"))
         assertEquals("another way to write the language", 3, pick("Completo", "es"))
         assertEquals("a language that isn't there", null, pick("Full Subtitles", "fra"))
     }

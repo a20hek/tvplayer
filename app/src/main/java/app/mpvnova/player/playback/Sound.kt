@@ -5,14 +5,11 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import androidx.annotation.RequiresApi
 import androidx.core.content.edit
 import app.mpvnova.player.Preferences
@@ -28,7 +25,6 @@ internal class Sound(
     private val route: () -> Unit,
 ) {
     private val manager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-    private val main = Handler(Looper.getMainLooper())
     private var listening = false
     private var interrupted = false
 
@@ -57,7 +53,7 @@ internal class Sound(
         override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) = route()
     }
 
-    init { manager.registerAudioDeviceCallback(devices, main) }
+    init { manager.registerAudioDeviceCallback(devices, null) }
 
     /** Follows the player: [playing] takes the loudspeakers, pausing keeps them until [close]. */
     @SuppressLint("UnspecifiedRegisterReceiverFlag") // Only Android itself can send this one.
@@ -104,12 +100,9 @@ internal class Sound(
     /** Requests with the same listener are the same to Android. */
     @RequiresApi(Build.VERSION_CODES.O)
     private fun modernRequest() = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-        .setAudioAttributes(
-            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build(),
-        )
+        .setAudioAttributes(FILM_SOUND)
         .setWillPauseWhenDucked(true)
-        .setOnAudioFocusChangeListener(focus, main)
+        .setOnAudioFocusChangeListener(focus)
         .build()
 
     private companion object {

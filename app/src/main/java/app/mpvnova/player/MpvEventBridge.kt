@@ -5,7 +5,6 @@ import java.util.concurrent.CopyOnWriteArrayList
 private val eventObservers = CopyOnWriteArrayList<MpvEventObserver>()
 
 fun addMpvObserver(observer: MpvEventObserver) {
-    ensureNativeLibrariesLoaded()
     eventObservers.add(observer)
 }
 
@@ -19,7 +18,6 @@ fun dispatchMpvEventProperty(property: String) {
 }
 
 fun dispatchMpvEventProperty(property: String, value: Long) {
-    if (property == MPV_FIRE_AND_FORGET_RESULT_PROPERTY) return
     for (observer in eventObservers)
         observer.eventProperty(property, value)
 }

@@ -4,8 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.system.Os
 import androidx.core.content.ContextCompat
+import app.mpvnova.player.MPVLib
 import app.mpvnova.player.Preferences
-import app.mpvnova.player.mpvSetOptionString
 
 internal const val PREF_DECODER = "video_decoder"
 internal const val PREF_AUDIO_LANGUAGE = "audio_language"
@@ -19,7 +19,6 @@ internal const val DECODER_COPY = "copy"
 internal const val DECODER_SOFTWARE = "software"
 internal const val DEFAULT_LANGUAGE = "eng,en"
 
-internal const val VIDEO_OUTPUT = "gpu"
 private const val LOCAL_PROTOCOLS = "file,crypto,data"
 private const val READ_AHEAD_BYTES = 64 * 1024 * 1024
 private const val KEPT_BYTES = 32 * 1024 * 1024
@@ -37,7 +36,7 @@ internal enum class TextSize(val title: String, val scale: Double) {
 /** Tells a new mpv everything it has to know before it starts. */
 internal fun configure(context: Context) {
     for ((name, value) in lockdownOptions()) {
-        check(mpvSetOptionString(name, value) >= 0) { "mpv refused $name" }
+        check(MPVLib.setOptionString(name, value) >= 0) { "mpv refused $name" }
     }
     val preferences = Preferences.of(context)
     // Without a config dir libass falls back to fontconfig's own lookup.
@@ -46,7 +45,7 @@ internal fun configure(context: Context) {
     Os.setenv("LIBASS_EXPERIMENTAL_EDGES", "1", true)
     val options = pictureOptions(context, preferences) + soundOptions(context, preferences) +
         subtitleOptions(preferences) + PLAIN_OPTIONS
-    for ((name, value) in options) mpvSetOptionString(name, value)
+    for ((name, value) in options) MPVLib.setOptionString(name, value)
 }
 
 /**
@@ -110,7 +109,7 @@ private fun pictureOptions(context: Context, preferences: SharedPreferences): Li
 )
 
 private fun soundOptions(context: Context, preferences: SharedPreferences): List<Pair<String, String>> {
-    val untouched = context.audioPassthroughMpvCodecs(preferences)
+    val untouched = context.audioPassthroughMpvCodecs()
     return listOf(
         "alang" to preferences.getString(PREF_AUDIO_LANGUAGE, DEFAULT_LANGUAGE).orEmpty(),
         "audio-set-media-role" to "yes",
@@ -124,7 +123,7 @@ private fun subtitleOptions(preferences: SharedPreferences): List<Pair<String, S
     "slang" to preferences.getString(PREF_SUBTITLE_LANGUAGE, DEFAULT_LANGUAGE).orEmpty(),
     "subs-with-matching-audio" to
         if (preferences.getBoolean(PREF_NO_SUBTITLES_FOR_OWN_LANGUAGE, false)) "forced" else "yes",
-    "sub-file-paths" to "subs:sub:subtitles:subtitle",
+    "sub-file-paths" to AUTOMATIC_SUBTITLE_DIRS.joinToString(":"),
     "sub-scale" to TextSize.of(preferences).scale.toString(),
     "sub-font" to SubtitleFonts.FAMILY,
     "sub-outline-size" to "2.4",

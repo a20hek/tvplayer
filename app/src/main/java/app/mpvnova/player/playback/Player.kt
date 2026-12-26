@@ -22,15 +22,11 @@ import java.util.concurrent.Executors
 
 internal const val PREF_PLAY_NEXT = "play_next_episode"
 internal const val PREF_SKIP_SECONDS = "skip_seconds"
-private const val DEFAULT_SKIP = "10"
-private const val MS_PER_SECOND = 1000L
 
-/** What shows a [Player]. */
 internal interface PlayerScreen {
     /** Something has changed: paused or not, the length, the tracks. */
     fun changed()
 
-    /** Another video was opened. */
     fun opened()
 
     /** There is nothing more to play. [failed] when the video could not be played at all, or not to its end. */
@@ -78,15 +74,14 @@ internal class Player(private val context: Context, private val screen: PlayerSc
         }
     var speed = 1.0
         private set
-    var textSize = TextSize.of(preferences)
-        private set
+    val textSize: TextSize get() = TextSize.of(preferences)
 
     val positionMs: Long get() = if (hasPlace) engine.positionMs else startsAtMs
     val durationMs: Long get() = if (hasPlace) engine.durationMs else 0L
     val busy: Boolean get() = !hasPlace || engine.busy
     val frameRate: Double get() = engine.frameRate
     val chapters: List<Chapter> get() = if (hasPlace) engine.chapters else emptyList()
-    val skipMs: Long = (preferences.getString(PREF_SKIP_SECONDS, DEFAULT_SKIP)?.toLongOrNull() ?: 10) * MS_PER_SECOND
+    val skipMs: Long = (preferences.getString(PREF_SKIP_SECONDS, null)?.toLongOrNull() ?: 10) * MS_PER_SECOND
 
     val next: Video? get() = beside(1)
     val previous: Video? get() = beside(-1)
@@ -120,9 +115,7 @@ internal class Player(private val context: Context, private val screen: PlayerSc
     /** Plays the file at [path], from where it was left unless [fromStart]. */
     fun open(path: String, fromStart: Boolean) {
         WatchHistory.load(context)
-        val known = Library.shelf.titleOf(path)
-        val alone by lazy { titlesOf(listOf(describeVideo(path, 0L, numbered = false))).first() }
-        title = known ?: alone
+        title = Library.shelf.titleOf(path) ?: titlesOf(listOf(describeVideo(path, 0L, numbered = false))).first()
         open(title.videos.first { it.path == path }, fromStart)
     }
 
@@ -181,12 +174,9 @@ internal class Player(private val context: Context, private val screen: PlayerSc
         }
     }
 
-    /* ---------- tracks ---------- */
-
     val sounds: List<Track> get() = engine.tracks.filter { it.type == Track.AUDIO }
     val subtitles: List<Track> get() = engine.tracks.filter { it.type == Track.SUBTITLE }
 
-    /** What to call [track] in a menu. */
     fun nameOf(track: Track): String = nameOf(track, engine.tracks, downloads.map { it.path }.toSet())
 
     fun chooseSound(track: Track) {
@@ -210,7 +200,7 @@ internal class Player(private val context: Context, private val screen: PlayerSc
     /** Shows a subtitle that was just downloaded. [done] hears whether it could be read. */
     fun addSubtitle(file: File, language: String, done: (Boolean) -> Unit) {
         downloads += file
-        engine.addSubtitle(file, "Online", language) { worked ->
+        engine.addSubtitle(file, language) { worked ->
             if (!worked) {
                 downloads -= file
                 SubtitleCache.discard(file)
@@ -226,8 +216,6 @@ internal class Player(private val context: Context, private val screen: PlayerSc
 
     /** On mpv's thread. */
     override fun choose(tracks: List<Track>): List<TrackChoice> = choices.of(tracks)
-
-    /* ---------- fine tuning ---------- */
 
     var subtitleDelayMs: Int
         get() = choices.subtitleDelayMs
@@ -251,7 +239,7 @@ internal class Player(private val context: Context, private val screen: PlayerSc
 
     /** False when the sound is passed on untouched, which leaves no say in its speed. */
     fun changeSpeed(value: Double): Boolean {
-        val allowed = value == 1.0 || !isSpdifAudioFormat(engine.audioFormat)
+        val allowed = value == 1.0 || engine.audioFormat?.startsWith("spdif-") != true
         if (allowed) {
             speed = value
             engine.set("speed", value.toString())
@@ -260,7 +248,6 @@ internal class Player(private val context: Context, private val screen: PlayerSc
     }
 
     fun changeTextSize(size: TextSize) {
-        textSize = size
         preferences.edit { putInt(PREF_TEXT_SIZE, size.ordinal) }
         engine.set("sub-scale", size.scale.toString())
     }
@@ -270,8 +257,6 @@ internal class Player(private val context: Context, private val screen: PlayerSc
         engine.set("sub-visibility", if (subtitles == SubtitlePlace.HIDDEN) "no" else "yes")
         engine.set("sub-pos", if (subtitles == SubtitlePlace.RAISED) RAISED_PERCENT else "100")
     }
-
-    /* ---------- what the engine says ---------- */
 
     override fun changed() {
         session.update()

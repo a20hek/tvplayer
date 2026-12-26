@@ -18,7 +18,7 @@ internal class TvApplication : Application() {
                 // Unlocking the keys takes a moment.
                 TmdbSettings.key(this)
                 SubtitleProviderSettings.enabledProviders(this)
-                ensureNativeLibrariesLoaded()
+                MPVLib.ensureLoaded()
             }
             false
         }

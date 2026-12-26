@@ -33,19 +33,15 @@ internal fun matchingLocalSubtitleFiles(videoFile: File): List<File> {
                     candidate.isFile && candidate.canRead()
             }
             .distinctBy { it.absolutePath }
-            .map { candidate ->
-                RankedSidecar(candidate, matchingSubtitleRank(videoBase, candidate.nameWithoutExtension),
-                    candidate.name.lowercase(Locale.ROOT))
-            }
-            .sortedWith(compareBy<RankedSidecar> { it.rank }.thenBy { it.name })
-            .map { it.file }
+            .sortedWith(
+                compareBy<File> { !it.nameWithoutExtension.equals(videoBase, ignoreCase = true) }
+                    .thenBy { it.name.lowercase(Locale.ROOT) },
+            )
             .toList()
     }
 }
 
-private data class RankedSidecar(val file: File, val rank: Int, val name: String)
-
-private val AUTOMATIC_SUBTITLE_DIRS = listOf("subs", "sub", "subtitles", "subtitle")
+internal val AUTOMATIC_SUBTITLE_DIRS = listOf("subs", "sub", "subtitles", "subtitle")
 
 private fun automaticSubtitleSearchDirs(canonicalParent: File): List<File> = buildList {
     add(canonicalParent)
@@ -83,7 +79,3 @@ internal fun subtitleBaseMatchesVideo(subtitleBase: String, videoBase: String): 
             )
 
 private val AUTOMATIC_SUBTITLE_SEPARATORS = setOf('.', '-', '_', ' ', '[', '(')
-
-private fun matchingSubtitleRank(videoBase: String, subtitleBase: String): Int {
-    return if (subtitleBase.equals(videoBase, ignoreCase = true)) 0 else 1
-}

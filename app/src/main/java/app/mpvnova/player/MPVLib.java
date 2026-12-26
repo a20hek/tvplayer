@@ -65,7 +65,7 @@ public final class MPVLib {
     }
 
     public static void logMessage(String prefix, int level, String text) {
-        MpvLogBridgeKt.dispatchMpvLogMessage(prefix, level, text);
+        // Nothing listens, but libplayer.so looks this method up by name and fails without it.
     }
 
     public static String stringFromUtf8(byte[] value) {

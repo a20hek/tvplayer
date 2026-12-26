@@ -12,9 +12,8 @@ class MpvRuntimeOwnershipTest {
         try {
             assertTrue(MpvRuntimeOwnership.tryAcquire(first))
             assertFalse(MpvRuntimeOwnership.tryAcquire(second))
-            assertTrue(MpvRuntimeOwnership.isOwnedBy(first))
         } finally {
-            MpvRuntimeOwnership.release(first)
+            MpvRuntimeOwnership.destroyAndRelease(first) {}
         }
     }
 
@@ -24,10 +23,10 @@ class MpvRuntimeOwnershipTest {
         val other = Any()
         try {
             assertTrue(MpvRuntimeOwnership.tryAcquire(owner))
-            MpvRuntimeOwnership.release(other)
-            assertTrue(MpvRuntimeOwnership.isOwnedBy(owner))
+            MpvRuntimeOwnership.destroyAndRelease(other) {}
+            assertFalse(MpvRuntimeOwnership.tryAcquire(other))
         } finally {
-            MpvRuntimeOwnership.release(owner)
+            MpvRuntimeOwnership.destroyAndRelease(owner) {}
         }
     }
 }

@@ -5,34 +5,24 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Surface
 import app.mpvnova.player.MPV_FIRE_AND_FORGET_COMMAND_ID
+import app.mpvnova.player.MPVLib
 import app.mpvnova.player.MpvEvent
 import app.mpvnova.player.MpvEventObserver
 import app.mpvnova.player.MpvFormat
 import app.mpvnova.player.MpvRuntimeOwnership
 import app.mpvnova.player.addMpvObserver
-import app.mpvnova.player.mpvAttachSurface
-import app.mpvnova.player.mpvCommandAsync
 import app.mpvnova.player.mpvCommandFireAndForget
-import app.mpvnova.player.mpvCreate
-import app.mpvnova.player.mpvDestroy
-import app.mpvnova.player.mpvDetachSurface
-import app.mpvnova.player.mpvGetPropertyString
-import app.mpvnova.player.mpvInit
-import app.mpvnova.player.mpvObserveProperty
 import app.mpvnova.player.mpvSetPropertyAsync
-import app.mpvnova.player.mpvSetPropertyString
 import app.mpvnova.player.removeMpvObserver
 import java.io.File
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.concurrent.thread
 
-/** How a file came to its end. */
 internal class Ending(val failed: Boolean, val finished: Boolean, val positionMs: Long, val durationMs: Long)
 
 /** What the engine tells its owner, on the main thread unless it says otherwise. */
 internal interface EngineListener {
-    /** Something that is shown has changed. */
     fun changed()
 
     /** The file and anything that plays on after it are over. */
@@ -74,9 +64,10 @@ internal class Engine(private val context: Context, private val listener: Engine
     @Volatile var frameRate = 0.0
         private set
 
-    /** Whether the picture on the screen is still on its way: a file is opening, or a seek hasn't landed. */
     @Volatile private var opening = true
     @Volatile private var starved = false
+
+    /** Whether the picture on the screen is still on its way: a file is opening, or a seek hasn't landed. */
     val busy: Boolean get() = opening || starved || seekTargetMs != null
 
     /** More than one when an .m3u list plays; such a list has no position of its own. */
@@ -90,16 +81,16 @@ internal class Engine(private val context: Context, private val listener: Engine
     fun start(): Boolean {
         if (!MpvRuntimeOwnership.tryAcquire(this)) return false
         try {
-            mpvCreate(context.applicationContext)
+            MPVLib.create(context.applicationContext)
             configure(context)
-            mpvInit()
+            MPVLib.init()
         } catch (error: IllegalStateException) {
-            MpvRuntimeOwnership.destroyAndRelease(this, ::mpvDestroy)
+            MpvRuntimeOwnership.destroyAndRelease(this, MPVLib::destroy)
             throw error
         }
         running = true
         addMpvObserver(this)
-        for ((name, format) in WATCHED) mpvObserveProperty(name, format)
+        for ((name, format) in WATCHED) MPVLib.observeProperty(name, format)
         return true
     }
 
@@ -109,29 +100,29 @@ internal class Engine(private val context: Context, private val listener: Engine
         running = false
         removeMpvObserver(this)
         main.removeCallbacksAndMessages(null)
-        thread(name = "mpv-close") { MpvRuntimeOwnership.destroyAndRelease(this, ::mpvDestroy) }
+        thread(name = "mpv-close") { MpvRuntimeOwnership.destroyAndRelease(this, MPVLib::destroy) }
     }
 
     fun attach(surface: Surface) {
         if (!running) return
-        mpvAttachSurface(surface)
-        mpvSetPropertyString("vo", VIDEO_OUTPUT)
-        mpvSetPropertyString("force-window", "yes")
+        MPVLib.attachSurface(surface)
+        MPVLib.setPropertyString("vo", "gpu")
+        MPVLib.setPropertyString("force-window", "yes")
         surfaceReady = true
         waiting?.let(::send)
     }
 
     fun resize(width: Int, height: Int) {
-        if (running) mpvSetPropertyString("android-surface-size", "${width}x$height")
+        if (running) MPVLib.setPropertyString("android-surface-size", "${width}x$height")
     }
 
     fun detach() {
         if (!running || !surfaceReady) return
         surfaceReady = false
         // Both wait until mpv has let go of the surface, which Android is about to destroy.
-        mpvSetPropertyString("vo", "null")
-        mpvSetPropertyString("force-window", "no")
-        mpvDetachSurface()
+        MPVLib.setPropertyString("vo", "null")
+        MPVLib.setPropertyString("force-window", "no")
+        MPVLib.detachSurface()
     }
 
     /** Plays [file] in place of whatever plays now, with [subtitles] from beside it. */
@@ -179,14 +170,14 @@ internal class Engine(private val context: Context, private val listener: Engine
     fun select(choice: TrackChoice) = set(optionOf(choice.type), choice.id?.toString() ?: "no")
 
     /** Adds and selects a subtitle [file]. [done] hears whether mpv could read it. */
-    fun addSubtitle(file: File, title: String, language: String, done: (Boolean) -> Unit) {
-        ask("sub-add", file.path, "select", title, language, done = done)
+    fun addSubtitle(file: File, language: String, done: (Boolean) -> Unit) {
+        ask("sub-add", file.path, "select", "Online", language, done = done)
     }
 
     private fun ask(vararg command: String, done: (Boolean) -> Unit) {
         val request = ++lastRequest
         replies[request] = done
-        if (!running || mpvCommandAsync(request, command) < 0) main.post { reply(request, worked = false) }
+        if (!running || MPVLib.commandAsync(request, command) < 0) main.post { reply(request, worked = false) }
     }
 
     private fun reply(request: Long, worked: Boolean) { replies.remove(request)?.invoke(worked) }
@@ -200,8 +191,8 @@ internal class Engine(private val context: Context, private val listener: Engine
 
     override fun eventProperty(property: String) {
         when (property) {
-            "track-list" -> tracks = tracksFrom(mpvGetPropertyString(property))
-            "chapter-list" -> chapters = chaptersFrom(mpvGetPropertyString(property))
+            "track-list" -> tracks = tracksFrom(MPVLib.getPropertyString(property))
+            "chapter-list" -> chapters = chaptersFrom(MPVLib.getPropertyString(property))
             else -> return
         }
         tell()
@@ -247,9 +238,9 @@ internal class Engine(private val context: Context, private val listener: Engine
 
     /** mpv waits for this to return, so what is set here holds before anything is decoded. */
     private fun chooseTracks() {
-        val found = tracksFrom(mpvGetPropertyString("track-list")).also { tracks = it }
+        val found = tracksFrom(MPVLib.getPropertyString("track-list")).also { tracks = it }
         for (choice in listener.choose(found)) {
-            mpvSetPropertyString("file-local-options/${optionOf(choice.type)}", choice.id?.toString() ?: "no")
+            MPVLib.setPropertyString("file-local-options/${optionOf(choice.type)}", choice.id?.toString() ?: "no")
         }
     }
 

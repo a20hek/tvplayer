@@ -2,7 +2,6 @@ package app.mpvnova.player.playback
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.SharedPreferences
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
@@ -31,7 +30,7 @@ internal enum class Codec(val mpv: String, val sampleRate: Int, val channelMask:
 
 private val KNOWN_ENCODINGS = Codec.entries.flatMap { it.encodings.asList() }.toSet()
 
-private val FILM_SOUND: AudioAttributes by lazy {
+internal val FILM_SOUND: AudioAttributes by lazy {
     AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
         .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build()
 }
@@ -39,11 +38,9 @@ private val FILM_SOUND: AudioAttributes by lazy {
 internal fun Context.audioPassthroughConfigured(): Boolean =
     Preferences.of(this).getBoolean(PREF_PASS_THROUGH, false)
 
-internal fun isSpdifAudioFormat(format: String?): Boolean = format?.startsWith("spdif-") == true
-
 /** What mpv should send on without decoding it. Nothing means that the TV gets plain sound. */
-internal fun Context.audioPassthroughMpvCodecs(preferences: SharedPreferences): List<String> {
-    if (!preferences.getBoolean(PREF_PASS_THROUGH, false)) return emptyList()
+internal fun Context.audioPassthroughMpvCodecs(): List<String> {
+    if (!audioPassthroughConfigured()) return emptyList()
     val manager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
     val outputs = manager.hdmiOutputs().ifEmpty { return emptyList() }
     val advertised = manager.advertisedEncodings(outputs)
@@ -97,7 +94,7 @@ private fun travels(codec: Codec): Boolean = Build.VERSION.SDK_INT >= Build.VERS
 private fun playsDirectly(encoding: Int): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
     listOf(AudioFormat.CHANNEL_OUT_5POINT1, AudioFormat.CHANNEL_OUT_STEREO).any { supported(encoding, FILM_RATE, it) }
 
-@Suppress("DEPRECATION") // The newer question doesn't exist on this TV's Android.
+@Suppress("DEPRECATION") // getDirectPlaybackSupport, which replaces it, needs Android 13.
 @androidx.annotation.RequiresApi(Build.VERSION_CODES.Q)
 private fun supported(encoding: Int, sampleRate: Int, channelMask: Int): Boolean = try {
     val format = AudioFormat.Builder()

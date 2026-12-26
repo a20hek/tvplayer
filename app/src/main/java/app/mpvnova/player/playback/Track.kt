@@ -29,7 +29,7 @@ internal data class Track(
 
 internal class Chapter(val title: String?, val atMs: Long)
 
-private const val MS_PER_SECOND = 1000
+internal const val MS_PER_SECOND = 1000L
 
 internal fun tracksFrom(json: String?): List<Track> = objectsIn(json).mapNotNull { entry ->
     val id = entry.strictInt("id") ?: return@mapNotNull null
@@ -67,7 +67,7 @@ private const val MAX_NAME = 34
  * What to call [track] in a menu that lists [all]. The names people give tracks are long and full of codecs, so they
  * only show where the language alone doesn't tell two tracks apart.
  */
-internal fun nameOf(track: Track, all: List<Track>, online: Set<String> = emptySet()): String {
+internal fun nameOf(track: Track, all: List<Track>, online: Set<String>): String {
     fun plain(it: Track): String {
         val language = languageName(it.lang)
         if (language == null && it.file != null) return SUBTITLE_FILE

@@ -10,11 +10,6 @@ class LauncherActivity : Activity() {
         launchHome()
     }
 
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        launchHome()
-    }
-
     @Suppress("DEPRECATION")
     private fun launchHome() {
         startActivity(
