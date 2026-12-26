@@ -77,7 +77,7 @@ private class FillingButton(context: android.content.Context) : View(context) {
     private val shape = RectF()
     private val outline = Path()
     var fraction = 0f
-        set(value) { field = value.coerceIn(0f, 1f); invalidate() }
+        set(value) { field = value; invalidate() }
 
     override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) {
         shape.set(0f, 0f, w.toFloat(), h.toFloat())

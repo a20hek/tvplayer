@@ -7,7 +7,6 @@ import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
 import android.view.SurfaceView
-import androidx.annotation.RequiresApi
 
 /**
  * Lets glass show the video that runs behind it. Android can't blur a video, so this takes a small picture of it
@@ -41,29 +40,24 @@ internal class VideoGlass(
     }
 
     private fun take() {
-        main.removeCallbacks(again)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && !underway && video.holder.surface.isValid) copy()
+        if (!underway) {
+            underway = true
+            still(Backdrop.WIDTH, Backdrop.HEIGHT) { picture ->
+                underway = false
+                if (picture != null) {
+                    darken(Canvas(picture))
+                    backdrop.show(picture)
+                }
+            }
+        }
         if (watching) main.postDelayed(again, if (moving) MOVING_MS else STILL_MS)
     }
 
-    @RequiresApi(Build.VERSION_CODES.N)
-    private fun copy() {
-        val picture = Bitmap.createBitmap(Backdrop.WIDTH, Backdrop.HEIGHT, Bitmap.Config.ARGB_8888)
-        underway = true
-        PixelCopy.request(video, picture, { result ->
-            underway = false
-            if (result == PixelCopy.SUCCESS) {
-                darken(Canvas(picture))
-                backdrop.show(picture)
-            }
-        }, main)
-    }
-
-    /** The picture on the screen now, for a page about it. Nothing comes back where Android can't tell. */
-    fun still(width: Int, height: Int, got: (Bitmap) -> Unit) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N || !video.holder.surface.isValid) return
+    /** Gives [got] the picture on the screen now, or null when Android can't tell. */
+    fun still(width: Int, height: Int, got: (Bitmap?) -> Unit) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N || !video.holder.surface.isValid) return got(null)
         val picture = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        PixelCopy.request(video, picture, { if (it == PixelCopy.SUCCESS) got(picture) }, main)
+        PixelCopy.request(video, picture, { got(if (it == PixelCopy.SUCCESS) picture else null) }, main)
     }
 
     private companion object {

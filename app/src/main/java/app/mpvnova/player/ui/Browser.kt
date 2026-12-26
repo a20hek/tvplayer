@@ -6,10 +6,12 @@ import app.mpvnova.player.Progress
 import app.mpvnova.player.StoragePermission
 import app.mpvnova.player.WatchHistory
 import app.mpvnova.player.library.Library
+import app.mpvnova.player.library.NextUp
 import app.mpvnova.player.library.Shelf
 import app.mpvnova.player.library.Title
 import app.mpvnova.player.library.Video
 import app.mpvnova.player.library.mayReveal
+import app.mpvnova.player.library.playFirst
 
 internal const val PREF_HIDE_SPOILERS = "hide_spoilers"
 
@@ -37,7 +39,6 @@ internal class Browser(
     init {
         stage.open(home)
         home.enter()
-        refresh()
     }
 
     /** Shows what is on the drives and in the history now. */
@@ -60,7 +61,7 @@ internal class Browser(
     fun openSidebar() = sidebar.open(page)
 
     fun open(shown: Title) {
-        if (page !== title) behindTitle = page
+        behindTitle = page
         title.show(shown)
         go(title)
     }
@@ -77,8 +78,27 @@ internal class Browser(
 
     fun mayReveal(video: Video, of: Title): Boolean = mayReveal(video, of, hidesSpoilers(context), history)
 
-    /** What holding OK on a card offers. */
-    fun menuFor(card: Card, video: Video, of: Title?, wholeTitle: Boolean) {
+    /** OK on the highlighted card. */
+    fun press(cards: CardField<*>) {
+        cards.currentCard?.press()
+        when (val item = cards.current) {
+            is Title -> open(item)
+            is NextUp -> play(item.video)
+            is Video -> play(item)
+        }
+    }
+
+    /** OK held on the highlighted card. */
+    fun hold(cards: CardField<*>) {
+        val card = cards.currentCard ?: return
+        when (val item = cards.current) {
+            is Title -> menuFor(card, playFirst(item, history).video, item, wholeTitle = true)
+            is NextUp -> menuFor(card, item.video, item.title, wholeTitle = false)
+            is Video -> menuFor(card, item, shelf.titleOf(item.path), wholeTitle = false)
+        }
+    }
+
+    private fun menuFor(card: Card, video: Video, of: Title?, wholeTitle: Boolean) {
         val marked = if (wholeTitle && of != null) of.videos else listOf(video)
         val seen = marked.all { history(it.path)?.isFinished == true }
         Menu(

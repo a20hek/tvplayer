@@ -29,7 +29,7 @@ import java.util.concurrent.Executors
 internal class FindPage(
     stage: Stage,
     private val player: Player,
-    still: (width: Int, height: Int, got: (Bitmap) -> Unit) -> Unit,
+    still: (width: Int, height: Int, got: (Bitmap?) -> Unit) -> Unit,
 ) : Page(stage) {
     private class Row(val view: RowItem, val act: () -> Unit)
 
@@ -73,6 +73,7 @@ internal class FindPage(
         place(words, left = 124, top = 732, width = 800)
         place(column, left = 1060, top = 190, width = 780)
         still(SHOT_WIDTH, SHOT_HEIGHT) { picture ->
+            if (picture == null) return@still
             shot.bitmap = picture
             haze.setImageBitmap(Bitmap.createScaledBitmap(picture, 160, 90, true).blurred(8, 1.3f))
         }
@@ -183,7 +184,6 @@ internal class FindPage(
     }
 
     private fun download(result: OpenSubtitlesResult, row: RowItem) {
-        if (busy) return
         busy = true
         row.busy()
         val asked = ticket
@@ -242,7 +242,7 @@ internal class FindPage(
 
     /** Keeps the highlighted row in the middle of the screen, once there are more than fit. */
     private fun scroll(animated: Boolean) = column.post {
-        val row = rows.getOrNull(selected)?.view ?: return@post
+        val row = rows[selected].view
         val room = maxOf(0, column.height - u(ROOM))
         val target = (row.top + row.height / 2 - u(ROOM) / 2).coerceIn(0, room)
         column.glideTo(-target.toFloat(), animated)

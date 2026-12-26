@@ -89,10 +89,10 @@ internal class TitlePage(private val browser: Browser) : Page(browser.stage) {
         if (shown.isShow) {
             episodes.show(shown.videos, if (below) episodes.selected else shown.videos.indexOf(upNext.video))
             seasonLabel()
-        }
-        Artwork.details(episodes, shown) { found ->
-            details = found
-            if (shown.isShow) episodes.rebind()
+            Artwork.details(episodes, shown) { found ->
+                details = found
+                episodes.rebind()
+            }
         }
         Artwork.later(lead, { readFacts(upNext.video) }) { found -> showFacts(shown, upNext.video, found) }
     }
@@ -121,8 +121,8 @@ internal class TitlePage(private val browser: Browser) : Page(browser.stage) {
         else "%.0f MB".format(Locale.ROOT, gigabytes * 1000)
         val kind = listOfNotNull(video.file.extension.uppercase(Locale.ROOT), found?.lines, found?.codec)
         facts[0].say(listOf(kind.joinToString(" · "), size))
-        facts[1].say(found?.audio.orEmpty().ifEmpty { listOf("No Languages Given") })
-        facts[2].say(found?.subtitles.orEmpty().ifEmpty { listOf("None") })
+        facts[1].say(if (found == null) UNKNOWN else found.audio.ifEmpty { listOf("No Languages Given") })
+        facts[2].say(if (found == null) UNKNOWN else found.subtitles.ifEmpty { listOf("None") })
     }
 
     private fun bindEpisode(card: Card, video: Video) {
@@ -160,9 +160,7 @@ internal class TitlePage(private val browser: Browser) : Page(browser.stage) {
             Key.LEFT, Key.RIGHT -> sideways(key)
             Key.OK -> press()
             Key.PLAY -> next?.let { browser.play(if (canHold) episodes.current ?: it.video else it.video) }
-            Key.HOLD -> episodes.current?.let { video ->
-                episodes.currentCard?.let { browser.menuFor(it, video, title, wholeTitle = false) }
-            }
+            Key.HOLD -> browser.hold(episodes)
             Key.BACK -> if (below) move(down = false) else browser.closeTitle()
             else -> Unit
         }
@@ -183,7 +181,9 @@ internal class TitlePage(private val browser: Browser) : Page(browser.stage) {
         light(true)
     }
 
-    private fun seasonLabel() = season.title("Season ${episodes.current?.season ?: 1}")
+    private fun seasonLabel() = season.title(seasonName(episodes.current?.season ?: 1))
+
+    private fun seasonName(number: Int) = if (number == 0) "Specials" else "Season $number"
 
     private fun move(down: Boolean) {
         light(false)
@@ -201,10 +201,7 @@ internal class TitlePage(private val browser: Browser) : Page(browser.stage) {
         val shown = title ?: return
         val upNext = next ?: return
         if (below) {
-            if (shown.isShow) {
-                episodes.currentCard?.press()
-                episodes.current?.let { browser.play(it) }
-            }
+            if (shown.isShow) browser.press(episodes)
             return
         }
         buttons[button].press()
@@ -222,7 +219,7 @@ internal class TitlePage(private val browser: Browser) : Page(browser.stage) {
     private fun chooseSeason(shown: Title) {
         val now = episodes.current?.season
         val entries = shown.seasons.map { number ->
-            Entry(if (number == 0) "Specials" else "Season $number", chosen = number == now) {
+            Entry(seasonName(number), chosen = number == now) {
                 episodes.select(shown.videos.indexOfFirst { it.season == number })
                 seasonLabel()
                 move(down = true)
@@ -241,6 +238,9 @@ internal class TitlePage(private val browser: Browser) : Page(browser.stage) {
         const val FACT_GAP = 40
         const val SEASON_MENU_LEFT = 560
         const val BYTES_PER_GB = 1_000_000_000f
+
+        /** For a file that can't be read, which mpv may still play. */
+        val UNKNOWN = listOf("Unknown")
     }
 }
 

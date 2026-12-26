@@ -71,7 +71,6 @@ internal class Skips(private val hud: FrameLayout, private val backdrop: Backdro
             view.scaleX = SMALL
             view.scaleY = SMALL
         }
-        view.animate().cancel()
         view.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(0).setInterpolator(Spring.POP)
             .setDuration(Spring.POP_MS).withEndAction { leave(view) }.start()
     }

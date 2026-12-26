@@ -13,7 +13,9 @@ import java.util.Locale
 @SuppressLint("ViewConstructor")
 internal class LibraryPage(private val browser: Browser) : Page(browser.stage) {
     /** One line of the list and what it shows. Folders show their files, the rest shows posters. */
-    private class Place(val icon: Icon, val name: String, val titles: List<Title>?, val files: List<Video>?)
+    private class Place(
+        val icon: Icon, val name: String, val titles: List<Title>?, val files: List<Video>?, val drive: Drive? = null,
+    )
 
     private val backdrop = Backdrop()
     private val list = Column(context)
@@ -41,10 +43,11 @@ internal class LibraryPage(private val browser: Browser) : Page(browser.stage) {
         places = placesOf()
         list.removeAllViews()
         lines = places.mapIndexed { index, place ->
-            val drive = driveAbove(index)
+            // The drive's name stands above its first folder.
+            val drive = place.drive?.takeIf { it != places.getOrNull(index - 1)?.drive }
             if (drive != null) list.addView(
                 context.label(21, Weight.SEMIBOLD, Ink.white(0.42)).apply {
-                    text = drive
+                    text = drive.name
                     setPadding(u(16), u(26), 0, u(10))
                 },
             )
@@ -77,16 +80,8 @@ internal class LibraryPage(private val browser: Browser) : Page(browser.stage) {
         while (folders().size == 1 && folders().keys.first().isNotEmpty()) root += folders().keys.first() + "/"
         return folders().toSortedMap(String.CASE_INSENSITIVE_ORDER).map { (folder, inside) ->
             val name = folder.ifEmpty { root.trimEnd('/').substringAfterLast('/') }
-            Place(Icon.FOLDER, name, null, inside.sortedWith(BY_NAME))
+            Place(Icon.FOLDER, name, null, inside.sortedWith(BY_NAME), drive)
         }
-    }
-
-    /** The drive's name above its first folder. */
-    private fun driveAbove(index: Int): String? {
-        val first = places[index].files?.firstOrNull() ?: return null
-        fun driveOf(video: Video) = browser.shelf.drives.firstOrNull { video.path.startsWith(it.path + "/") }
-        val before = places.getOrNull(index - 1)?.files?.firstOrNull()?.let(::driveOf)
-        return driveOf(first)?.takeIf { it != before }?.name
     }
 
     private val grid: CardField<*>? get() = places.getOrNull(selected)?.let { if (it.files == null) posters else files }
@@ -124,7 +119,7 @@ internal class LibraryPage(private val browser: Browser) : Page(browser.stage) {
     override fun key(key: Key, repeats: Int) {
         when (key) {
             Key.BACK -> if (inGrid) enterGrid(false) else browser.openSidebar()
-            Key.HOLD -> hold()
+            Key.HOLD -> grid?.let(browser::hold)
             else -> if (inGrid) keyInGrid(key, repeats) else keyInList(key, repeats)
         }
     }
@@ -142,26 +137,10 @@ internal class LibraryPage(private val browser: Browser) : Page(browser.stage) {
     private fun keyInGrid(key: Key, repeats: Int) {
         val cards = grid ?: return
         when (key) {
-            Key.OK -> open(cards)
+            Key.OK -> browser.press(cards)
             Key.PLAY -> (cards.current as? Title)?.let { browser.play(playFirst(it, browser.history).video) }
-                ?: open(cards)
+                ?: browser.press(cards)
             else -> if (!cards.move(key) && key == Key.LEFT && repeats == 0) enterGrid(false)
-        }
-    }
-
-    private fun open(cards: CardField<*>) {
-        cards.currentCard?.press()
-        when (val item = cards.current) {
-            is Title -> browser.open(item)
-            is Video -> browser.play(item)
-        }
-    }
-
-    private fun hold() {
-        val card = grid?.currentCard ?: return
-        when (val item = grid?.current) {
-            is Title -> browser.menuFor(card, playFirst(item, browser.history).video, item, wholeTitle = true)
-            is Video -> browser.menuFor(card, item, browser.shelf.titleOf(item.path), wholeTitle = false)
         }
     }
 
@@ -172,10 +151,7 @@ internal class LibraryPage(private val browser: Browser) : Page(browser.stage) {
         fill()
         light(true)
         // A long list moves so the line stays on the screen.
-        val line = lines[selected]
-        val room = u(CANVAS_HEIGHT - TOP - LIST_END)
-        val target = -(line.top + line.height - room).coerceAtLeast(0).toFloat()
-        list.glideTo(target)
+        list.reveal(lines[selected], u(CANVAS_HEIGHT - TOP - LIST_END))
     }
 
     private fun enterGrid(enter: Boolean) {

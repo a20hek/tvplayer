@@ -11,6 +11,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.view.View
+import app.mpvnova.player.fractionOf
 
 /** How far the video is, with the time below the playhead. It grows while the playhead is being moved. */
 internal class Timeline(context: Context) : View(context) {
@@ -51,7 +52,7 @@ internal class Timeline(context: Context) : View(context) {
         }
 
     fun show(positionMs: Long, durationMs: Long) {
-        val reached = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+        val reached = fractionOf(positionMs, durationMs)
         val passed = clock(positionMs)
         val left = if (durationMs > 0) "−" + clock(durationMs - positionMs) else ""
         if (reached == fraction && passed == now && left == rest) return

@@ -58,8 +58,7 @@ internal fun View.smallPicture(): Bitmap? {
 
 /** A full page. Pages fade into each other. */
 internal abstract class Page(protected val stage: Stage) : FrameLayout(stage.context), Layer {
-    protected var lit = false
-        private set
+    protected val lit get() = stage.top === this
 
     init {
         clipChildren = false
@@ -71,10 +70,7 @@ internal abstract class Page(protected val stage: Stage) : FrameLayout(stage.con
     open fun enter() = fade(true, PAGE_MS)
     fun exit() = fade(false, PAGE_MS)
 
-    override fun focus(on: Boolean) {
-        lit = on
-        light(on)
-    }
+    override fun focus(on: Boolean) = light(on)
 
     /** Highlights what the remote is on, or takes the highlight away. */
     protected abstract fun light(on: Boolean)

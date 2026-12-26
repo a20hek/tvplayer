@@ -18,6 +18,7 @@ import app.mpvnova.player.WyzieSubtitlesClient
 import app.mpvnova.player.isValidApiKey
 import app.mpvnova.player.library.DetailsStore
 import app.mpvnova.player.library.Library
+import app.mpvnova.player.library.languageName
 import app.mpvnova.player.playback.DECODER_COPY
 import app.mpvnova.player.playback.DECODER_HARDWARE
 import app.mpvnova.player.playback.DECODER_SOFTWARE
@@ -140,10 +141,10 @@ internal class SettingsList(private val browser: Browser, private val changed: (
     private fun language(icon: Icon, title: String, key: String, about: String, none: String? = null): Setting {
         fun current() = saved.getString(key, DEFAULT_LANGUAGE).orEmpty()
         fun name() = if (current().isEmpty()) none.orEmpty()
-            else Locale.forLanguageTag(current().substringBefore(',')).getDisplayLanguage(Locale.ENGLISH)
+            else languageName(current().substringBefore(',')).orEmpty()
         return Setting(icon, title, about, ::name) {
             val names = COMMON_SUBTITLE_LANGUAGES.map { it.code.substringBefore('-') }.distinct()
-                .map { code -> code to Locale.forLanguageTag(code).getDisplayLanguage(Locale.ENGLISH) }
+                .mapNotNull { code -> languageName(code)?.let { code to it } }
             val all = listOfNotNull(none?.let { "" to it }) + names.sortedBy { it.second }
             menu(all.map { (code, shown) ->
                 Entry(shown, chosen = shown == name()) {

@@ -60,6 +60,9 @@ internal class Column(context: Context) : LinearLayout(context) {
 
     override fun onMeasure(widthSpec: Int, heightSpec: Int) =
         super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+
+    /** Scrolls so that [line] ends within the first [room] pixels. */
+    fun reveal(line: View, room: Int) = glideTo(-(line.bottom - room).coerceAtLeast(0).toFloat())
 }
 
 /** A button or a line that grows a little while the remote is on it. */

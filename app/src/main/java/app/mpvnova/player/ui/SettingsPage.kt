@@ -97,10 +97,7 @@ internal class SettingsPage(private val browser: Browser) : Page(browser.stage) 
         rows[selected].light(true)
         explain()
         // Keeps the line, and the heading or line before it, between the title and the lower edge.
-        val row = rows[selected]
-        val room = u(CANVAS_HEIGHT - TOP - 90)
-        val target = (row.bottom - room).coerceAtLeast(0)
-        column.glideTo(-target.toFloat())
+        column.reveal(rows[selected], u(CANVAS_HEIGHT - TOP - 90))
     }
 
     private companion object { const val TOP = 190 }

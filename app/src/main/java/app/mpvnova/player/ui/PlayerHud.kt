@@ -98,8 +98,7 @@ internal class PlayerHud(
     /** Runs only while the player is on the screen. */
     fun run(on: Boolean) {
         removeCallbacks(tick)
-        if (on) tick.run()
-        glass.watch(on && shown)
+        if (on) tick.run() else glass.watch(false)
     }
 
     fun close() {
@@ -116,8 +115,7 @@ internal class PlayerHud(
         Artwork.details(heading, player.title) { found ->
             found?.episode(player.video)?.name?.let { episode.say("${player.video.number()} · $it") }
         }
-        if (zone == Zone.PANEL) go(Zone.OFF)
-        if (zone == Zone.OFF) hide()
+        if (zone == Zone.OFF || zone == Zone.PANEL) hide()
         changed()
     }
 
@@ -153,7 +151,6 @@ internal class PlayerHud(
             if (!upNext.shown) {
                 player.next?.let { upNext.show(player.title, it) }
                 if (!player.paused && onTop) hide()
-                glass.refresh()
             }
             upNext.fraction(1 - left / UP_NEXT_MS.toFloat())
         }
@@ -186,11 +183,9 @@ internal class PlayerHud(
 
     private fun hide() {
         removeCallbacks(fallAsleep)
-        go(Zone.OFF)
         shown = false
-        scrub.cancel()
+        go(Zone.OFF)
         glass.watch(upNext.shown)
-        arrange()
     }
 
     private fun go(next: Zone) {
@@ -258,7 +253,7 @@ internal class PlayerHud(
                 player.goesOn = false
                 upNext.hide()
             }
-            key == Key.PLAY -> {
+            key == Key.PLAY || (key == Key.OK && zone <= Zone.BAR) -> {
                 val held = scrub.active
                 commit()
                 player.setPaused(!held && !player.paused)
@@ -289,10 +284,6 @@ internal class PlayerHud(
 
     private fun barKey(key: Key, repeats: Int) {
         when (key) {
-            Key.OK -> {
-                player.setPaused(!player.paused)
-                wake()
-            }
             Key.LEFT, Key.RIGHT -> sideways(if (key == Key.LEFT) -1 else 1, repeats)
             Key.UP -> {
                 button = 0
@@ -328,7 +319,6 @@ internal class PlayerHud(
                 light(true)
             }
             Key.OK -> {
-                removeCallbacks(fallAsleep)
                 buttonViews[button].press()
                 menus.open(PlayerMenus.Kind.entries[button])
             }
@@ -375,7 +365,6 @@ internal class PlayerHud(
     /* ---------- moving the playhead ---------- */
 
     private fun drag(direction: Int, repeats: Int) {
-        removeCallbacks(fallAsleep)
         val began = !scrub.active
         val at = scrub.move(direction, repeats)
         wake()
@@ -388,11 +377,6 @@ internal class PlayerHud(
     private fun scrubKey(key: Key, repeats: Int) {
         when (key) {
             Key.LEFT, Key.RIGHT -> drag(if (key == Key.LEFT) -1 else 1, repeats)
-            Key.OK -> {
-                commit()
-                player.setPaused(false)
-                wake()
-            }
             Key.BACK, Key.UP, Key.DOWN -> {
                 scrub.cancel()
                 arrange()

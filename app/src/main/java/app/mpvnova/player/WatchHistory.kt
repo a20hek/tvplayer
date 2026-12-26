@@ -13,7 +13,7 @@ import java.util.concurrent.Executors
 
 /** Where a file was left. */
 internal data class Progress(val positionMs: Long, val durationMs: Long, val completed: Boolean, val atMs: Long) {
-    val fraction: Float get() = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+    val fraction: Float get() = fractionOf(positionMs, durationMs)
 
     /** Whoever stops during the credits has seen it. */
     val isFinished: Boolean get() = completed || fraction >= SEEN_FRACTION
@@ -21,6 +21,10 @@ internal data class Progress(val positionMs: Long, val durationMs: Long, val com
 
     private companion object { const val SEEN_FRACTION = 0.92f }
 }
+
+/** How far in that is, from 0 to 1. Nothing while the length isn't known. */
+internal fun fractionOf(positionMs: Long, durationMs: Long): Float =
+    if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
 
 /** What was watched and how far. Reads come from memory; writes reach the disk on a thread of their own. */
 internal object WatchHistory {

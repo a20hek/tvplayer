@@ -6,8 +6,9 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import app.mpvnova.player.WatchHistory
+import app.mpvnova.player.fractionOf
 import app.mpvnova.player.library.Artwork
-import app.mpvnova.player.library.Details
+import app.mpvnova.player.library.DetailsStore
 import app.mpvnova.player.library.Finish
 import app.mpvnova.player.library.Picture
 import app.mpvnova.player.library.Video
@@ -32,7 +33,6 @@ internal class PlayerPanel(stage: Stage, private val player: Player) : FrameLayo
     private val chapters = CardField(context, WIDE, { WideCard(context) }, ::bindChapter)
     private val about = AboutPanel(stage)
     private var tab = Tab.INFO
-    private var details: Details? = null
 
     init {
         clipChildren = false
@@ -50,10 +50,7 @@ internal class PlayerPanel(stage: Stage, private val player: Player) : FrameLayo
             Tab.EPISODES -> {
                 val all = player.title.videos
                 episodes.show(all, all.indexOf(player.video))
-                Artwork.details(episodes, player.title) { found ->
-                    details = found
-                    episodes.rebind()
-                }
+                Artwork.details(episodes, player.title) { episodes.rebind() }
             }
             Tab.CHAPTERS -> {
                 val now = player.positionMs
@@ -94,12 +91,13 @@ internal class PlayerPanel(stage: Stage, private val player: Player) : FrameLayo
         val title = player.title
         val playing = video == player.video
         val open = playing || mayReveal(video, title, hidesSpoilers(context), WatchHistory::get)
-        val name = if (open) details?.episode(video)?.name ?: video.episodeTitle else null
+        val known = DetailsStore.peek(title)?.details?.episode(video)
+        val name = if (open) known?.name ?: video.episodeTitle else null
         val progress = WatchHistory[video.path]
         card as WideCard
         card.caption(video.numbered(name))
         when {
-            playing -> card.line("Playing", player.positionMs.toFloat() / maxOf(1, player.durationMs))
+            playing -> card.line("Playing", fractionOf(player.positionMs, player.durationMs))
             progress?.isUnderway == true -> card.line("${progress.left()} left", progress.fraction)
             progress?.isFinished == true -> card.line("Watched", 0f)
             else -> card.line("Play", 0f)

@@ -154,7 +154,7 @@ internal class HomePage(private val browser: Browser) : Page(browser.stage) {
             Key.LEFT, Key.RIGHT -> sideways(key, repeats)
             Key.OK -> press()
             Key.PLAY -> playSelected()
-            Key.HOLD -> holdCard()
+            Key.HOLD -> rows.getOrNull(row - 1)?.let { browser.hold(it.cards) }
             Key.BACK -> if (row > 0) moveTo(0) else browser.openSidebar()
             else -> Unit
         }
@@ -202,14 +202,7 @@ internal class HomePage(private val browser: Browser) : Page(browser.stage) {
     }
 
     private fun press() {
-        if (row > 0) {
-            rows[row - 1].cards.currentCard?.press()
-            when (val item = rows[row - 1].cards.current) {
-                is NextUp -> browser.play(item.video)
-                is Title -> browser.open(item)
-            }
-            return
-        }
+        if (row > 0) return browser.press(rows[row - 1].cards)
         buttons[button].press()
         val shown = heroes[hero]
         when (buttons[button]) {
@@ -224,15 +217,6 @@ internal class HomePage(private val browser: Browser) : Page(browser.stage) {
         when (item) {
             is NextUp -> browser.play(item.video)
             is Title -> browser.play(playFirst(item, browser.history).video)
-        }
-    }
-
-    private fun holdCard() {
-        val cards = rows.getOrNull(row - 1)?.cards ?: return
-        val card = cards.currentCard ?: return
-        when (val item = cards.current) {
-            is NextUp -> browser.menuFor(card, item.video, item.title, wholeTitle = false)
-            is Title -> browser.menuFor(card, playFirst(item, browser.history).video, item, wholeTitle = true)
         }
     }
 
