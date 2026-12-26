@@ -81,6 +81,7 @@ internal class TitlePage(private val browser: Browser) : Page(browser.stage) {
     private fun fill(shown: Title, fresh: Boolean) {
         val upNext = playFirst(shown, browser.history).also { next = it }
         buttons = if (shown.seasons.size > 1) listOf(play, again, seen, season) else listOf(play, again, seen)
+        button = minOf(button, buttons.lastIndex)
         season.visibility = if (season in buttons) View.VISIBLE else View.GONE
         play.title(playLabel(shown, upNext))
         lead.show(shown, lengthOf(shown, null))
