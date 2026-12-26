@@ -109,11 +109,7 @@ internal class GlassButton(
         val space = if (title.isEmpty()) 0 else u(PILL_SPACE)
         setPadding(space, 0, space, 0)
         image?.let(::addView)
-        text?.let {
-            addView(it, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
-                if (image != null) marginStart = u(PILL_GAP)
-            })
-        }
+        text?.let { addView(it, spaced(if (image != null) PILL_GAP else 0)) }
     }
 
     fun title(value: String) { text?.text = value; contentDescription = value }
@@ -223,7 +219,7 @@ internal class ListItem(
     }
 }
 
-/** A line of Settings or of the subtitle search: Apple's rounded rows on the right half. */
+/** A line of Settings or of the subtitle search. */
 @SuppressLint("ViewConstructor")
 internal class RowItem(context: Context, title: String, detail: String = "") : LinearLayout(context), Lit {
     private val name = context.label(30, tracking = -0.018).apply { text = title }
@@ -249,7 +245,7 @@ internal class RowItem(context: Context, title: String, detail: String = "") : L
         setPadding(u(30), u(14), u(30), u(14))
         val words = LinearLayout(context).apply { orientation = VERTICAL; addView(name); addView(note) }
         addView(words, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        addView(value, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = u(20) })
+        addView(value, spaced(20))
         addView(mark, LayoutParams(u(MARK), u(MARK)).apply { marginStart = u(12) })
         mark(null)
     }

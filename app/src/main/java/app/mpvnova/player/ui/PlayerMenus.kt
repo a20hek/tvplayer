@@ -1,12 +1,9 @@
 package app.mpvnova.player.ui
 
+import app.mpvnova.player.playback.MS_PER_SECOND
 import app.mpvnova.player.playback.Player
 import app.mpvnova.player.playback.TextSize
-import kotlin.math.roundToInt
 
-private const val MS_PER_SECOND = 1000.0
-
-/** The three menus over the video: subtitles, sound and speed. */
 internal class PlayerMenus(private val stage: Stage, private val player: Player, private val find: () -> Unit) {
     enum class Kind(val icon: Icon, val title: String) {
         SUBTITLES(Icon.SUBTITLES, "Subtitles"), AUDIO(Icon.AUDIO, "Audio"), SPEED(Icon.SPEED, "Speed")
@@ -18,7 +15,7 @@ internal class PlayerMenus(private val stage: Stage, private val player: Player,
             Kind.AUDIO -> sound()
             Kind.SPEED -> speeds()
         }
-        Menu(stage, listOf(Entry(kind.title)) + entries, Corner(right = 80, bottom = 300))
+        Menu(stage, listOf(Entry(kind.title)) + entries, Corner(right = SIDE, bottom = 300))
     }
 
     private fun subtitles(): List<Entry> {
@@ -29,7 +26,7 @@ internal class PlayerMenus(private val stage: Stage, private val player: Player,
             listOf(
                 Entry(""),
                 Entry(
-                    "Delay", Icon.CLOCK, value = { signed(player.subtitleDelayMs / MS_PER_SECOND, 1, "s") },
+                    "Delay", Icon.CLOCK, value = { signed(player.subtitleDelayMs / MS_PER_SECOND.toDouble(), 1, "s") },
                     adjust = { player.subtitleDelayMs = moved(player.subtitleDelayMs, it * TEXT_STEP_MS) },
                 ),
                 Entry("Size", Icon.SIZE, value = { player.textSize.title }, adjust = ::resize),
@@ -53,8 +50,7 @@ internal class PlayerMenus(private val stage: Stage, private val player: Player,
         )
 
     private fun speeds(): List<Entry> = SPEEDS.map { speed ->
-        val percent = (speed * 100).roundToInt()
-        val name = if (percent == 100) "Normal" else "${(percent / 100.0).toString().trimEnd('0').trimEnd('.')}×"
+        val name = if (speed == 1.0) "Normal" else "${speed.toString().trimEnd('0').trimEnd('.')}×"
         Entry(name, chosen = speed == player.speed) {
             if (!player.changeSpeed(speed)) stage.toast(Icon.SPEED, "Not While Sound Is Passed Through")
         }

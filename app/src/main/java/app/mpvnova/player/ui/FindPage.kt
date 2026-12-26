@@ -24,7 +24,7 @@ import app.mpvnova.player.subtitleFailureText
 import java.io.IOException
 import java.util.concurrent.Executors
 
-/** Looks for subtitles on the internet for what is playing. Opening it is the only thing that starts a search. */
+/** Looks for subtitles on the internet for what is playing. */
 @SuppressLint("ViewConstructor")
 internal class FindPage(
     stage: Stage,
@@ -46,7 +46,6 @@ internal class FindPage(
     private val query: OpenSubtitlesQuery
     private var name: String
     private var selected = 0
-    private var lit = false
     private var busy = false
 
     /** Answers to an older question are thrown away. */
@@ -87,8 +86,6 @@ internal class FindPage(
         label.text = words
         addView(label, across(bottom = 8))
     }
-
-    /* ---------- the list ---------- */
 
     private fun fill(message: String, found: List<OpenSubtitlesResult> = emptyList(), more: Row? = null) {
         light(false)
@@ -138,10 +135,8 @@ internal class FindPage(
                 search()
             }
         }
-        Menu(stage, entries, Corner(right = 80, top = 290))
+        Menu(stage, entries, Corner(right = SIDE, top = 290))
     }
-
-    /* ---------- the internet ---------- */
 
     private fun search() {
         val asked = ++ticket
@@ -225,14 +220,7 @@ internal class FindPage(
         }, SEEN_MS)
     }
 
-    /* ---------- the remote ---------- */
-
-    override fun focus(on: Boolean) {
-        lit = on
-        light(on)
-    }
-
-    private fun light(on: Boolean) { rows.getOrNull(selected)?.view?.light(on) }
+    override fun light(on: Boolean) { rows.getOrNull(selected)?.view?.light(on) }
 
     override fun key(key: Key, repeats: Int) {
         when (key) {

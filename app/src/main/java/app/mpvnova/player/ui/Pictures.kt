@@ -10,7 +10,7 @@ import app.mpvnova.player.library.Video
 /** Which pictures to try for what, the best first. Frames from the files are always there to fall back on. */
 internal object Pictures {
     private const val HERO_WIDTH = 1280
-    private const val CARD_WIDTH = 640
+    const val CARD_WIDTH = 640
 
     /** A show is shown by its first episode, so its frame never gives anything away. */
     fun hero(title: Title, details: Details?): List<Picture> = listOfNotNull(

@@ -5,11 +5,8 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
-import android.widget.FrameLayout
 import android.widget.ImageView
-import android.widget.LinearLayout
 
-/** One line of Settings. */
 internal class Setting(
     val icon: Icon,
     val title: String,
@@ -19,7 +16,7 @@ internal class Setting(
     val press: () -> Unit,
 )
 
-/** Apple's settings: what the highlighted line does on the left, the lines on the right. */
+/** What the highlighted line does on the left, the lines on the right. */
 @SuppressLint("ViewConstructor")
 internal class SettingsPage(private val browser: Browser) : Page(browser.stage) {
     private val groups = SettingsList(browser, ::update).groups
@@ -58,7 +55,6 @@ internal class SettingsPage(private val browser: Browser) : Page(browser.stage) 
         place(band, left = 1000, top = 0, right = 0, height = TOP)
         val title = context.label(58, Weight.BOLD, Ink.white(0.42), tracking = -0.03).apply { text = "Settings" }
         place(title, top = 62)
-        (title.layoutParams as FrameLayout.LayoutParams).gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
     }
 
     override fun enter() {
@@ -77,7 +73,7 @@ internal class SettingsPage(private val browser: Browser) : Page(browser.stage) 
         about.text = setting.about
     }
 
-    override fun focus(on: Boolean) = rows[selected].light(on)
+    override fun light(on: Boolean) = rows[selected].light(on)
 
     override fun key(key: Key, repeats: Int) {
         when (key) {

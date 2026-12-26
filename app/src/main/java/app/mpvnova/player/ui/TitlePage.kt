@@ -28,7 +28,7 @@ internal class TitlePage(private val browser: Browser) : Page(browser.stage) {
     private val top = context.layer()
     private val column = context.layer()
     private val episodes = CardField(context, EPISODES, { EpisodeCard(context) }, ::bindEpisode)
-    private val facts = List(3) { InfoCard(context, FACTS[it]) }
+    private val facts = listOf("File", "Audio", "Subtitles").map { InfoCard(context, it) }
 
     private var title: Title? = null
     private var next: NextUp? = null
@@ -36,7 +36,6 @@ internal class TitlePage(private val browser: Browser) : Page(browser.stage) {
     private var button = 0
     private var fact = 0
     private var below = false
-    private var lit = false
 
     init {
         setBackgroundColor(Ink.PAGE)
@@ -44,9 +43,7 @@ internal class TitlePage(private val browser: Browser) : Page(browser.stage) {
         top.addView(scene, FrameLayout.LayoutParams(FILL, FILL))
         top.place(lead, left = SIDE, bottom = 214, width = 760)
         listOf(play, again, seen, season).forEachIndexed { index, view ->
-            acts.addView(view, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { if (index > 0) marginStart = u(22) })
+            acts.addView(view, spaced(if (index > 0) 22 else 0))
         }
         top.place(acts, left = SIDE, bottom = 118)
         column.place(episodes, left = SIDE, top = BELOW, right = 0, height = EPISODES.height)
@@ -64,7 +61,7 @@ internal class TitlePage(private val browser: Browser) : Page(browser.stage) {
         fact = 0
         below = false
         scene.show(null)
-        fill(shown, fresh = true)
+        fill(shown)
         settle(animated = false)
     }
 
@@ -74,11 +71,11 @@ internal class TitlePage(private val browser: Browser) : Page(browser.stage) {
         val now = browser.shelf.title(old.id) ?: return
         title = now
         light(false)
-        fill(now, fresh = false)
+        fill(now)
         if (lit) light(true)
     }
 
-    private fun fill(shown: Title, fresh: Boolean) {
+    private fun fill(shown: Title) {
         val upNext = playFirst(shown, browser.history).also { next = it }
         buttons = if (shown.seasons.size > 1) listOf(play, again, seen, season) else listOf(play, again, seen)
         button = minOf(button, buttons.lastIndex)
@@ -90,7 +87,7 @@ internal class TitlePage(private val browser: Browser) : Page(browser.stage) {
         episodes.visibility = if (shown.isShow) View.VISIBLE else View.GONE
         facts.forEach { it.visibility = if (shown.isShow) View.GONE else View.VISIBLE }
         if (shown.isShow) {
-            episodes.show(shown.videos, if (fresh || !below) shown.videos.indexOf(upNext.video) else episodes.selected)
+            episodes.show(shown.videos, if (below) episodes.selected else shown.videos.indexOf(upNext.video))
             seasonLabel()
         }
         Artwork.details(episodes, shown) { found ->
@@ -105,7 +102,7 @@ internal class TitlePage(private val browser: Browser) : Page(browser.stage) {
         val video = upNext.video
         return when {
             !shown.isShow -> verb
-            shown.seasons.size > 1 -> "$verb S${video.season}, E${video.episode}"
+            shown.seasons.size > 1 -> "$verb ${video.number()}"
             else -> "$verb Episode ${video.episode}"
         }
     }
@@ -148,12 +145,7 @@ internal class TitlePage(private val browser: Browser) : Page(browser.stage) {
         }
     }
 
-    override fun focus(on: Boolean) {
-        lit = on
-        light(on)
-    }
-
-    private fun light(on: Boolean) = when {
+    override fun light(on: Boolean) = when {
         !below -> buttons[button].light(on)
         title?.isShow == true -> episodes.light(on)
         else -> facts[fact].light(on)
@@ -241,9 +233,7 @@ internal class TitlePage(private val browser: Browser) : Page(browser.stage) {
     }
 
     private companion object {
-        val EPISODES = Shape(width = 410, height = 430, gapX = 40, visible = 4)
-        val FACTS = listOf("File", "Audio", "Subtitles")
-        const val SIDE = 80
+        val EPISODES = Shape(EpisodeCard.WIDTH, EpisodeCard.HEIGHT, gapX = 40, visible = 4)
         const val BELOW = 1037
         const val PAGE_HEIGHT = 1700
         const val SHOW_SHIFT = 690
@@ -255,7 +245,6 @@ internal class TitlePage(private val browser: Browser) : Page(browser.stage) {
     }
 }
 
-/** A few lines about the file. */
 @SuppressLint("ViewConstructor")
 private class InfoCard(context: android.content.Context, heading: String) : LinearLayout(context), Lit {
     private val lines = context.label(25, leading = 1.5, lines = 4)

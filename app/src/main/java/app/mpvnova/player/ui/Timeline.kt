@@ -97,7 +97,6 @@ internal class Timeline(context: Context) : View(context) {
         /** Its place on the screen: the whole width, this high, this far from the bottom. */
         const val HEIGHT = 130
         const val BOTTOM = 100
-        const val SIDE = 80f
         const val WIDTH = 1760f
         private const val TRACK_MIDDLE = 57f
         private const val THIN = 14f

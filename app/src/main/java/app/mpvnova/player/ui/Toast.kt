@@ -12,9 +12,7 @@ internal class Toast(private val stage: Stage, icon: Icon, text: String) {
         setPadding(u(26), 0, u(34), 0)
         val sign = ImageView(context).apply { setImageDrawable(IconDrawable(icon, u(SIGN))) }
         addView(sign, LinearLayout.LayoutParams(u(SIGN), u(SIGN)))
-        addView(context.label(TEXT, Weight.SEMIBOLD).apply { this.text = text }, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT,
-        ).apply { marginStart = u(16) })
+        addView(context.label(TEXT, Weight.SEMIBOLD).apply { this.text = text }, spaced(16))
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         elevation = uf(LIFT)
     }

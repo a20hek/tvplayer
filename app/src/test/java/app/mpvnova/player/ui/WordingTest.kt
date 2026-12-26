@@ -6,7 +6,7 @@ import org.junit.Test
 class WordingTest {
     @Test
     fun writesTimes() {
-        for ((ms, text) in listOf(-5L to "0:00", 9_000L to "0:09", 65_999L to "1:05", 3_753_000L to "1:02:33"))
+        for ((ms, text) in listOf(-5_000L to "0:00", 9_000L to "0:09", 65_999L to "1:05", 3_753_000L to "1:02:33"))
             assertEquals(text, clock(ms))
         for ((ms, text) in listOf(0L to "1m", 1_440_000L to "24m", 3_600_000L to "1h", 5_070_000L to "1h 25m"))
             assertEquals(text, minutes(ms))

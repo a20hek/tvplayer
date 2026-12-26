@@ -2,7 +2,6 @@ package app.mpvnova.player.ui
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
@@ -12,10 +11,9 @@ import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import app.mpvnova.player.library.Video
+import app.mpvnova.player.playback.MS_PER_SECOND
 import app.mpvnova.player.playback.Player
 import kotlin.math.min
-
-private const val MS_PER_SECOND = 1000L
 
 /** A container that fades without being drawn aside first, which costs a television too much. */
 internal class Group(context: Context) : FrameLayout(context) {
@@ -30,7 +28,6 @@ internal class Shade(context: Context, private vararg val stops: Pair<Float, Dou
 
     override fun onDraw(canvas: Canvas) = paintOn(canvas, height.toFloat())
 
-    /** Covers a [canvas] of this [height]. */
     fun paintOn(canvas: Canvas, height: Float) {
         paint.shader = LinearGradient(
             0f, 0f, 0f, height, stops.map { Ink.black(it.second) }.toIntArray(),
@@ -173,6 +170,6 @@ internal class Peek(private val hud: FrameLayout) {
     private companion object {
         const val WIDTH = 432
         const val HEIGHT = 243
-        const val EDGE = 296f
+        const val EDGE = SIDE + WIDTH / 2f
     }
 }

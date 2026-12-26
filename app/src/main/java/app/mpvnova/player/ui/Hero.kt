@@ -54,7 +54,6 @@ private class HeroShade(private val deep: Boolean) : Painted() {
 @SuppressLint("ViewConstructor")
 internal class KeyArt(context: Context, deep: Boolean) : FrameLayout(context) {
     private val pictures = List(2) { ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP } }
-    private val shade = HeroShade(deep)
     private var front = 0
 
     /** For the glass that lies on the picture. */
@@ -62,7 +61,7 @@ internal class KeyArt(context: Context, deep: Boolean) : FrameLayout(context) {
 
     init {
         pictures.forEach { addView(it, LayoutParams(FILL, FILL)) }
-        addView(View(context).apply { background = shade }, LayoutParams(FILL, FILL))
+        addView(View(context).apply { background = HeroShade(deep) }, LayoutParams(FILL, FILL))
     }
 
     fun show(bitmap: Bitmap?) {
@@ -99,15 +98,14 @@ internal class KeyArt(context: Context, deep: Boolean) : FrameLayout(context) {
 
 /** The words on the picture: logo or name, what it is, what it is about, and how far in. */
 @SuppressLint("ViewConstructor")
-internal class Lead(context: Context, private val large: Boolean) : LinearLayout(context) {
+internal class Lead(context: Context, large: Boolean) : LinearLayout(context) {
     private val logo = ImageView(context).apply {
         scaleType = ImageView.ScaleType.FIT_START
         adjustViewBounds = true
         maxWidth = u(if (large) 520 else 430)
         maxHeight = u(if (large) 176 else 150)
     }
-    private val name = context.label(76, Weight.BOLD, leading = 1.04, tracking = -0.035, lines = 2)
-        .apply { shadow(26, 0.5) }
+    private val name = context.label(76, Weight.BOLD, leading = 1.04, tracking = -0.035, lines = 2).shadow(26, 0.5)
     private val kind = context.label(25, Weight.SEMIBOLD)
     private val about = context.label(if (large) 25 else 24.5, color = Ink.white(0.68), leading = 1.34, lines = 3)
     private val last = context.label(if (large) 23 else 24.5, Weight.SEMIBOLD)
@@ -160,13 +158,10 @@ internal class Lead(context: Context, private val large: Boolean) : LinearLayout
                 }
                 setPadding(u(6), u(2), u(6), u(2))
             }
-            signs.addView(sign, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
-                marginStart = if (last.visibility == VISIBLE || signs.childCount > 1) u(13) else 0
-            })
+            signs.addView(sign, spaced(if (last.visibility == VISIBLE || signs.childCount > 1) 13 else 0))
         }
     }
 
-    /** Slides in from the side the next picture comes from. */
     fun slideIn() {
         alpha = 0f
         translationX = uf(46)
@@ -191,9 +186,7 @@ internal class Whereabouts(context: Context, backdrop: Backdrop, icon: Icon, nam
                 setImageDrawable(IconDrawable(icon, u(28)))
             }
             addView(round, LayoutParams(u(50), u(50)))
-            addView(context.label(29, Weight.SEMIBOLD, tracking = -0.018).apply { text = name }, LayoutParams(
-                LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT,
-            ).apply { marginStart = u(14) })
+            addView(context.label(29, Weight.SEMIBOLD, tracking = -0.018).apply { text = name }, spaced(14))
         }
         addView(badge, LayoutParams(LayoutParams.WRAP_CONTENT, u(64)).apply { marginStart = u(10) })
     }
@@ -205,7 +198,6 @@ internal class Whereabouts(context: Context, backdrop: Backdrop, icon: Icon, nam
 }
 
 /** One dot for each picture, the current one long. */
-@SuppressLint("ViewConstructor")
 internal class Dots(context: Context) : LinearLayout(context) {
     init {
         gravity = Gravity.CENTER_VERTICAL

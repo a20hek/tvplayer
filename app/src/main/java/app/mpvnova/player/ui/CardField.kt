@@ -19,7 +19,7 @@ internal class Shape(
 @SuppressLint("ViewConstructor")
 internal class CardField<T : Any>(
     context: Context,
-    private val shape: Shape,
+    val shape: Shape,
     private val make: () -> Card,
     private val bind: (Card, T) -> Unit,
 ) : FrameLayout(context) {

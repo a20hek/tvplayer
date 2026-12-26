@@ -167,7 +167,7 @@ internal class PlayLine(context: Context) : LinearLayout(context) {
         val sign = u(17)
         addView(ImageView(context).apply { setImageDrawable(IconDrawable(Icon.PLAY, sign)) }, LayoutParams(sign, sign))
         addView(bar, LayoutParams(u(38), u(6)).apply { marginStart = u(10) })
-        addView(words, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = u(10) })
+        addView(words, spaced(10))
     }
 
     fun show(text: String, fraction: Float) {
@@ -177,9 +177,12 @@ internal class PlayLine(context: Context) : LinearLayout(context) {
     }
 }
 
+/** A row of [WideCard]s on Home and in the player. */
+internal val WIDE = Shape(width = 320, height = 180, gapX = 40, visible = 5)
+
 /** A 16:9 frame: Continue Watching, the files of a folder, episodes and chapters in the player. */
 @SuppressLint("ViewConstructor")
-internal class WideCard(context: Context, width: Number = 320, height: Number = 180) :
+internal class WideCard(context: Context, width: Number = WIDE.width, height: Number = WIDE.height) :
     Card(context, width, height, 20) {
     private val name = context.label(25, Weight.BOLD, tracking = -0.02).shadow(9, 0.7)
     private val logo = ImageView(context).apply {
@@ -280,8 +283,8 @@ internal class EpisodeCard(context: Context) : Card(context, WIDTH, HEIGHT, 24) 
     fun line(text: String, fraction: Float) = line.show(text, fraction)
 
     companion object {
-        private const val WIDTH = 410
-        private const val HEIGHT = 430
+        const val WIDTH = 410
+        const val HEIGHT = 430
         private const val PICTURE = 231
 
         /** The frame on top, running into a dark blur of itself below. */

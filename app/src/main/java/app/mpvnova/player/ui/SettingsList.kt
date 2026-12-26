@@ -30,6 +30,7 @@ import app.mpvnova.player.playback.PREF_SKIP_SECONDS
 import app.mpvnova.player.playback.PREF_SUBTITLE_LANGUAGE
 import app.mpvnova.player.playback.PREF_TEXT_SIZE
 import app.mpvnova.player.playback.TextSize
+import app.mpvnova.player.playback.audioPassthroughConfigured
 import app.mpvnova.player.subtitleFailureText
 import app.mpvnova.player.verifyTmdbKey
 import java.io.IOException
@@ -39,7 +40,6 @@ import java.util.concurrent.Executors
 /** A preference with a few values to step through. The first value is what an unset one means. */
 private class Choice(val key: String, val options: List<Pair<String, String>>)
 
-/** What can be set, and nothing that isn't needed: the rest is decided well enough on its own. */
 internal class SettingsList(private val browser: Browser, private val changed: () -> Unit) {
     private val stage = browser.stage
     private val context: Context = stage.context
@@ -79,15 +79,15 @@ internal class SettingsList(private val browser: Browser, private val changed: (
                 Icon.SPEAKER, "Surround Sound",
                 "Pass Through sends Dolby and DTS untouched to a receiver or soundbar. Changing the speed doesn’t " +
                     "work with it.",
-                { if (saved.getBoolean(PREF_PASS_THROUGH, false)) "Pass Through" else "Played by This TV" },
-                { saved.edit { putBoolean(PREF_PASS_THROUGH, !saved.getBoolean(PREF_PASS_THROUGH, false)) } },
+                { if (context.audioPassthroughConfigured()) "Pass Through" else "Played by This TV" },
+                { saved.edit { putBoolean(PREF_PASS_THROUGH, !context.audioPassthroughConfigured()) } },
             ),
         ),
         "Library" to listOf(
             Setting(
                 Icon.IMAGE, "Posters",
-                "Posters, logos and descriptions from TMDB, with a free key of your own. Only a title, its year and " +
-                    "season numbers are sent.",
+                "Posters, logos and descriptions from TMDB, with a free key of your own. Only a title, its year, " +
+                    "and season and episode numbers are sent.",
                 { if (DetailsStore.isOn(context)) "TMDB" else "Frames From Files" }, ::choosePosters,
             ),
             switch(
@@ -212,19 +212,12 @@ internal class SettingsList(private val browser: Browser, private val changed: (
             if (!isValidApiKey(key)) return@TextEntry answer("That doesn’t look like a key.")
             check(answer, "Key Saved") {
                 when (provider) {
-                    SubtitleProvider.OPENSUBTITLES -> {
-                        OpenSubtitlesClient().verifyApiKey(key)
-                        OpenSubtitlesSettings.saveKey(context, key)
-                    }
-                    SubtitleProvider.WYZIE -> {
-                        WyzieSubtitlesClient().verifyApiKey(key)
-                        SubtitleProviderSettings.saveKey(context, provider, key)
-                    }
-                    SubtitleProvider.SUBDL -> {
-                        SubDlSubtitlesClient().verifyApiKey(key)
-                        SubtitleProviderSettings.saveKey(context, provider, key)
-                    }
+                    SubtitleProvider.OPENSUBTITLES -> OpenSubtitlesClient().verifyApiKey(key)
+                    SubtitleProvider.WYZIE -> WyzieSubtitlesClient().verifyApiKey(key)
+                    SubtitleProvider.SUBDL -> SubDlSubtitlesClient().verifyApiKey(key)
                 }
+                if (provider == SubtitleProvider.OPENSUBTITLES) OpenSubtitlesSettings.saveKey(context, key)
+                else SubtitleProviderSettings.saveKey(context, provider, key)
                 saved.edit { putBoolean(switchKeyOf(provider), true) }
             }
         }

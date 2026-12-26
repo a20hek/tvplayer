@@ -13,6 +13,7 @@ import app.mpvnova.player.library.Library
 import app.mpvnova.player.library.Video
 import app.mpvnova.player.ui.Browser
 import app.mpvnova.player.ui.Icon
+import app.mpvnova.player.ui.Key
 import kotlin.concurrent.thread
 
 /** Everything outside the player: Home, Library, titles and Settings. */
@@ -31,7 +32,7 @@ internal class MainActivity : StageActivity() {
         browser = Browser(stage, StoragePermission(this) { Library.refresh(this) }, ::play, ::finish)
         setContentView(stage)
         hideSystemBars()
-        onBackPressedDispatcher.addCallback(this) { browser.back() }
+        onBackPressedDispatcher.addCallback(this) { stage.send(Key.BACK) }
         Library.listen(changed)
         val plugged = IntentFilter(Intent.ACTION_MEDIA_MOUNTED).apply {
             addAction(Intent.ACTION_MEDIA_UNMOUNTED)

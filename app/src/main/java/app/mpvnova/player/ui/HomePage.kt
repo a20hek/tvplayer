@@ -38,7 +38,6 @@ internal class HomePage(private val browser: Browser) : Page(browser.stage) {
 
     /** 0 is the picture at the top, 1 the first shelf. */
     private var row = 0
-    private var lit = false
 
     private inner class Row<T : Any>(name: String, val cards: CardField<T>) {
         val heading: TextView = context.label(32, Weight.BOLD, Ink.white(0.50), leading = 1.19, tracking = -0.022)
@@ -49,14 +48,11 @@ internal class HomePage(private val browser: Browser) : Page(browser.stage) {
         }
         var y = 0
 
-        fun show(items: List<T>, height: Int): Boolean {
+        fun show(items: List<T>): Boolean {
             cards.show(items)
             view.visibility = if (items.isEmpty()) GONE else VISIBLE
-            this.height = height
             return items.isNotEmpty()
         }
-
-        var height = 0
 
         fun light(on: Boolean) {
             cards.light(on)
@@ -79,8 +75,6 @@ internal class HomePage(private val browser: Browser) : Page(browser.stage) {
         }
         top.place(acts, left = SIDE, bottom = 306)
         top.place(dots, top = 852, height = 28)
-        (dots.layoutParams as FrameLayout.LayoutParams).gravity =
-            android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL
         listOf(watching, recent, shows, films).forEach {
             column.addView(it.view, FrameLayout.LayoutParams(FILL, FrameLayout.LayoutParams.WRAP_CONTENT))
         }
@@ -88,10 +82,6 @@ internal class HomePage(private val browser: Browser) : Page(browser.stage) {
         addView(nothing, LayoutParams(FILL, FILL))
         place(where, left = 37, top = 46)
     }
-
-    private fun spaced(before: Int) = android.widget.LinearLayout.LayoutParams(
-        android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
-    ).apply { marginStart = u(before) }
 
     fun refresh() {
         val shelf = browser.shelf
@@ -107,16 +97,16 @@ internal class HomePage(private val browser: Browser) : Page(browser.stage) {
         // With only a handful of titles, the shelf of new ones has shown them all.
         val (series, movies) = shelf.titles.takeIf { it.size > POSTER.visible }.orEmpty().partition { it.isShow }
         rows = listOfNotNull(
-            watching.takeIf { it.show(going.take(ROW_LENGTH), WIDE.height) },
-            recent.takeIf { it.show(newest.take(ROW_LENGTH), POSTER.height) },
-            shows.takeIf { it.show(series.take(ROW_LENGTH), POSTER.height) },
-            films.takeIf { it.show(movies.take(ROW_LENGTH), POSTER.height) },
+            watching.takeIf { it.show(going.take(ROW_LENGTH)) },
+            recent.takeIf { it.show(newest.take(ROW_LENGTH)) },
+            shows.takeIf { it.show(series.take(ROW_LENGTH)) },
+            films.takeIf { it.show(movies.take(ROW_LENGTH)) },
         )
         var y = SHELVES_TOP
         rows.forEach { shown ->
             shown.y = y
             shown.view.translationY = uf(y)
-            y += HEADING + shown.height + SHELF_GAP
+            y += HEADING + shown.cards.shape.height + SHELF_GAP
         }
         row = row.coerceAtMost(rows.size)
         val empty = heroes.isEmpty()
@@ -147,12 +137,7 @@ internal class HomePage(private val browser: Browser) : Page(browser.stage) {
 
     private fun bindPoster(card: Card, item: Title) = (card as PosterCard).show(item)
 
-    override fun focus(on: Boolean) {
-        lit = on
-        light(on)
-    }
-
-    private fun light(on: Boolean) {
+    override fun light(on: Boolean) {
         if (heroes.isEmpty()) return nothing.light(on)
         if (row == 0) buttons[button].light(on) else rows[row - 1].light(on)
     }
@@ -252,9 +237,7 @@ internal class HomePage(private val browser: Browser) : Page(browser.stage) {
     }
 
     private companion object {
-        val WIDE = Shape(width = 320, height = 180, gapX = 40, visible = 5)
         val POSTER = Shape(width = 260, height = 390, gapX = 40, visible = 6)
-        const val SIDE = 80
         const val HEADING = 52
         const val RISE = 12
         const val SHELVES_TOP = 880

@@ -5,12 +5,12 @@ import app.mpvnova.player.library.Details
 import app.mpvnova.player.library.NextUp
 import app.mpvnova.player.library.Title
 import app.mpvnova.player.library.Video
+import app.mpvnova.player.playback.MS_PER_SECOND
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private const val MS_PER_MINUTE = 60_000f
-private const val MS_PER_SECOND = 1000L
 private const val MINUTES_PER_HOUR = 60
 private const val SECONDS_PER_MINUTE = 60
 private const val DOT = " · "
@@ -24,6 +24,9 @@ internal fun kindLine(title: Title, details: Details?): String = listOfNotNull(
 
 /** "S1, E3" */
 internal fun Video.number(): String? = episode?.let { "S${season ?: 1}, E$it" }
+
+/** "3. Title", or "Episode 3" without a [name]. */
+internal fun Video.numbered(name: String?): String = name?.let { "$episode. $it" } ?: "Episode $episode"
 
 /** "1h 24m" */
 internal fun minutes(ms: Long): String {

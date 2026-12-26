@@ -15,6 +15,9 @@ internal const val CANVAS_WIDTH = 1920f
 internal const val CANVAS_HEIGHT = 1080f
 private const val DENSITY_WIDTH_DP = 960f
 
+/** The margin that the pages and the player keep on the left and the right. */
+internal const val SIDE = 80
+
 /** A canvas size in real pixels. It depends on the screen's width alone, never on its density. */
 internal fun Context.u(size: Number): Int = uf(size).roundToInt()
 
@@ -39,6 +42,9 @@ internal object Scale {
 
 private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 internal const val FILL = ViewGroup.LayoutParams.MATCH_PARENT
+
+/** For a view in a row: as large as it needs, with room before it. */
+internal fun View.spaced(before: Number) = LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = u(before) }
 
 /** For a view in a list: as wide as the list and as high as it needs, with room around it. */
 internal fun View.across(top: Number = 0, bottom: Number = 0, start: Number = 0, end: Number = 0) =

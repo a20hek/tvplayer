@@ -8,7 +8,6 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.view.Gravity
 import android.view.View
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import app.mpvnova.player.library.Artwork
 import app.mpvnova.player.library.Title
@@ -42,16 +41,12 @@ internal class UpNext(stage: Stage) : LinearLayout(stage.context) {
         translationX = uf(AWAY)
     }
 
-    fun put(on: FrameLayout) { on.place(this, right = 80, bottom = 80, width = 610, height = 180) }
-
     /** The name is the next one to watch, so it is no spoiler. */
     fun show(title: Title, video: Video) {
-        if (shown) return
         shown = true
-        name.text = "Episode ${video.episode}"
-        video.episodeTitle?.let { name.text = "${video.episode}. $it" }
+        name.text = video.numbered(video.episodeTitle)
         Artwork.show(art, title, { found ->
-            found?.episode(video)?.name?.let { known -> post { name.text = "${video.episode}. $known" } }
+            found?.episode(video)?.name?.let { known -> post { name.text = video.numbered(known) } }
             Pictures.episode(title, video, found, revealed = true)
         }) { art.bitmap = it }
         visibility = View.VISIBLE
@@ -71,7 +66,6 @@ internal class UpNext(stage: Stage) : LinearLayout(stage.context) {
 }
 
 /** "Play Now", filling up until it happens by itself. */
-@SuppressLint("ViewConstructor")
 private class FillingButton(context: android.content.Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val words = Paint(Paint.ANTI_ALIAS_FLAG).apply {

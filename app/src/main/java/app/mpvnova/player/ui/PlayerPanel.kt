@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import app.mpvnova.player.Preferences
 import app.mpvnova.player.WatchHistory
 import app.mpvnova.player.library.Artwork
 import app.mpvnova.player.library.Details
@@ -29,17 +28,16 @@ internal fun tabsFor(player: Player): List<Tab> = listOfNotNull(
 
 @SuppressLint("ViewConstructor")
 internal class PlayerPanel(stage: Stage, private val player: Player) : FrameLayout(stage.context) {
-    private val episodes = CardField(context, CARDS, { WideCard(context) }, ::bindEpisode)
-    private val chapters = CardField(context, CARDS, { WideCard(context) }, ::bindChapter)
+    private val episodes = CardField(context, WIDE, { WideCard(context) }, ::bindEpisode)
+    private val chapters = CardField(context, WIDE, { WideCard(context) }, ::bindChapter)
     private val about = AboutPanel(stage)
     private var tab = Tab.INFO
     private var details: Details? = null
-    private val hidesSpoilers get() = Preferences.of(context).getBoolean(PREF_HIDE_SPOILERS, true)
 
     init {
         clipChildren = false
-        place(about, left = 80, top = 46, right = 80, height = 330)
-        for (field in listOf(episodes, chapters)) place(field, left = 80, top = 56, right = 0, height = CARDS.height)
+        place(about, left = SIDE, top = 46, right = SIDE, height = 330)
+        for (field in listOf(episodes, chapters)) place(field, left = SIDE, top = 56, right = 0, height = WIDE.height)
     }
 
     fun show(next: Tab) {
@@ -59,7 +57,7 @@ internal class PlayerPanel(stage: Stage, private val player: Player) : FrameLayo
             }
             Tab.CHAPTERS -> {
                 val now = player.positionMs
-                chapters.show(player.chapters, player.chapters.indexOfLast { it.atMs <= now }.coerceAtLeast(0))
+                chapters.show(player.chapters, player.chapters.indexOfLast { it.atMs <= now })
             }
         }
     }
@@ -74,7 +72,6 @@ internal class PlayerPanel(stage: Stage, private val player: Player) : FrameLayo
         if (tab == Tab.EPISODES) episodes.move(key) else if (tab == Tab.CHAPTERS) chapters.move(key)
     }
 
-    /** Does what the highlighted thing is for. */
     fun press() {
         when (tab) {
             Tab.INFO -> {
@@ -96,11 +93,11 @@ internal class PlayerPanel(stage: Stage, private val player: Player) : FrameLayo
     private fun bindEpisode(card: Card, video: Video) {
         val title = player.title
         val playing = video == player.video
-        val open = playing || mayReveal(video, title, hidesSpoilers, WatchHistory::get)
+        val open = playing || mayReveal(video, title, hidesSpoilers(context), WatchHistory::get)
         val name = if (open) details?.episode(video)?.name ?: video.episodeTitle else null
         val progress = WatchHistory[video.path]
         card as WideCard
-        card.caption(name?.let { "${video.episode}. $it" } ?: "Episode ${video.episode}")
+        card.caption(video.numbered(name))
         when {
             playing -> card.line("Playing", player.positionMs.toFloat() / maxOf(1, player.durationMs))
             progress?.isUnderway == true -> card.line(progress.left()?.let { "$it left" }.orEmpty(), progress.fraction)
@@ -113,26 +110,23 @@ internal class PlayerPanel(stage: Stage, private val player: Player) : FrameLayo
     /** What is still to come stays a blur while spoilers are hidden. */
     private fun bindChapter(card: Card, chapter: Chapter) {
         val index = player.chapters.indexOf(chapter)
-        val open = chapter.atMs <= player.positionMs || !hidesSpoilers || !player.title.isShow
+        val open = chapter.atMs <= player.positionMs || !hidesSpoilers(context) || !player.title.isShow
         card as WideCard
         card.caption(chapter.title ?: "Chapter ${index + 1}")
         card.line(clock(chapter.atMs), 0f)
-        val picture = Picture.Frame(player.video, FRAME_WIDTH, chapter.atMs + PAST_THE_CUT_MS)
+        val picture = Picture.Frame(player.video, Pictures.CARD_WIDTH, chapter.atMs + PAST_THE_CUT_MS)
         Artwork.show(card.art, null, { listOf(picture) }, HAZE.takeUnless { open }) { card.art.bitmap = it }
     }
 
     companion object {
         const val HEIGHT = 420
-        private const val FRAME_WIDTH = 640
         private const val PAST_THE_CUT_MS = 3_000L
-        private val CARDS = Shape(width = 320, height = 180, gapX = 40, visible = 5)
         private val HAZE = Finish("haze") { picture: Bitmap ->
             Bitmap.createScaledBitmap(picture, 64, 36, true).blurred(3, 1.2f)
         }
     }
 }
 
-/** The poster and what the video is about. */
 @SuppressLint("ViewConstructor")
 private class AboutPanel(stage: Stage) : LinearLayout(stage.context) {
     private val poster = PosterCard(context, 220, 330, 18)
@@ -151,7 +145,7 @@ private class AboutPanel(stage: Stage) : LinearLayout(stage.context) {
             addView(about, LayoutParams(u(820), LayoutParams.WRAP_CONTENT).apply { topMargin = u(10) })
             addView(again, across(top = 26).apply { width = LayoutParams.WRAP_CONTENT })
         }
-        addView(words, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = u(44) })
+        addView(words, spaced(44))
     }
 
     fun show(title: app.mpvnova.player.library.Title, video: Video) {

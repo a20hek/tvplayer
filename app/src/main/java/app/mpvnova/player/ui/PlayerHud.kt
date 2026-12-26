@@ -26,7 +26,7 @@ internal class PlayerHud(
     private val glass = VideoGlass(video, stage.backdrop) { canvas ->
         if (shown) (if (zone == Zone.PANEL) deepShade else shade).paintOn(canvas, canvas.height.toFloat())
     }
-    private val menus = PlayerMenus(stage, player, ::findSubtitles)
+    private val menus = PlayerMenus(stage, player) { FindPage(stage, player, glass::still) }
     private val scrub = Scrub(player)
     private val shade = Shade(context, 0.50f to 0.0, 0.72f to 0.22, 1f to 0.42)
     private val deepShade = Shade(context, 0.30f to 0.0, 0.66f to 0.72, 1f to 0.82)
@@ -39,8 +39,8 @@ internal class PlayerHud(
     /** The part that makes room for the panel. */
     private val bar = Group(context)
     private val heading = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-    private val episode = context.label(25).apply { shadow(10, 0.4) }
-    private val name = context.label(58, Weight.BOLD, leading = 1.14, tracking = -0.034).apply { shadow(20, 0.28) }
+    private val episode = context.label(25).shadow(10, 0.4)
+    private val name = context.label(58, Weight.BOLD, leading = 1.14, tracking = -0.034).shadow(20, 0.28)
     private val buttons = Group(context)
     private val timeline = Timeline(context)
     private val peek = Peek(this)
@@ -56,7 +56,7 @@ internal class PlayerHud(
     private var zone = Zone.OFF
     private var button = 0
     private var tab = 0
-    private var onTop = false
+    private val onTop get() = stage.top === this
     private var shown = false
     private val fallAsleep = Runnable { if (!player.paused && onTop && zone != Zone.PANEL && !scrub.active) hide() }
     private val tick = object : Runnable {
@@ -81,18 +81,16 @@ internal class PlayerHud(
         heading.addView(episode, across(bottom = 8))
         heading.addView(name)
         bar.place(heading, left = SIDE, bottom = 204, right = 480)
-        bar.place(buttons, right = SIDE, bottom = 206, width = BUTTON * 3 + BUTTON_GAP * 2, height = BUTTON)
+        bar.place(buttons, right = SIDE, bottom = 206)
         buttonViews.forEachIndexed { index, view -> buttons.place(view, left = index * (BUTTON + BUTTON_GAP), top = 0) }
         bar.place(timeline, left = 0, right = 0, bottom = Timeline.BOTTOM, height = Timeline.HEIGHT)
         lift.place(tabRow, left = SIDE, bottom = 34)
         place(panel, left = 0, right = 0, bottom = 0, height = PlayerPanel.HEIGHT)
-        upNext.put(this)
+        place(upNext, right = SIDE, bottom = 80, width = 610, height = 180)
         lift.alpha = 0f
         lift.translationY = uf(SLIDE)
-        lift.visibility = View.INVISIBLE
         panel.alpha = 0f
         panel.translationY = uf(PlayerPanel.HEIGHT)
-        panel.visibility = View.INVISIBLE
         stage.addView(this, LayoutParams(FILL, FILL))
         stage.open(this)
     }
@@ -109,7 +107,6 @@ internal class PlayerHud(
         peek.close()
     }
 
-    /** Another video plays. */
     fun opened() {
         scrub.cancel()
         upNext.hide()
@@ -124,7 +121,6 @@ internal class PlayerHud(
         changed()
     }
 
-    /** Something about the video has changed. */
     fun changed() {
         glass.moving = !player.paused
         val fitting = tabsFor(player)
@@ -140,11 +136,7 @@ internal class PlayerHud(
         tabViews = fitting.map {
             GlassButton(context, stage.backdrop, null, it.title, kind = GlassKind.CLEAR, height = TAB)
         }
-        tabViews.forEachIndexed { index, view ->
-            tabRow.addView(view, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { if (index > 0) marginStart = u(26) })
-        }
+        tabViews.forEachIndexed { index, view -> tabRow.addView(view, spaced(if (index > 0) 26 else 0)) }
         if (zone == Zone.TABS && onTop) tabViews[tab].light(true)
     }
 
@@ -244,7 +236,6 @@ internal class PlayerHud(
     }
 
     override fun focus(on: Boolean) {
-        onTop = on
         light(on)
         if (on) wake(AFTER_MENU_MS)
     }
@@ -419,10 +410,7 @@ internal class PlayerHud(
         arrange()
     }
 
-    private fun findSubtitles() = FindPage(stage, player, glass::still)
-
     private companion object {
-        const val SIDE = 80
         const val BUTTON = 72
         const val BUTTON_GAP = 24
         const val TAB = 66

@@ -2,8 +2,6 @@ package app.mpvnova.player.ui
 
 import android.annotation.SuppressLint
 import android.view.View
-import android.widget.FrameLayout
-import android.widget.LinearLayout
 import app.mpvnova.player.library.Artwork
 import app.mpvnova.player.library.Drive
 import app.mpvnova.player.library.Title
@@ -19,15 +17,14 @@ internal class LibraryPage(private val browser: Browser) : Page(browser.stage) {
 
     private val backdrop = Backdrop()
     private val list = Column(context)
-    private val posters = CardField(context, POSTERS, { PosterCard(context, 201, 302, 17) }) { card, title: Title ->
-        (card as PosterCard).show(title)
-    }
-    private val files = CardField(context, FILES, { WideCard(context, 440, 247) }, ::bindFile)
+    private val posters = CardField(
+        context, POSTERS, { PosterCard(context, POSTERS.width, POSTERS.height, 17) },
+    ) { card, title: Title -> (card as PosterCard).show(title) }
+    private val files = CardField(context, FILES, { WideCard(context, FILES.width, FILES.height) }, ::bindFile)
     private var places = emptyList<Place>()
     private var lines = emptyList<ListItem>()
     private var selected = 0
     private var inGrid = false
-    private var lit = false
 
     init {
         setBackgroundColor(Ink.PANE)
@@ -41,7 +38,7 @@ internal class LibraryPage(private val browser: Browser) : Page(browser.stage) {
     fun refresh() {
         val name = places.getOrNull(selected)?.name
         light(false)
-        places = placesOf(browser.shelf.drives)
+        places = placesOf()
         list.removeAllViews()
         lines = places.mapIndexed { index, place ->
             val drive = driveAbove(index)
@@ -52,7 +49,7 @@ internal class LibraryPage(private val browser: Browser) : Page(browser.stage) {
                 },
             )
             ListItem(context, place.icon, place.name, ListItem.Style.LIBRARY).also {
-                list.addView(it, across(bottom = 3).apply { height = u(ListItem.Style.LIBRARY.height) })
+                list.addView(it, across(bottom = 3))
             }
         }
         selected = places.indexOfFirst { it.name == name }.coerceAtLeast(0)
@@ -62,14 +59,14 @@ internal class LibraryPage(private val browser: Browser) : Page(browser.stage) {
         if (lit) light(true)
     }
 
-    private fun placesOf(drives: List<Drive>): List<Place> {
+    private fun placesOf(): List<Place> {
         val titles = browser.shelf.titles
         val kinds = listOf(
             Place(Icon.CLOCK, "Recently Added", titles.sortedByDescending { it.addedMs }.take(RECENT), null),
             Place(Icon.TV, "TV Shows", titles.filter { it.isShow }, null),
             Place(Icon.FILM, "Movies", titles.filter { !it.isShow }, null),
         )
-        return kinds.filter { !it.titles.isNullOrEmpty() } + drives.flatMap(::foldersOf)
+        return kinds.filter { !it.titles.isNullOrEmpty() } + browser.shelf.drives.flatMap(::foldersOf)
     }
 
     private fun foldersOf(drive: Drive): List<Place> {
@@ -118,12 +115,7 @@ internal class LibraryPage(private val browser: Browser) : Page(browser.stage) {
         }) { card.art.bitmap = it }
     }
 
-    override fun focus(on: Boolean) {
-        lit = on
-        light(on)
-    }
-
-    private fun light(on: Boolean) {
+    override fun light(on: Boolean) {
         if (inGrid) grid?.light(on) else lines.getOrNull(selected)?.light(on)
     }
 

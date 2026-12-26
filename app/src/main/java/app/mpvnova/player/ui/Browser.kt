@@ -13,6 +13,8 @@ import app.mpvnova.player.library.mayReveal
 
 internal const val PREF_HIDE_SPOILERS = "hide_spoilers"
 
+internal fun hidesSpoilers(context: Context) = Preferences.of(context).getBoolean(PREF_HIDE_SPOILERS, true)
+
 /** The pages outside the player, and the way from one to the next. */
 internal class Browser(
     val stage: Stage,
@@ -46,8 +48,6 @@ internal class Browser(
         sidebar.drive(shelf.drives.firstOrNull { it.removable } ?: shelf.drives.firstOrNull())
     }
 
-    fun back() = stage.send(Key.BACK)
-
     fun go(to: Page) {
         if (to === page) return
         page.exit()
@@ -69,15 +69,13 @@ internal class Browser(
 
     fun play(video: Video, fromStart: Boolean = false) = start(video, fromStart)
 
-    /** Reads [title]'s videos as seen or not seen, and says so. */
     fun mark(videos: List<Video>, seen: Boolean) {
         WatchHistory.mark(context, videos.map { it.path }, seen)
         stage.toast(Icon.CHECK, if (seen) "Marked as Watched" else "Marked as Unwatched")
         refresh()
     }
 
-    fun mayReveal(video: Video, of: Title): Boolean =
-        mayReveal(video, of, Preferences.of(context).getBoolean(PREF_HIDE_SPOILERS, true), history)
+    fun mayReveal(video: Video, of: Title): Boolean = mayReveal(video, of, hidesSpoilers(context), history)
 
     /** What holding OK on a card offers. */
     fun menuFor(card: Card, video: Video, of: Title?, wholeTitle: Boolean) {
