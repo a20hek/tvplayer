@@ -22,6 +22,9 @@ import java.util.concurrent.Executors
 /** Everything there is to watch. [ready] is false until the drives have been looked through once. */
 internal class Shelf(val drives: List<Drive>, val videos: List<Video>, val ready: Boolean) {
     val titles: List<Title> = titlesOf(videos).sortedBy { it.name.lowercase(Locale.ROOT) }
+
+    /** What to choose from on each drive. Made here, off the main thread, because sorting many files takes long. */
+    val folders: List<Folder> = drives.flatMap { foldersOf(it, videos) }
     private val byPath = titles.flatMap { title -> title.videos.map { it.path to title } }.toMap()
 
     fun titleOf(path: String): Title? = byPath[path]

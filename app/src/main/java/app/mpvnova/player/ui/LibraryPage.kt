@@ -7,7 +7,6 @@ import app.mpvnova.player.library.Drive
 import app.mpvnova.player.library.Title
 import app.mpvnova.player.library.Video
 import app.mpvnova.player.library.playFirst
-import java.util.Locale
 
 /** Everything on the drives: by kind, and by folder. */
 @SuppressLint("ViewConstructor")
@@ -69,19 +68,8 @@ internal class LibraryPage(private val browser: Browser) : Page(browser.stage) {
             Place(Icon.TV, "TV Shows", titles.filter { it.isShow }, null),
             Place(Icon.FILM, "Movies", titles.filter { !it.isShow }, null),
         )
-        return kinds.filter { !it.titles.isNullOrEmpty() } + browser.shelf.drives.flatMap(::foldersOf)
-    }
-
-    private fun foldersOf(drive: Drive): List<Place> {
-        var root = drive.path + "/"
-        val videos = browser.shelf.videos.filter { it.path.startsWith(root) }
-        fun folders() = videos.groupBy { it.path.removePrefix(root).substringBefore('/', missingDelimiterValue = "") }
-        // A folder that holds everything says nothing, so its own folders are shown instead.
-        while (folders().size == 1 && folders().keys.first().isNotEmpty()) root += folders().keys.first() + "/"
-        return folders().toSortedMap(String.CASE_INSENSITIVE_ORDER).map { (folder, inside) ->
-            val name = folder.ifEmpty { root.trimEnd('/').substringAfterLast('/') }
-            Place(Icon.FOLDER, name, null, inside.sortedWith(BY_NAME), drive)
-        }
+        return kinds.filter { !it.titles.isNullOrEmpty() } +
+            browser.shelf.folders.map { Place(Icon.FOLDER, it.name, null, it.videos, it.drive) }
     }
 
     private val grid: CardField<*>? get() = places.getOrNull(selected)?.let { if (it.files == null) posters else files }
@@ -166,11 +154,5 @@ internal class LibraryPage(private val browser: Browser) : Page(browser.stage) {
         const val TOP = 160
         const val LIST_END = 60
         const val RECENT = 60
-
-        /** "Episode 2" before "Episode 10". */
-        val BY_NAME: Comparator<Video> = compareBy { video ->
-            Regex("""\d+""").replace(video.path.lowercase(Locale.ROOT)) { it.value.padStart(NUMBER_WIDTH, '0') }
-        }
-        const val NUMBER_WIDTH = 6
     }
 }

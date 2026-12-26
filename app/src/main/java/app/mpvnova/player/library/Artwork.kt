@@ -3,6 +3,7 @@ package app.mpvnova.player.library
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.MediaDataSource
 import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.os.Handler
@@ -180,9 +181,37 @@ private const val MAX_IMAGE_BYTES = 6 * 1024 * 1024
 private const val MAX_IMAGE_SIDE = 4096
 private val imageClient = HttpsClient()
 
-private fun frameOf(picture: Picture.Frame): Bitmap? = withRetriever(picture.video.path) { retriever ->
-    val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-    frameAt(retriever, picture.atMs ?: (duration * EARLY_FRACTION).toLong(), picture.width)
+private fun frameOf(picture: Picture.Frame): Bitmap? {
+    val moment = { durationMs: Long -> picture.atMs ?: (durationMs * EARLY_FRACTION).toLong() }
+    return quickFrame(picture.video.file, picture.width, moment) ?: withRetriever(picture.video.path) { retriever ->
+        val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+        frameAt(retriever, moment(duration), picture.width)
+    }
+}
+
+/**
+ * What [frameAt] gives for the [moment] in a Matroska file, without the seconds that Android's reader needs for one.
+ * Null for other files, and for whatever has to go the usual way. Blocking.
+ */
+internal fun quickFrame(file: File, width: Int, moment: (Long) -> Long): Bitmap? {
+    val small = matroskaKeyFrame(file, moment) ?: return null
+    val retriever = MediaMetadataRetriever()
+    return try {
+        orNull { retriever.setDataSource(InMemory(small)); frameAt(retriever, 0, width) }
+    } finally {
+        retriever.letGo()
+    }
+}
+
+private class InMemory(private val data: ByteArray) : MediaDataSource() {
+    override fun getSize() = data.size.toLong()
+    override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
+        if (position !in data.indices) return -1
+        val count = min(size, data.size - position.toInt())
+        data.copyInto(buffer, offset, position.toInt(), position.toInt() + count)
+        return count
+    }
+    override fun close() = Unit
 }
 
 /** The frame nearest to [atMs], no wider than [width]. Blocking, and slow for big files. */
