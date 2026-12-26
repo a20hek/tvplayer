@@ -50,7 +50,6 @@ fi
 
 mkdir -p sdk && cd sdk
 
-# Android SDK
 if [ ! -d "android-sdk-${os}" ]; then
 	echo "Android SDK not found. Downloading commandline tools."
 	$WGET "https://dl.google.com/android/repository/commandlinetools-${os}-${v_sdk}.zip"
@@ -88,7 +87,6 @@ if ! grep -qF "${v_ndk_n}" "android-ndk-${v_ndk}/source.properties"; then
 	exit 255
 fi
 
-# gas-preprocessor
 mkdir -p bin
 $WGET "https://github.com/FFmpeg/gas-preprocessor/raw/master/gas-preprocessor.pl" \
 	-O bin/gas-preprocessor.pl

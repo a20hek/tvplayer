@@ -29,7 +29,6 @@ make -j$cores \
 
 make DESTDIR="$prefix_dir" PREFIX=/usr/local install
 
-# Verify pkg-config resolves luajit cleanly inside PKG_CONFIG_SYSROOT_DIR.
 if ! pkg-config --exists luajit; then
 	echo >&2 "luajit.pc not found by pkg-config"
 	exit 1

@@ -20,7 +20,9 @@ v_libxml2=2.15.4
 v_fontconfig=2.18.4
 v_libass=1a25d26ea5d658aa73a7e3d4cda58b72fa87a5bc
 libass_repository=https://github.com/Laskco/mpvNova-libass.git
+v_ci_ffmpeg=n9.1
 v_libplacebo=7.420.0
+v_ci_libplacebo=ebdee6ac7d31db63ac622fbbbfcacda47ed31a65
 v_curl=8.24.0
 # Pin upstream mpv; download-deps.sh applies the player patches.
 v_mpv=489823608d22191fd51fea23521a37555f8963e1
@@ -45,11 +47,6 @@ dep_mpv=(ffmpeg libass luajit libplacebo curl)
 dep_mpvnova=(mpv)
 
 
-## for CI workflow
-
-# pinned ffmpeg revision
-v_ci_ffmpeg=n9.1
-v_ci_libplacebo=ebdee6ac7d31db63ac622fbbbfcacda47ed31a65
 v_ci_arches=armv7l-arm64-x86-x86_64
 v_ci_prefix_mode=full-mpv
 

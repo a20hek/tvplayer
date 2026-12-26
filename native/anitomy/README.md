@@ -1,13 +1,11 @@
 # Offline anime filename parser
 
-mpvNova uses **anitomy-ng 1.0.10**, pinned exactly in `Cargo.toml` with transitive
-dependencies locked in `Cargo.lock`. `rust-toolchain.toml` pins Rust. The build
-uses Android NDK **30.0.16248370**, API 23, and 16 KiB-compatible ELF alignment.
+The app uses anitomy-ng. `Cargo.toml` and `Cargo.lock` pin it and its
+dependencies, `rust-toolchain.toml` pins Rust, and `build-anitomy.ps1` pins the
+Android NDK and API level and keeps the ELF alignment at 16 KiB.
 
 The JNI bridge returns alternating element-kind/value strings. Duplicate fields
-are preserved so the Kotlin resolver can reject ambiguous episode ranges. The
-parser is separate from mpv, FFmpeg, Lua, curl, and Dolby Vision processing.
-No API key or network request is needed at playback time.
+are preserved so the Kotlin resolver can reject ambiguous episode ranges.
 
 ## Build locally
 
@@ -48,8 +46,6 @@ DLL/shared library is for local tests only; never put it in the Android APK.
    Download the parser artifact and replace only its two parser libraries.
 5. Record the new hashes (see the main README), then build and verify both APKs. Review the
    source/lockfile/binary diff together before committing and releasing.
-
-The app never downloads parser updates.
 
 Upstream: https://github.com/tylergibbs2/anitomy-ng (MPL-2.0).
 The upstream parser is unmodified; this directory contains mpvNova's JNI bridge.

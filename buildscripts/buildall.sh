@@ -43,7 +43,6 @@ loadarch () {
 	unset PKG_CONFIG_PATH
 
 	local apilvl=23
-	# ndk_triple: the target triple
 	local cc_triple # how the compilers are actually prefixed
 	if [[ "$1" == "armv7l" ]]; then
 		export ndk_triple=arm-linux-androideabi
@@ -73,7 +72,6 @@ loadarch () {
 	export AR=llvm-ar
 	export RANLIB=llvm-ranlib
 
-	# set up correct paths for pkg-config
 	if ! command -v pkg-config >/dev/null; then
 		echo "pkg-config is missing!" >&2
 		return 1
@@ -132,7 +130,6 @@ build () {
 	if [ $nodeps -eq 0 ]; then
 		printf >&2 '\e[1;34m%s\e[m\n' "Preparing $1..."
 		local deps=$(getdeps $1)
-		echo >&2 "Dependencies: $deps"
 		for dep in $deps; do
 			build $dep
 		done
@@ -204,7 +201,6 @@ else
 	build $target
 fi
 
-# be helpful and list the output APKs (if they exist)
 if wasbuilt "mpvnova"; then
 	ls -lh ../app/build/outputs/apk/default/*/*.apk || :
 fi

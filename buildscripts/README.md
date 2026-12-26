@@ -1,14 +1,14 @@
 # Building
 
-Compiling the native parts is a process separate from Gradle and the app won't work if you skip this.
+The native libraries are checked in under `app/src/main/jniLibs`, and Gradle builds the app with them. You only need
+these scripts to change them.
 
 This process is supported on Linux and macOS. Windows (or WSL) will **not** work.
 
 ## Download dependencies
 
-mpvNova applies `patches/mpv-dovi-fel-toggle.patch` to its pinned mpv source during dependency download. This makes enhancement-layer decoding default-off while retaining the base layer and in-band Dolby Vision RPU metadata. The patch covers decoder packet filtering and enhancement-stream creation/pairing; disabling only the output enhancement filter is not equivalent. The native CI workflow verifies the patch and that curl remains enabled.
-
-After an mpv revision change, check the patch against that revision and rebuild every shipped ABI.
+`include/download-deps.sh` applies everything in `patches/` to the pinned mpv and FFmpeg. After changing either
+revision, check that they still apply and rebuild both ABIs.
 
 `download.sh` will take care of installing the Android SDK, NDK and downloading the sources.
 
@@ -18,8 +18,8 @@ If you're running on Debian/Ubuntu or RHEL/Fedora it will also install the neces
 ./download.sh
 ```
 
-If you already have the Android SDK installed you can symlink `android-sdk-linux` to your SDK root
-before running the script and the necessary SDK packages will still be installed.
+If you already have the Android SDK installed you can symlink `sdk/android-sdk-linux` (`sdk/android-sdk-mac` on macOS)
+to your SDK root before running the script and the necessary SDK packages will still be installed.
 
 A matching NDK version (inside the SDK) will be picked up automatically or downloaded and installed otherwise.
 
@@ -67,9 +67,10 @@ adb install -r ../app/build/outputs/apk/default/debug/app-default-arm64-v8a-debu
 
 ## Using Android Studio
 
-You can use Android Studio to develop the Java part of the codebase. Before using it, make sure to build the project at least once by following the steps in the **Build** section.
+You can use Android Studio to develop the Java part of the codebase.
 
-You should point Android Studio to the existing SDK installation at `buildscripts/sdk/android-sdk-linux`.
+You should point Android Studio to the existing SDK installation at `buildscripts/sdk/android-sdk-linux`
+(`android-sdk-mac` on macOS).
 Then click "Open an existing Android Studio project" and select this repository root.
 
 Note that Android Studio packages the bundled native

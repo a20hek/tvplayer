@@ -31,7 +31,6 @@ args=(
 	--enable-{jni,mediacodec,openssl,libdav1d,libxml2} --disable-vulkan
 	--disable-static --enable-shared --enable-{gpl,version3}
 
-	# disable unneeded parts
 	--disable-{stripping,doc,programs}
 	# to keep the build lean we disable some feature quite aggressively:
 	# - muxers, encoders: the Android app does not have any way to use these
