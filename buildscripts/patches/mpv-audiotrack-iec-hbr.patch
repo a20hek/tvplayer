@@ -1,6 +1,8 @@
+diff --git a/audio/out/ao_audiotrack.c b/audio/out/ao_audiotrack.c
+index f483ccc8e8..ad7d870764 100644
 --- a/audio/out/ao_audiotrack.c
 +++ b/audio/out/ao_audiotrack.c
-@@ -735,7 +735,7 @@
+@@ -673,7 +673,7 @@ static int init(struct ao *ao)
          p->format = AudioFormat.ENCODING_PCM_16BIT;
      }
  
@@ -9,7 +11,7 @@
          jint samplerate = MP_JNI_CALL_STATIC_INT(
              AudioTrack.clazz,
              AudioTrack.getNativeOutputSampleRate,
-@@ -773,7 +773,16 @@
+@@ -711,7 +711,14 @@ static int init(struct ao *ao)
      };
      static_assert(MP_ARRAY_SIZE(layout_map) == MP_ARRAY_SIZE(layouts), "");
      if (p->format == AudioFormat.ENCODING_IEC61937) {
@@ -22,12 +24,10 @@
 +        } else {
 +            p->channel_config = AudioFormat.CHANNEL_OUT_STEREO;
 +        }
-+        MP_VERBOSE(ao, "IEC61937 passthrough: %d Hz, channel mask 0x%x\n",
-+                   p->samplerate, p->channel_config);
      } else {
          struct mp_chmap_sel sel = {0};
          for (int i = 0; i < MP_ARRAY_SIZE(layouts); i++) {
-@@ -798,15 +807,24 @@
+@@ -736,15 +743,24 @@ static int init(struct ao *ao)
          return -1;
      }
  

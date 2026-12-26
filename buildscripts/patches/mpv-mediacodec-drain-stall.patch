@@ -1,25 +1,8 @@
 diff --git a/filters/f_decoder_wrapper.c b/filters/f_decoder_wrapper.c
-index 4a2a3e4a18..027062683a 100644
+index 7a2ed91d63..5773d19b57 100644
 --- a/filters/f_decoder_wrapper.c
 +++ b/filters/f_decoder_wrapper.c
-@@ -365,6 +365,16 @@ int mp_decoder_wrapper_control(struct mp_decoder_wrapper *d,
-     int res = CONTROL_UNKNOWN;
-     if (p->is_group) {
-         mp_assert(p->num_children);
-+        if (cmd == VDCTRL_CHECK_OUTPUT_STALLED) {
-+            bool any_stalled = false;
-+            for (int i = 0; i < p->num_children; i++) {
-+                bool child_stalled = false;
-+                res = mp_decoder_wrapper_control(p->children[i], cmd, &child_stalled);
-+                any_stalled |= child_stalled;
-+            }
-+            *(bool *)arg = any_stalled;
-+            return res;
-+        }
-         for (int i = 0; i < p->num_children; i++) {
-             // Forward control to all children, but get the result from the last
-             // one. Currently it is used only for same decoders, so we care only
-@@ -1482,6 +1492,8 @@ void lavc_process(struct mp_filter *f, struct lavc_state *state,
+@@ -1491,6 +1491,8 @@ void lavc_process(struct mp_filter *f, struct lavc_state *state,
      if (!mp_pin_in_needs_data(f->ppins[1]))
          return;
  
@@ -28,7 +11,7 @@ index 4a2a3e4a18..027062683a 100644
      struct mp_frame frame = {0};
      int ret_recv = receive(f, &frame);
      if (frame.type) {
-@@ -1492,7 +1504,15 @@ void lavc_process(struct mp_filter *f, struct lavc_state *state,
+@@ -1501,7 +1503,15 @@ void lavc_process(struct mp_filter *f, struct lavc_state *state,
              mp_pin_in_write(f->ppins[1], MP_EOF_FRAME);
          state->eof_returned = true;
          state->packets_sent = false;
@@ -44,7 +27,7 @@ index 4a2a3e4a18..027062683a 100644
          // Need to feed a packet.
          frame = mp_pin_out_read(f->ppins[0]);
          struct demux_packet *pkt = NULL;
-@@ -1513,13 +1533,18 @@ void lavc_process(struct mp_filter *f, struct lavc_state *state,
+@@ -1522,13 +1532,17 @@ void lavc_process(struct mp_filter *f, struct lavc_state *state,
          }
          int ret_send = send(f, pkt);
          if (ret_send == AVERROR(EAGAIN)) {
@@ -53,7 +36,6 @@ index 4a2a3e4a18..027062683a 100644
 +            // Can happen if a hardware decoder (e.g. MediaCodec during port
 +            // reconfiguration) needs retained output surfaces released before
 +            // it can accept more input or produce the next frame.
-+            MP_VERBOSE(f, "decoder stalled, draining queued output frames\n");
 +            state->output_stalled = true;
              mp_pin_out_unread(f->ppins[0], frame);
              mp_filter_wakeup(f);
@@ -87,10 +69,10 @@ index b39d3f5f2a..19f756c859 100644
  void lavc_process(struct mp_filter *f, struct lavc_state *state,
                    int (*send)(struct mp_filter *f, struct demux_packet *pkt),
 diff --git a/player/video.c b/player/video.c
-index a4fb7e6358..28953725c0 100644
+index 7043f56580..88f58aa0de 100644
 --- a/player/video.c
 +++ b/player/video.c
-@@ -499,6 +499,19 @@ static bool have_new_frame(struct MPContext *mpctx, bool eof)
+@@ -506,6 +506,19 @@ static bool have_new_frame(struct MPContext *mpctx, bool eof)
      return mpctx->num_next_frames >= get_req_frames(mpctx, eof);
  }
  
@@ -98,7 +80,7 @@ index a4fb7e6358..28953725c0 100644
 +{
 +    struct vo_chain *vo_c = mpctx->vo_chain;
 +
-+    if (!vo_c || !vo_c->track || !vo_c->track->dec)
++    if (!vo_c->track || !vo_c->track->dec)
 +        return false;
 +
 +    bool stalled = false;
@@ -110,7 +92,7 @@ index a4fb7e6358..28953725c0 100644
  // Fill mpctx->next_frames[] with a newly filtered or decoded image.
  // logical_eof: is set to true if there is EOF after currently queued frames
  // returns VD_* code
-@@ -531,7 +544,8 @@ static int video_output_image(struct MPContext *mpctx, bool *logical_eof)
+@@ -538,7 +551,8 @@ static int video_output_image(struct MPContext *mpctx, bool *logical_eof)
      if (vo_c->is_sparse)
          hrseek = false;
  
@@ -120,7 +102,7 @@ index a4fb7e6358..28953725c0 100644
          return VD_NEW_FRAME;
  
      // Get a new frame if we need one.
-@@ -588,6 +602,13 @@ static int video_output_image(struct MPContext *mpctx, bool *logical_eof)
+@@ -595,6 +609,13 @@ static int video_output_image(struct MPContext *mpctx, bool *logical_eof)
      if (!hrseek)
          mp_image_unrefp(&mpctx->saved_frame);
  
@@ -134,7 +116,7 @@ index a4fb7e6358..28953725c0 100644
      if (r == VD_EOF) {
          // If hr-seek went past EOF, use the last frame.
          if (mpctx->saved_frame)
-@@ -596,7 +617,7 @@ static int video_output_image(struct MPContext *mpctx, bool *logical_eof)
+@@ -603,7 +624,7 @@ static int video_output_image(struct MPContext *mpctx, bool *logical_eof)
          *logical_eof = true;
      }
  
@@ -144,10 +126,10 @@ index a4fb7e6358..28953725c0 100644
  
  static bool check_for_hwdec_fallback(struct MPContext *mpctx)
 diff --git a/video/decode/vd_lavc.c b/video/decode/vd_lavc.c
-index 947d141295..d900ba19cc 100644
+index ae3ef3e111..d285c9ed01 100644
 --- a/video/decode/vd_lavc.c
 +++ b/video/decode/vd_lavc.c
-@@ -1580,6 +1580,10 @@ static int control(struct mp_filter *vd, enum dec_ctrl cmd, void *arg)
+@@ -1536,6 +1536,10 @@ static int control(struct mp_filter *vd, enum dec_ctrl cmd, void *arg)
          *(bool *)arg = ctx->force_eof;
          return CONTROL_TRUE;
      }
