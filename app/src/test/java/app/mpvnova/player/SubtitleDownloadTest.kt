@@ -126,6 +126,13 @@ class SubtitleDownloadTest {
     }
 
     @Test
+    fun aFifthIsAddedWhenFourAreInUse() {
+        val files = List(5) { download(SRT.toByteArray()) }
+        assertTrue(files.all { it.exists() })
+        files.forEach(SubtitleCache::discard)
+    }
+
+    @Test
     fun onlyDeletesItsOwnFiles() {
         val film = folder.newFile("film.srt")
         SubtitleCache.discard(film)

@@ -2,6 +2,7 @@ package app.mpvnova.player
 
 import java.io.File
 
+/** Only files in use may be more than this. */
 private const val MAX_FILES = 4
 
 /** Downloaded subtitles, in the app's private cache. It only ever deletes files it made itself. */
@@ -37,8 +38,7 @@ internal object SubtitleCache {
         directory.mkdirs()
         val files = directory.listFiles() ?: fail(OpenSubtitlesFailureReason.CACHE)
         val surplus = (files.size - MAX_FILES + 1).coerceAtLeast(0)
-        val deleted = files.filter { it !in inUse }.sortedBy { it.lastModified() }.take(surplus).count { it.delete() }
-        if (deleted < surplus) fail(OpenSubtitlesFailureReason.CACHE)
+        files.filter { it !in inUse }.sortedBy { it.lastModified() }.take(surplus).forEach { it.delete() }
         return File.createTempFile("subtitle", ".part", directory).also { inUse += it }
     }
 
