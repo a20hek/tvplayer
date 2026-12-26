@@ -11,7 +11,7 @@ It isn't an official mpvNova build.
 - A Home screen with what you're watching, your shows and your films, read from the names of the files
 - The next episode by itself, seasons, watched marks, and Hide Spoilers for the episodes you haven't reached
 - Subtitles inside the file, beside it, or from OpenSubtitles.com, SubDL and Wyzie with your own key
-- Subtitle and sound delay, size, language and track, remembered for the whole show
+- Subtitle and sound tracks and the subtitle delay, remembered for the whole show; text size and sound delay for all
 - Chapters, speed, pictures while you move through a film, and Dolby and DTS sent on to a receiver
 - Posters and descriptions from TMDB with your own key, or frames from the files without one
 - `.edl` cuts and local playlists
@@ -22,10 +22,12 @@ part of every TV, whatever its resolution or text size.
 ## What it can and can't reach
 
 The player engine is kept offline: it opens files on the TV's storage and nothing else, even when a playlist
-points somewhere else. The app only goes online when you search for subtitles, or after you type a TMDB key.
+points somewhere else. The app only goes online with a key of yours: to check it, to sign in or out, to find
+subtitles, or for TMDB's posters and descriptions.
 `HttpsClient.kt` is the one place that does, over HTTPS, and `OnlineService` in it lists every host.
 
-No other app can open, call or listen to it. It never changes, moves or deletes your files.
+Other apps can start it, and pause or skip through Android's media controls, but none can give it a file or an
+address to open. It never changes, moves or deletes your files.
 
 ## Building
 
