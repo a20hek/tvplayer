@@ -21,6 +21,5 @@ internal object TmdbSettings {
         require(validApiKeyInput(value))
         if (value.isEmpty()) secrets.clear(context) else secrets.write(context, JSONObject().put("key", value))
         cachedKey = value
-        TmdbTitleCache.clear()
     }
 }

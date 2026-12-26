@@ -25,12 +25,6 @@ internal object TmdbQueryTitle {
 
     fun from(local: PlayerTitlePresentation, filename: String?): TmdbTitleQuery? {
         val title = normalize(local.title) ?: return null
-        val season = local.season
-        val episode = local.episode
-        val isEpisode = season != null || episode != null
-        val completeEpisode = season?.let { it >= 0 } == true && episode?.let { it > 0 } == true
-        if (isEpisode && !completeEpisode) return null
-
         val yearMatch = trailingYear.find(title)
         val explicitYear = yearMatch?.groupValues?.get(1)?.toIntOrNull()
         // Keep the same bounded year vocabulary as TmdbFilenameYear; never turn (0002) into a year.
@@ -40,8 +34,8 @@ internal object TmdbQueryTitle {
 
         // A year in a show's name goes into the search: without it, a remake can be found instead.
         // Never infer a premiere year from season numbers or recover TV years from a raw filename.
-        if (isEpisode) return TmdbTitleQuery(
-            name, explicitYear, season, episode,
+        if (local.episode != null) return TmdbTitleQuery(
+            name, explicitYear, local.season, local.episode,
             cleanEpisodeTitle(local).episodeTitle?.takeIf { it.any(Char::isLetter) }?.let(::normalize),
         )
         return movieQuery(name, explicitYear, filename)

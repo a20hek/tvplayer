@@ -3,7 +3,7 @@ package app.mpvnova.player
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
-import java.net.HttpURLConnection
+import java.util.concurrent.ConcurrentHashMap
 
 internal data class TmdbTitleQuery(
     val title: String,
@@ -22,71 +22,27 @@ internal data class TmdbTitleQuery(
 internal object TmdbTitleLookup {
     private const val MAX_SEARCH_PAGES = 2
 
+    /** Shows by name and year. The next subtitle search for one needn't look for it again. */
+    private val knownShows = ConcurrentHashMap<Pair<String, Int?>, Int>()
+
     @Suppress("ReturnCount")
     fun lookup(query: TmdbTitleQuery, token: String): Int? {
-        val tokenFingerprint = tmdbTokenFingerprint(token)
-        cachedVerifiedSeries(query, tokenFingerprint)?.let { seriesId ->
-            return resolveEpisodeForSeries(seriesId, preloadedEpisode = null, query, token, tokenFingerprint)
-        }
+        val show = (normalizedTmdbTitle(query.title) to query.year).takeIf { query.isEpisode }
+        show?.let { knownShows[it] }?.let { return it }
 
         val candidates = searchCandidates(searchPath(query), token) ?: return null
-        val match = TmdbCandidateMatching(query, token).select(candidates) ?: return null
-        val id = match.item.strictInt("id")?.takeIf { it > 0 } ?: return null
-        if (match.item.safeTitle(if (query.isEpisode) "name" else "title") == null) return null
-        if (!query.isEpisode) return id
-        if (match.episode == null) cacheVerifiedSeries(tokenFingerprint, query, id)
-        return resolveEpisodeForSeries(id, match.episode, query, token, tokenFingerprint)
+        val matching = TmdbCandidateMatching(query, token)
+        val ids = matching.sameName(candidates) ?: return null
+        // TMDB numbers the episodes of some shows differently, so a missing one says nothing about a sole match.
+        val id = ids.singleOrNull() ?: return matching.withThisEpisode(ids)
+        if (show != null) knownShows[show] = id
+        return id
     }
 
     private fun searchPath(query: TmdbTitleQuery): String = addressOf(
         "search/${query.type}", "query" to query.title, "include_adult" to false, "language" to "en-US",
         (if (query.isEpisode) "first_air_date_year" else "year") to query.year,
     )
-
-    private fun cachedVerifiedSeries(query: TmdbTitleQuery, tokenFingerprint: String): Int? {
-        if (!query.isEpisode) return null
-        val seriesKey = TmdbSeriesCacheKey(normalizedTmdbTitle(query.title), query.year)
-        return TmdbTitleCache.getVerifiedSeries(tokenFingerprint, seriesKey)
-    }
-
-    private fun cacheVerifiedSeries(tokenFingerprint: String, query: TmdbTitleQuery, seriesId: Int) {
-        val seriesKey = TmdbSeriesCacheKey(normalizedTmdbTitle(query.title), query.year)
-        TmdbTitleCache.putVerifiedSeries(tokenFingerprint, seriesKey, seriesId)
-    }
-
-    /** [seriesId] if TMDB has the episode, and a name for it. */
-    @Suppress("ReturnCount")
-    private fun resolveEpisodeForSeries(
-        seriesId: Int,
-        preloadedEpisode: JSONObject?,
-        query: TmdbTitleQuery,
-        token: String,
-        tokenFingerprint: String,
-    ): Int? {
-        val season = query.season
-        val episode = query.episode
-        if (preloadedEpisode == null && season != null && episode != null) {
-            TmdbTitleCache.getEpisodeGroupSeason(tokenFingerprint, seriesId, season)?.let { cachedSeason ->
-                return resolveCachedEpisodeGroupTitle(cachedSeason, episode)?.let { seriesId }
-            }
-        }
-        val details = episodeDetails(preloadedEpisode, seriesId, query, token)
-        if (details != null) {
-            if (details.strictInt("season_number") != season ||
-                details.strictInt("episode_number") != episode
-            ) return null
-            return details.safeTitle("name")?.let { seriesId }
-        }
-        return resolveTmdbEpisodeGroupTitle(seriesId, query, token, tokenFingerprint)?.let { seriesId }
-    }
-
-    private fun episodeDetails(
-        preloadedEpisode: JSONObject?, id: Int, query: TmdbTitleQuery, token: String,
-    ): JSONObject? = preloadedEpisode ?: try {
-        requestTmdbJson("tv/$id/season/${query.season}/episode/${query.episode}?language=en-US", token)
-    } catch (error: TmdbHttpException) {
-        if (error.status == HttpURLConnection.HTTP_NOT_FOUND) null else throw error
-    }
 
     @Suppress("ReturnCount") // Only complete, bounded search results can establish uniqueness.
     private fun searchCandidates(path: String, token: String): List<JSONObject>? {
@@ -139,7 +95,8 @@ private const val TMDB_MAX_RESPONSE_BYTES = 512 * 1024
 
 internal class TmdbHttpException(val status: Int) : IOException("TMDB request failed with HTTP $status")
 
-private val tmdbClient = HttpsClient()
+/** Tests put their own here. */
+internal var tmdbClient = HttpsClient()
 
 /** [path] with its parameters, below TMDB's version 3 API. Blocking; interrupting the thread ends it. */
 internal fun requestTmdbJson(path: String, key: String): JSONObject {

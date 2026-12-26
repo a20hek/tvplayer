@@ -2,60 +2,53 @@ package app.mpvnova.player
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.HttpURLConnection
 import java.text.Normalizer
 import java.util.Locale
-
-internal data class VerifiedTmdbCandidate(val item: JSONObject, val episode: JSONObject? = null)
 
 /** Verify aliases returned by search instead of accepting a popular but unrelated result. */
 internal class TmdbCandidateMatching(
     private val query: TmdbTitleQuery,
     private val token: String,
 ) {
-    /** Null when more than one fits, or when not every alias could be checked. */
-    fun select(candidates: List<JSONObject>): VerifiedTmdbCandidate? {
+    /** The ids of all that have the name, or else an alias like it. Null when not every alias could be checked. */
+    fun sameName(candidates: List<JSONObject>): List<Int>? {
         val nameKey = if (query.isEpisode) "name" else "title"
         val dateKey = if (query.isEpisode) "first_air_date" else "release_date"
         val eligible = candidates.filter {
             query.year == null || tmdbDateYear(it.optString(dateKey)) == query.year
         }
-        if (eligible.isEmpty()) return null
         val name = normalizedTmdbTitle(query.title)
         val exact = eligible.filter { candidate ->
             listOfNotNull(candidate.safeTitle(nameKey), candidate.safeTitle("original_$nameKey"))
                 .any { normalizedTmdbTitle(it) == name }
         }
-        if (exact.size > 1) return distinguishEpisodes(exact)
-        if (exact.size == 1) return VerifiedTmdbCandidate(exact.single())
+        if (exact.isNotEmpty()) return exact.map { it.getInt("id") }
         if (eligible.size > MAX_ALIAS_CANDIDATES) return null
-        val aliases = aliasMatches(eligible, name, nameKey) ?: return null
-        if (aliases.size > 1) return distinguishEpisodes(aliases)
-        return aliases.singleOrNull()?.let(::VerifiedTmdbCandidate)
+        return aliasMatches(eligible.map { it.getInt("id") }, name, nameKey)
     }
 
     /** Tells shows of the same name apart by the title of the episode. Null when that leaves any doubt. */
-    private fun distinguishEpisodes(candidates: List<JSONObject>): VerifiedTmdbCandidate? {
+    fun withThisEpisode(shows: List<Int>): Int? {
         val episodeTitle = query.episodeTitle?.let(::normalizedTmdbTitle) ?: return null
-        if (!query.isEpisode || candidates.size > MAX_ALIAS_CANDIDATES) return null
-        val matches = candidates.mapNotNull { candidate ->
-            val id = candidate.strictInt("id") ?: return null
+        if (shows.size > MAX_ALIAS_CANDIDATES) return null
+        val matches = shows.filter { id ->
             val episode = try {
                 requestTmdbJson("tv/$id/season/${query.season}/episode/${query.episode}?language=en-US", token)
             } catch (error: TmdbHttpException) {
-                if (error.status == java.net.HttpURLConnection.HTTP_NOT_FOUND) return@mapNotNull null
+                if (error.status == HttpURLConnection.HTTP_NOT_FOUND) return@filter false
                 throw error
             }
             if (episode.strictInt("season_number") != query.season ||
                 episode.strictInt("episode_number") != query.episode) return null
             val name = episode.safeTitle("name") ?: return null
-            if (normalizedTmdbTitle(name) == episodeTitle) VerifiedTmdbCandidate(candidate, episode) else null
+            normalizedTmdbTitle(name) == episodeTitle
         }
         return matches.singleOrNull()
     }
 
-    private fun aliasMatches(eligible: List<JSONObject>, name: String, nameKey: String): List<JSONObject>? =
-        eligible.filter { candidate ->
-            val id = candidate.strictInt("id") ?: return null
+    private fun aliasMatches(ids: List<Int>, name: String, nameKey: String): List<Int>? =
+        ids.filter { id ->
             val parts = "append_to_response=alternative_titles,translations"
             val details = requestTmdbJson("${query.type}/$id?$parts&language=en-US", token)
             if (details.strictInt("id") != id) return null
