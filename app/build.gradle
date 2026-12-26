@@ -5,8 +5,12 @@ import java.util.Properties
 // See keystore.properties.example.
 def releaseKey = new Properties()
 def releaseKeyFile = rootProject.file("keystore.properties")
-if (releaseKeyFile.exists()) releaseKeyFile.withInputStream { releaseKey.load(it) }
-def hasReleaseSigning = ["storeFile", "storePassword", "keyAlias", "keyPassword"].every { releaseKey[it] }
+def hasReleaseSigning = releaseKeyFile.exists()
+if (hasReleaseSigning) {
+    releaseKeyFile.withInputStream { releaseKey.load(it) }
+    def missing = ["storeFile", "storePassword", "keyAlias", "keyPassword"].findAll { !releaseKey[it] }
+    if (missing) throw new GradleException("keystore.properties lacks ${missing.join(', ')}. See keystore.properties.example.")
+}
 
 android {
     namespace = 'app.mpvnova.player'
@@ -36,10 +40,6 @@ android {
 
     buildFeatures {
         buildConfig = true
-    }
-
-    compileOptions {
-        coreLibraryDesugaringEnabled = true
     }
 
     signingConfigs {
@@ -97,7 +97,6 @@ android {
             enable = true
             reset()
             include 'armeabi-v7a', 'arm64-v8a'
-            universalApk = false
         }
     }
 }
@@ -140,16 +139,10 @@ def checkNativeLibraries = tasks.register('checkNativeLibraries', CheckNativeLib
 }
 tasks.named('preBuild') { dependsOn(checkNativeLibraries) }
 
-if (!hasReleaseSigning) {
-    logger.lifecycle("No keystore.properties, so release APKs stay unsigned.")
-}
-
 dependencies {
-    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
     testImplementation 'junit:junit:4.13.2'
     // Android's own org.json is only a stub in local tests.
     testImplementation 'org.json:json:20250517'
-    implementation "org.jetbrains.kotlin:kotlin-stdlib:${rootProject.ext.kotlin_version}"
     implementation 'androidx.activity:activity:1.13.0'
     implementation 'androidx.annotation:annotation:1.11.0'
     implementation 'androidx.core:core:1.19.1'
@@ -159,19 +152,6 @@ dependencies {
 
 detekt {
     buildUponDefaultConfig = true
-    allRules = false
     parallel = true
-    ignoreFailures = false
-    config.setFrom(rootProject.file("config/detekt/detekt.yml"))
-    basePath = rootProject.layout.projectDirectory
     source = files("src/main/java")
-}
-
-tasks.withType(dev.detekt.gradle.Detekt).configureEach {
-    reports {
-        html.required.set(true)
-        checkstyle.required.set(true)
-        sarif.required.set(true)
-        markdown.required.set(true)
-    }
 }

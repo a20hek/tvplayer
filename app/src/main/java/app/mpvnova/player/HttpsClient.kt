@@ -120,7 +120,7 @@ internal class HttpsClient(
             connection.setRequestProperty("Accept", request.accept)
             // A compressed reply could unpack to far more than the size limit.
             connection.setRequestProperty("Accept-Encoding", "identity")
-            request.headers.forEach(connection::setRequestProperty)
+            for ((name, value) in request.headers) connection.setRequestProperty(name, value)
             request.jsonBody?.let { sendJson(connection, it) }
             ready = true
             return connection

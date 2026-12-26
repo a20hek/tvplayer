@@ -1,25 +1,14 @@
 .gradle/
-.gradle-user-home/
 .idea/
 .vscode/
 .kotlin/
-.fallow/
-.android-home/
-.externalNativeBuild/
-.cxx/
 **/*.iml
 **/build/
 app/default/release/
-logs/
-qa-artifacts/
 # Local agent/tool scratch
 .claude/
 .codex/
-.codex_tmp/
-.analysis/
-.tools/
 CLAUDE.md
-AUDIO_FILTERS.txt
 
 keystore.properties
 keystore/
