@@ -1,18 +1,9 @@
 package app.mpvnova.player
 
-import java.io.File
-
 object MediaTitleResolver {
-    fun fileNameFromPath(path: String?): String? = path?.let { File(it).name }?.takeIf { it.isNotBlank() }
-
-    /** The title inside the file when it has one of its own, otherwise a readable form of its name. */
-    fun resolve(mediaTitle: String?, fileName: String?): String? {
-        val embedded = mediaTitle?.trim()?.takeIf { it.isNotEmpty() && it != fileName }
-        return embedded?.let(::displayTitleFromCandidate) ?: fileName?.let(::displayTitleFromCandidate)
-    }
-
-    private fun displayTitleFromCandidate(candidate: String): String? {
-        val trimmed = candidate.trim().replace(FINAL_MEDIA_EXTENSION, "")
+    /** A readable form of a file's name. */
+    fun resolve(fileName: String): String? {
+        val trimmed = fileName.trim().replace(MEDIA_EXTENSION, "")
         val seasonEpisode = SEASON_EPISODE_PATTERN.find(trimmed)
         val releaseTag = if (seasonEpisode == null) RELEASE_TAG_PATTERN.find(trimmed) else null
         val displayTitle = when {
@@ -36,7 +27,6 @@ object MediaTitleResolver {
         Regex("""(?i)(?:^|[ ._\-\[(])S\d{1,2}E\d{1,3}(?:E\d{1,3})?(?=$|[ ._\-\])])""")
 
     private val RELEASE_SEPARATOR_PATTERN = Regex("[._]+")
-    private val FINAL_MEDIA_EXTENSION = Regex("""(?i)\.(?:mkv|mp4|m4v|webm|avi|mov|ts|m2ts)$""")
     private val RELEASE_WHITESPACE_PATTERN = Regex("\\s+")
 
     private val RELEASE_TAG_PATTERN = Regex(

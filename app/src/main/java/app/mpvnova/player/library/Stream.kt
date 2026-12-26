@@ -5,10 +5,10 @@ internal class Stream(
     val kind: Kind,
     /** Android's media type, or Matroska's own codec name. */
     val codec: String,
-    val language: String? = null,
-    val width: Int = 0,
-    val height: Int = 0,
-    val channels: Int = 0,
+    val language: String?,
+    val width: Int,
+    val height: Int,
+    val channels: Int,
 ) {
     enum class Kind { VIDEO, AUDIO, SUBTITLES, OTHER }
 }

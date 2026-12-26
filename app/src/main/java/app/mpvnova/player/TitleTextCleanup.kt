@@ -1,5 +1,7 @@
 package app.mpvnova.player
 
+internal val MEDIA_EXTENSION = Regex("""(?i)\.(?:mkv|mp4|m4v|webm|avi|mov|ts|m2ts)$""")
+
 internal fun cleanTitleBrackets(value: String): String {
     if (value.none { it in "()[]" }) return value
     val title = value.replace(RELEASE_GROUP_TAG_PATTERN, " ")
@@ -34,7 +36,7 @@ private val RELEASE_GROUP_CREDIT_PATTERN = Regex(
     """(?i)(?:presented\s+by\s+)?$KNOWN_RELEASE_GROUPS(?:@[\w.-]+)?""",
 )
 internal fun isReleaseGroupCredit(value: String): Boolean =
-    RELEASE_GROUP_CREDIT_PATTERN.matches(value.trim()) ||
+    RELEASE_GROUP_CREDIT_PATTERN.matches(value) ||
         (RELEASE_GROUP_TAG_PATTERN.containsMatchIn(value) && cleanTitleBrackets(value).isBlank())
 private val TITLE_YEAR_SPACING_PATTERN = Regex("""(?<=\S)(\(\d{4}\))""")
 private val TITLE_WHITESPACE_PATTERN = Regex("\\s+")

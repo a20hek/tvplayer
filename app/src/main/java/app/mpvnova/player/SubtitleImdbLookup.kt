@@ -12,15 +12,13 @@ internal fun extractEmbeddedImdbId(source: String): String? =
     EMBEDDED_IMDB_REGEX.find(source)?.groupValues?.get(1)?.lowercase(Locale.US)
 
 /** Finds the IMDb id Wyzie needs, and SubDL prefers, through the user's own TMDB key. */
-internal class SubtitleImdbLookup(
-    private val lookup: TmdbTitleLookup = TmdbTitleLookup(),
-) {
+internal class SubtitleImdbLookup {
     fun resolve(query: OpenSubtitlesQuery, tmdbToken: String): String? {
         extractEmbeddedImdbId(query.title)?.let { return it }
         val title = tmdbQuery(query)
         if (title == null || tmdbToken.isBlank()) return null
         return try {
-            lookup.lookup(title, tmdbToken)?.tmdbId?.let { externalImdbId(it, title.isEpisode, tmdbToken) }
+            TmdbTitleLookup.lookup(title, tmdbToken)?.let { externalImdbId(it, title.isEpisode, tmdbToken) }
         } catch (_: IOException) {
             null
         } catch (_: JSONException) {

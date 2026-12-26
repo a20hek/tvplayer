@@ -8,7 +8,6 @@ import android.os.storage.StorageVolume
 import androidx.annotation.RequiresApi
 import java.io.File
 
-/** A drive, and the name Android gives it. */
 internal data class Drive(val path: String, val name: String, val removable: Boolean)
 
 /** The TV's own storage and every drive plugged into it that can be read right now. */

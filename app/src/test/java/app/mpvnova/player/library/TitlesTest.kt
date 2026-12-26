@@ -39,14 +39,14 @@ class TitlesTest {
     @Test
     fun aNumberIsAnEpisodeOnlyAmongOthers() {
         assertEquals(listOf("Dark", null, 1, 3, "Past and Present"), read("Dark/03 - Past and Present.mkv", numbered = true))
-        assertNull(read("Films/300.mkv")[3])
+        assertNull(read("Frank Miller/300.mkv")[3])
     }
 
     @Test
     fun looksThroughADriveForVideosOnly() {
         val names = listOf(
             "Dark/Season 1/01.mkv", "Dark/Season 1/02.mkv", "Heat (1995).mkv", "Heat (1995)-trailer.mkv",
-            "Heat-sample.mkv", ".hidden/a.mkv", "Android/data/b.mkv", "virus.apk", "notes.txt", "._Heat.mkv",
+            "Heat-sample.mkv", ".hidden/a.mkv", "Android/data/b.mkv", "virus.apk", "notes.txt", "._Ronin.mkv",
         )
         for (name in names) File(folder.root, name).apply { parentFile?.mkdirs() }.writeText("x")
         val drive = Drive(folder.root.path, "USB", removable = true)
@@ -59,8 +59,8 @@ class TitlesTest {
         assertTrue("changed files are read again", scan(listOf(drive), known).none { it.title == "Kept" })
     }
 
-    private fun episode(season: Int, number: Int, modified: Long = 0, title: String = "Dark", path: String = "") =
-        Video("/$title/$season/$number$path.mkv", modified, title, season = season, episode = number)
+    private fun episode(season: Int, number: Int, modified: Long = 0, path: String = "") =
+        Video("/Dark/$season/$number$path.mkv", modified, "Dark", season = season, episode = number)
 
     @Test
     fun putsEpisodesTogetherInOrder() {

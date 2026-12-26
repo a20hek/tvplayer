@@ -2,7 +2,6 @@ package app.mpvnova.player.library
 
 import app.mpvnova.player.Progress
 
-/** What to play next of a title, and how far in it is. */
 internal class NextUp(val title: Title, val video: Video, val progress: Progress?, val atMs: Long)
 
 /**

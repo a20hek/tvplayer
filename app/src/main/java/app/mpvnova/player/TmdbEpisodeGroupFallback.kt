@@ -37,20 +37,17 @@ internal fun resolveTmdbEpisodeGroupTitle(
     seriesId: Int,
     query: TmdbTitleQuery,
     token: String,
-    request: (String, String) -> JSONObject,
-    report: (String) -> Unit,
-    cache: TmdbTitleCache? = null,
-    tokenFingerprint: String = "",
+    tokenFingerprint: String,
 ): String? {
     val season = query.season?.takeIf { it > 0 } ?: return null
     val episode = query.episode?.takeIf { it > 0 } ?: return null
-    val listResponse = requestOrNull("tv/$seriesId/episode_groups?language=en-US", token, request) ?: return null
+    val listResponse = requestOrNull("tv/$seriesId/episode_groups?language=en-US", token) ?: return null
     val candidates = seasonalGroupRefs(listResponse, season)
     if (candidates.isEmpty() || candidates.size > MAX_EPISODE_GROUP_LOOKUPS) return null
 
     val candidateMaps = candidates.mapNotNull { ref ->
         val encodedId = URLEncoder.encode(ref.id, "UTF-8")
-        val groupResponse = requestOrNull("tv/episode_group/$encodedId?language=en-US", token, request)
+        val groupResponse = requestOrNull("tv/episode_group/$encodedId?language=en-US", token)
             ?: return@mapNotNull null
         if (groupResponse.optString("id") != ref.id) return@mapNotNull null
         extractSeasonEpisodeTitlesFromGroup(groupResponse, season)
@@ -58,24 +55,18 @@ internal fun resolveTmdbEpisodeGroupTitle(
     if (candidateMaps.isEmpty()) return null
 
     val seasonData = mergeCandidateSeasonMaps(candidateMaps)
-    val resolved = resolveCachedEpisodeGroupTitle(seasonData, episode, report)
+    val resolved = resolveCachedEpisodeGroupTitle(seasonData, episode)
     // Only cache the season group when it genuinely resolved the 404'd episode, so a misnumbered
     // episode on a normal season never overrides TMDB's default season endpoint.
-    if (resolved != null && cache != null && tokenFingerprint.isNotEmpty()) {
-        cache.putEpisodeGroupSeason(tokenFingerprint, seriesId, season, seasonData)
-    }
+    if (resolved != null) TmdbTitleCache.putEpisodeGroupSeason(tokenFingerprint, seriesId, season, seasonData)
     return resolved
 }
 
 internal fun resolveCachedEpisodeGroupTitle(
     seasonData: CachedTmdbEpisodeGroupSeason,
     episode: Int,
-    report: (String) -> Unit,
 ): String? {
-    if (episode in seasonData.ambiguousEpisodes) {
-        report("verified series; ambiguous episode groups")
-        return null
-    }
+    if (episode in seasonData.ambiguousEpisodes) return null
     return seasonData.titles[episode]
 }
 
@@ -101,12 +92,8 @@ private fun mergeCandidateSeasonMaps(
     return CachedTmdbEpisodeGroupSeason(resolvedTitles, ambiguousEpisodes)
 }
 
-private fun requestOrNull(
-    path: String,
-    token: String,
-    request: (String, String) -> JSONObject,
-): JSONObject? = try {
-    request(path, token)
+private fun requestOrNull(path: String, token: String): JSONObject? = try {
+    requestTmdbJson(path, token)
 } catch (error: TmdbHttpException) {
     if (error.status == HttpURLConnection.HTTP_NOT_FOUND) null else throw error
 }

@@ -10,7 +10,6 @@ internal object AnimeReleaseTitle {
         """(?i)(?:[ ._][-\u2012-\u2014][ ._]*\d{1,4}|(?:^|[ ._-])S\d{1,2}E\d{1,3}(?:E\d{1,3})?(?:v\d+)?\b|""" +
             """(?:^|[ ._-])E(?:p(?:isode)?)?[ ._-]*\d{1,4}|\b\d{1,2}x\d{1,3}\b|\u7b2c\d{1,4}\u8a71)""",
     )
-    private val extension = Regex("""(?i)\.(mkv|mp4|m4v|webm|avi|mov|ts|m2ts)$""")
     private val numericTitle = Regex("""^(?:18|19|20|21)\d{2}(?=[ ._])""")
     private val numericMovieRelease = Regex(
         """[ ._]((?:18|19|20|21)\d{2})(?=[ ._]+(?:2160p|1080p|720p|480p|UHD|BluRay|WEB-DL|BD)\b)""",
@@ -46,19 +45,15 @@ internal object AnimeReleaseTitle {
     }
 
     @Synchronized
-    private fun elements(name: String): List<Pair<String, String>> {
-        if (!cache.containsKey(name)) {
-            val result = runCatching { AnitomyNg.parse(normalizePackedRelease(name)) }.getOrDefault(emptyList())
-            if (cache.size >= MAX_CACHE_ENTRIES) cache.remove(cache.keys.first())
-            cache[name] = result
-        }
-        return cache.getValue(name)
+    private fun elements(name: String): List<Pair<String, String>> = cache.getOrPut(name) {
+        if (cache.size >= MAX_CACHE_ENTRIES) cache.remove(cache.keys.first())
+        runCatching { AnitomyNg.parse(normalizePackedRelease(name)) }.getOrDefault(emptyList())
     }
 
     private fun isReleaseFilename(name: String): Boolean {
         // This is a release-filename fallback, not a parser for ordinary display titles or URLs.
         val isPath = name.contains('/') || name.contains('\\')
-        return !isPath && extension.containsMatchIn(name)
+        return !isPath && MEDIA_EXTENSION.containsMatchIn(name)
     }
 
     private fun normalizeNumericMovieYear(name: String): String {

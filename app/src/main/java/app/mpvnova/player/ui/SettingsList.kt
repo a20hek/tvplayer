@@ -13,7 +13,6 @@ import app.mpvnova.player.SubDlSubtitlesClient
 import app.mpvnova.player.SubtitleProvider
 import app.mpvnova.player.SubtitleProviderSettings
 import app.mpvnova.player.TmdbKeyVerification
-import app.mpvnova.player.TmdbKeyVerifier
 import app.mpvnova.player.TmdbSettings
 import app.mpvnova.player.WyzieSubtitlesClient
 import app.mpvnova.player.isValidApiKey
@@ -32,6 +31,7 @@ import app.mpvnova.player.playback.PREF_SUBTITLE_LANGUAGE
 import app.mpvnova.player.playback.PREF_TEXT_SIZE
 import app.mpvnova.player.playback.TextSize
 import app.mpvnova.player.subtitleFailureText
+import app.mpvnova.player.verifyTmdbKey
 import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -292,7 +292,7 @@ internal class SettingsList(private val browser: Browser, private val changed: (
         TextEntry(stage, question) { key, answer ->
             if (!TmdbSettings.validApiKeyInput(key)) return@TextEntry answer("A TMDB key has 32 letters and digits.")
             worker.execute {
-                val problem = when (TmdbKeyVerifier().verify(key)) {
+                val problem = when (verifyTmdbKey(key)) {
                     TmdbKeyVerification.REJECTED -> "TMDB doesn’t know this key."
                     TmdbKeyVerification.UNAVAILABLE -> "TMDB can’t be reached right now."
                     TmdbKeyVerification.VERIFIED ->

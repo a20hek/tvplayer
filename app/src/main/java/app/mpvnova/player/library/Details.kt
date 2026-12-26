@@ -5,9 +5,9 @@ import android.util.AtomicFile
 import app.mpvnova.player.Preferences
 import app.mpvnova.player.PlayerTitlePresentation
 import app.mpvnova.player.TmdbHttpException
+import app.mpvnova.player.TmdbQueryTitle
 import app.mpvnova.player.TmdbSettings
 import app.mpvnova.player.TmdbTitleLookup
-import app.mpvnova.player.TmdbTitleQuery
 import app.mpvnova.player.requestTmdbJson
 import app.mpvnova.player.safeTitle
 import app.mpvnova.player.strictInt
@@ -114,13 +114,10 @@ internal object DetailsStore {
     }
 }
 
-/** Finds the title, then keeps the few fields that are shown. */
 private fun fetchDetails(title: Title, key: String): JSONObject? {
     val video = title.videos.first()
-    val name = title.year?.let { "${title.name} ($it)" } ?: title.name
-    val asked = PlayerTitlePresentation(name, video.season, video.episode, video.episodeTitle)
-    val id = TmdbTitleQuery.from(asked, video.file.name)?.let { TmdbTitleLookup().lookup(it, key) }?.tmdbId
-        ?: return null
+    val asked = PlayerTitlePresentation(title.nameWithYear, video.season, video.episode, video.episodeTitle)
+    val id = TmdbQueryTitle.from(asked, video.file.name)?.let { TmdbTitleLookup.lookup(it, key) } ?: return null
     val type = if (title.isShow) "tv" else "movie"
     val images = "append_to_response=images&include_image_language=en"
     val found = requestTmdbJson("$type/$id?language=en-US&$images", key)
@@ -156,7 +153,7 @@ private fun episodesOf(seasons: List<Int>, id: Int, key: String): JSONObject {
     return kept
 }
 
-/** The logo most people voted for, among those Android can draw. */
+/** The best rated logo among those Android can draw. */
 private fun logoPath(found: JSONObject): String? =
     found.optJSONObject("images")?.optJSONArray("logos")?.objects().orEmpty()
         .filter { it.optString("file_path").endsWith(".png") }

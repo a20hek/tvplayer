@@ -1,11 +1,10 @@
 package app.mpvnova.player
 
 internal fun cleanEpisodeTitle(presentation: PlayerTitlePresentation): PlayerTitlePresentation {
-    val value = presentation.episodeTitle.trimmedOrNull()
-        ?: return presentation.copy(episodeTitle = null)
-    val cleaned = EpisodeTitlePrefix.remove(value, presentation).trimmedOrNull()
+    val cleaned = presentation.episodeTitle.trimmedOrNull()
+        ?.let { EpisodeTitlePrefix.remove(it, presentation) }.trimmedOrNull()
         ?.takeUnless(::isReleaseGroupCredit)
-    return if (cleaned == presentation.episodeTitle) presentation else presentation.copy(episodeTitle = cleaned)
+    return presentation.copy(episodeTitle = cleaned)
 }
 
 private object EpisodeTitlePrefix {
@@ -31,7 +30,7 @@ private object EpisodeTitlePrefix {
             """[-~+&][0-9]|\s*(?:[-\p{Pd}~+&,/]|to\b)\s+[0-9]+(?:\s+[-:]|$))""",
     )
 
-    @Suppress("ReturnCount") // Unknown identity and conflicting markers must leave the original text untouched.
+    // Unknown identity and conflicting markers must leave the original text untouched.
     fun remove(value: String, presentation: PlayerTitlePresentation): String? {
         if (presentation.episode == null || value.length > MAX_TITLE_LENGTH) return value
         // A marked season/episode takes precedence over a bare episode number or release year.

@@ -8,6 +8,7 @@ import app.mpvnova.player.BuildConfig
 import app.mpvnova.player.LocalMedia
 import app.mpvnova.player.WatchHistory
 import app.mpvnova.player.hasExtensionIn
+import app.mpvnova.player.strictInt
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -89,15 +90,13 @@ internal object Library {
 }
 
 /** Writes the whole file or leaves the old one. Losing it is harmless: it is only a memory. */
-internal fun AtomicFile.replaceWith(text: String): Boolean {
-    val output = try { startWrite() } catch (_: IOException) { return false }
-    return try {
+internal fun AtomicFile.replaceWith(text: String) {
+    val output = try { startWrite() } catch (_: IOException) { return }
+    try {
         output.write(text.toByteArray(Charsets.UTF_8))
         finishWrite(output)
-        true
     } catch (_: IOException) {
         failWrite(output)
-        false
     }
 }
 
@@ -111,13 +110,11 @@ private fun videoFrom(json: JSONObject) = Video(
     path = json.getString("path"),
     modifiedMs = json.getLong("modified"),
     title = json.getString("title"),
-    year = json.intOrNull("year"),
-    season = json.intOrNull("season"),
-    episode = json.intOrNull("episode"),
+    year = json.strictInt("year"),
+    season = json.strictInt("season"),
+    episode = json.strictInt("episode"),
     episodeTitle = if (json.has("name")) json.getString("name") else null,
 )
-
-private fun JSONObject.intOrNull(key: String): Int? = if (has(key)) getInt(key) else null
 
 private const val MAX_DEPTH = 9
 private val SKIPPED_FOLDERS = setOf(

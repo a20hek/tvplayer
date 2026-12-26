@@ -23,8 +23,7 @@ internal object TmdbQueryTitle {
             """Season\s+[0-9]{1,4}|[0-9]{1,4}(?:st|nd|rd|th)\s+Season)\s*[\])]?$""",
     )
 
-    @Suppress("ReturnCount") // Ambiguous identities must retain the local presentation without a lookup.
-    fun from(local: PlayerTitlePresentation, filename: String? = null): TmdbTitleQuery? {
+    fun from(local: PlayerTitlePresentation, filename: String?): TmdbTitleQuery? {
         val title = normalize(local.title) ?: return null
         val season = local.season
         val episode = local.episode
@@ -36,10 +35,10 @@ internal object TmdbQueryTitle {
         val explicitYear = yearMatch?.groupValues?.get(1)?.toIntOrNull()
         // Keep the same bounded year vocabulary as TmdbFilenameYear; never turn (0002) into a year.
         if (explicitYear != null && explicitYear !in MIN_RELEASE_YEAR..MAX_RELEASE_YEAR) return null
-        val name = yearMatch?.let { title.substring(0, it.range.first).trim() } ?: title
+        val name = yearMatch?.let { title.substring(0, it.range.first) } ?: title
         if (!isSearchName(name)) return null
 
-        // Preserve the existing explicit TV-year identity contract: dropping it can select a remake.
+        // A year in a show's name goes into the search: without it, a remake can be found instead.
         // Never infer a premiere year from season numbers or recover TV years from a raw filename.
         if (isEpisode) return TmdbTitleQuery(
             name, explicitYear, season, episode,
@@ -57,7 +56,7 @@ internal object TmdbQueryTitle {
         return (explicitYear ?: filenameYear)?.let { TmdbTitleQuery(name, it, null, null) }
     }
 
-    @Suppress("ReturnCount") // Fail closed on source-like input before producing an outbound query.
+    // Fail closed on source-like input before producing an outbound query.
     fun normalize(value: String): String? {
         if (value.length !in 1..MAX_QUERY_LENGTH || hasUnsafeCodePoint(value)) return null
         val title = Normalizer.normalize(value, Normalizer.Form.NFC).replace(spaces, " ").trim()

@@ -57,7 +57,7 @@ internal class FindPage(
         player.setPaused(true)
         val video = player.video
         val title = player.title
-        name = if (title.isShow) title.name else title.year?.let { "${title.name} ($it)" } ?: title.name
+        name = if (title.isShow) title.name else title.nameWithYear
         query = OpenSubtitlesQuery(name, season = video.episode?.let { video.season ?: 1 }, episode = video.episode)
         setBackgroundColor(Color.BLACK)
         addView(haze, LayoutParams(FILL, FILL))

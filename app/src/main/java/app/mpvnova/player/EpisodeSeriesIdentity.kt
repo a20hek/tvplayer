@@ -2,8 +2,7 @@ package app.mpvnova.player
 
 import java.util.Locale
 
-// Only used between metadata sources for the same file and explicit season/episode.
-// This does not relax TMDB's matching or guess aliases for database searches.
+// Loose on purpose: a year on one side only, or extra words in front, still count as the same series.
 internal fun compatibleEpisodeSeries(primary: String, candidate: String): Boolean {
     val primaryYear = SERIES_YEAR.find(primary)?.groupValues?.get(1)
     val candidateYear = SERIES_YEAR.find(candidate)?.groupValues?.get(1)

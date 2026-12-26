@@ -23,7 +23,7 @@ internal data class Video(
  * Reads what a file is from its name. A name that is only an episode number gets its show from the folder.
  * [numbered] says that the files beside it are numbered too, so "03 - Title" is an episode and not a film.
  */
-internal fun describeVideo(path: String, modifiedMs: Long, numbered: Boolean = false): Video {
+internal fun describeVideo(path: String, modifiedMs: Long, numbered: Boolean): Video {
     val file = File(path)
     val stem = file.nameWithoutExtension
     val episodeOnly = episodeOnly(stem, numbered)
@@ -40,7 +40,7 @@ internal fun describeVideo(path: String, modifiedMs: Long, numbered: Boolean = f
     val plainName = if (GENERIC_NAME.matches(stem)) folder ?: stem else null
     val readable = "$stem.mkv" // Playlists have endings that the readers don't know.
     val read = if (plainName == null) {
-        PlayerTitleResolver.resolve(MediaTitleResolver.resolve(null, readable), null, readable)
+        PlayerTitleResolver.resolve(MediaTitleResolver.resolve(readable), readable)
     } else null
     val (name, year) = splitYear(plainName ?: read?.title ?: stem, stem)
     val episode = read?.episode
@@ -61,9 +61,9 @@ private fun episodeOnly(stem: String, numbered: Boolean): EpisodeOnly? {
     val full = SEASON_EPISODE.find(stem)
     val match = full ?: EPISODE_WORD.find(stem) ?: (if (numbered) LEADING_NUMBER.find(stem) else null) ?: return null
     val rest = stem.substring(match.range.last + 1).trim(' ', '.', '_', '-')
-    val title = if (rest.isEmpty()) null else MediaTitleResolver.resolve(null, "$rest.mkv")
+    val title = MediaTitleResolver.resolve("$rest.mkv")
         ?.takeIf { it.any(Char::isLetter) && !RELEASE_START.containsMatchIn(it) }
-    val numbers = match.groupValues.drop(1).filter { it.isNotEmpty() }.map { it.toInt() }
+    val numbers = match.groupValues.drop(1).map { it.toInt() }
     return EpisodeOnly(if (full != null) numbers.first() else null, numbers.last(), title)
 }
 
@@ -74,7 +74,7 @@ private fun showFolder(file: File): String? {
     // Below a drive's own folder, such as /storage/emulated/0 or /storage/1234-ABCD.
     val name = folder?.takeIf { it.path.count { char -> char == '/' } > 2 }?.name ?: return null
     val show = name.replace(SEASON_SUFFIX, "")
-    return if (GENERIC_FOLDER.matches(show)) null else MediaTitleResolver.resolve(null, "$show.mkv")
+    return if (GENERIC_FOLDER.matches(show)) null else MediaTitleResolver.resolve("$show.mkv")
 }
 
 /** The season a folder's name gives. "Specials" has no number, and is season 0. */

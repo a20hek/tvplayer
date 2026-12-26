@@ -10,54 +10,37 @@ internal data class VerifiedTmdbCandidate(val item: JSONObject, val episode: JSO
 /** Verify aliases returned by search instead of accepting a popular but unrelated result. */
 internal class TmdbCandidateMatching(
     private val query: TmdbTitleQuery,
-    private val type: String,
     private val token: String,
-    private val request: (String, String) -> JSONObject,
-    private val report: (String) -> Unit,
 ) {
-    @Suppress("ReturnCount") // Ambiguity and incomplete alias verification must retain local metadata.
+    /** Null when more than one fits, or when not every alias could be checked. */
     fun select(candidates: List<JSONObject>): VerifiedTmdbCandidate? {
         val nameKey = if (query.isEpisode) "name" else "title"
         val dateKey = if (query.isEpisode) "first_air_date" else "release_date"
         val eligible = candidates.filter {
             query.year == null || tmdbDateYear(it.optString(dateKey)) == query.year
         }
-        if (eligible.isEmpty()) {
-            if (candidates.isNotEmpty()) report("no result with the supplied year")
-            return null
-        }
+        if (eligible.isEmpty()) return null
         val name = normalizedTmdbTitle(query.title)
         val exact = eligible.filter { candidate ->
             listOfNotNull(candidate.safeTitle(nameKey), candidate.safeTitle("original_$nameKey"))
                 .any { normalizedTmdbTitle(it) == name }
         }
-        if (exact.size > 1) {
-            report("ambiguous title; keeping local title")
-            return distinguishEpisodes(exact)
-        }
+        if (exact.size > 1) return distinguishEpisodes(exact)
         if (exact.size == 1) return VerifiedTmdbCandidate(exact.single())
-        if (eligible.size > MAX_ALIAS_CANDIDATES) {
-            report("too many candidates to verify aliases")
-            return null
-        }
-        report("incomplete alias response")
+        if (eligible.size > MAX_ALIAS_CANDIDATES) return null
         val aliases = aliasMatches(eligible, name, nameKey) ?: return null
-        report("no verified title match")
-        if (aliases.size > 1) {
-            report("ambiguous alias; keeping local title")
-            return distinguishEpisodes(aliases)
-        }
+        if (aliases.size > 1) return distinguishEpisodes(aliases)
         return aliases.singleOrNull()?.let(::VerifiedTmdbCandidate)
     }
 
-    @Suppress("ReturnCount") // Missing or conflicting episode evidence must leave the series ambiguous.
+    /** Tells shows of the same name apart by the title of the episode. Null when that leaves any doubt. */
     private fun distinguishEpisodes(candidates: List<JSONObject>): VerifiedTmdbCandidate? {
         val episodeTitle = query.episodeTitle?.let(::normalizedTmdbTitle) ?: return null
         if (!query.isEpisode || candidates.size > MAX_ALIAS_CANDIDATES) return null
         val matches = candidates.mapNotNull { candidate ->
             val id = candidate.strictInt("id") ?: return null
             val episode = try {
-                request("tv/$id/season/${query.season}/episode/${query.episode}?language=en-US", token)
+                requestTmdbJson("tv/$id/season/${query.season}/episode/${query.episode}?language=en-US", token)
             } catch (error: TmdbHttpException) {
                 if (error.status == java.net.HttpURLConnection.HTTP_NOT_FOUND) return@mapNotNull null
                 throw error
@@ -73,7 +56,8 @@ internal class TmdbCandidateMatching(
     private fun aliasMatches(eligible: List<JSONObject>, name: String, nameKey: String): List<JSONObject>? =
         eligible.filter { candidate ->
             val id = candidate.strictInt("id") ?: return null
-            val details = request("$type/$id?append_to_response=alternative_titles,translations&language=en-US", token)
+            val parts = "append_to_response=alternative_titles,translations"
+            val details = requestTmdbJson("${query.type}/$id?$parts&language=en-US", token)
             if (details.strictInt("id") != id) return null
             val alternatives = details.optJSONObject("alternative_titles")
                 ?.optJSONArray(if (query.isEpisode) "results" else "titles") ?: return null

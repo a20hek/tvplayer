@@ -10,7 +10,7 @@ import java.io.File
 import java.io.IOException
 import kotlin.math.roundToInt
 
-/** What a file is made of. Android reads it in a process of its own, so a trick file can't reach this app. */
+/** What a file is made of. */
 internal class Facts(
     val durationMs: Long,
     val width: Int,
@@ -31,11 +31,7 @@ internal class Facts(
         quality == "4K" -> "4K"
         else -> "${maxOf(height, (width * WIDESCREEN).roundToInt())}p"
     }
-    val sound: String? = when (channels) {
-        SURROUND_71 -> "7.1"
-        SURROUND_51 -> "5.1"
-        else -> null
-    }
+    val sound: String? = channelName(channels).takeIf { channels > 2 }
 
     private companion object {
         const val UHD_WIDTH = 3200
@@ -43,8 +39,6 @@ internal class Facts(
         const val HD_WIDTH = 1200
         const val HD_HEIGHT = 700
         const val WIDESCREEN = 9f / 16
-        const val SURROUND_71 = 8
-        const val SURROUND_51 = 6
     }
 }
 
@@ -70,7 +64,6 @@ internal fun readFacts(video: Video): Facts? {
 /** A playlist only names other files, and Android isn't asked to follow it. */
 private fun isPlaylist(path: String) = File(path).hasExtensionIn(LocalMedia.PLAYLIST_EXTENSIONS)
 
-@Suppress("TooGenericExceptionCaught", "SwallowedException")
 private fun androidTracks(path: String): List<Stream> {
     if (isPlaylist(path)) return emptyList()
     val extractor = MediaExtractor()
@@ -128,7 +121,6 @@ internal fun MediaMetadataRetriever.letGo() {
     try { release() } catch (_: IOException) { /* It is gone either way. */ }
 }
 
-@Suppress("TooGenericExceptionCaught", "SwallowedException")
 internal fun <T> orNull(read: () -> T?): T? = try { read() } catch (_: RuntimeException) { null }
 
 private fun subtitlesBeside(video: Video): List<String> {

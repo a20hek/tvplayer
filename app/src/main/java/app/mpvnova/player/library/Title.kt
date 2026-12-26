@@ -13,8 +13,7 @@ internal data class Title(
 ) {
     val addedMs: Long = videos.maxOf { it.modifiedMs }
     val seasons: List<Int> = videos.mapNotNull { it.season }.distinct()
-
-    fun season(number: Int): List<Video> = videos.filter { it.season == number }
+    val nameWithYear: String get() = year?.let { "$name ($it)" } ?: name
 }
 
 /** Puts the episodes of one show together, whatever folder or release they come from. */
@@ -31,11 +30,8 @@ internal fun titlesOf(videos: List<Video>): List<Title> = videos
 
 private fun titleOf(id: String, year: Int?, videos: List<Video>): Title {
     val isShow = videos.first().isEpisode
-    val ordered = if (isShow) {
-        videos.sortedByDescending { it.modifiedMs }.distinctBy { it.season to it.episode }.sortedWith(EPISODE_ORDER)
-    } else {
-        videos.sortedByDescending { it.modifiedMs }
-    }
+    val newest = videos.sortedByDescending { it.modifiedMs }
+    val ordered = if (isShow) newest.distinctBy { it.season to it.episode }.sortedWith(EPISODE_ORDER) else newest
     val name = videos.groupingBy { it.title }.eachCount().maxBy { it.value }.key
     return Title(id, name, year, isShow, ordered)
 }

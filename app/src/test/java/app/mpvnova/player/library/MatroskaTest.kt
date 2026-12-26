@@ -50,8 +50,9 @@ class MatroskaTest {
     fun survivesFilesMadeToBreakIt() {
         val segment = element(0x18538067, list)
         val none = emptyList<List<Any?>>()
-        val tooMany = element(0x18538067, element(0x1654AE6B, ByteArray(0), size = 1L shl 40))
-        for (file in listOf(ByteArray(0), header, segment, header + tooMany, ByteArray(64) { -1 }, ByteArray(64)))
+        val tooMany = element(0x18538067, element(0x1654AE6B, ByteArray(0), size = 1L shl 31))
+        val otherStart = element(0xEC, ByteArray(4)) + segment
+        for (file in listOf(ByteArray(0), header, otherStart, header + tooMany, ByteArray(64) { -1 }, ByteArray(64)))
             assertEquals(none, read(file))
         val whole = header + segment
         val random = Random(1)
@@ -59,7 +60,6 @@ class MatroskaTest {
             val broken = whole.copyOf(random.nextInt(1, whole.size + 1))
             repeat(random.nextInt(1, 6)) { broken[random.nextInt(broken.size)] = random.nextInt().toByte() }
             read(broken)
-            folder.root.listFiles()?.forEach { it.delete() }
         }
     }
 

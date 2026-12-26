@@ -115,10 +115,7 @@ internal object Artwork {
         tickets.remove(target)?.live = false
         DetailsStore.peek(title)?.let { return work(it.details) }
         val context = target.context.applicationContext
-        find(target) { ticket ->
-            val details = DetailsStore.get(context, title)?.details
-            main.post { if (ticket.live) work(details) }
-        }
+        later(target, { DetailsStore.get(context, title)?.details }, work)
     }
 
     /** Runs [read] off the main thread and hands the result to [work], with the same rule. */
@@ -223,6 +220,5 @@ private fun isPicture(bytes: ByteArray): Boolean {
 }
 
 /** A name for a cache file that says nothing about what is in it. */
-@OptIn(ExperimentalStdlibApi::class)
 internal fun fileName(key: String): String =
     MessageDigest.getInstance("SHA-256").digest(key.toByteArray(Charsets.UTF_8)).toHexString()

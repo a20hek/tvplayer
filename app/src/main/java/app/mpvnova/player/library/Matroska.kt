@@ -3,7 +3,6 @@ package app.mpvnova.player.library
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
-import java.nio.ByteBuffer
 
 /**
  * The tracks listed at the start of a Matroska file. Android leaves out the subtitles, and the sound it can't play
@@ -12,10 +11,10 @@ import java.nio.ByteBuffer
 internal fun matroskaTracks(file: File): List<Stream> = try {
     RandomAccessFile(file, "r").use { input ->
         val source = Source(input)
-        if (source.next(input.length())?.id != EBML) return emptyList()
-        source.skip()
+        val header = source.next(input.length())?.takeIf { it.id == EBML } ?: return emptyList()
+        source.skip(header)
         val segment = source.next(input.length())?.takeIf { it.id == SEGMENT } ?: return emptyList()
-        source.find(TRACKS, minOf(segment.end, input.length()))?.let(::tracksIn).orEmpty()
+        source.find(TRACKS, segment.end)?.let(::tracksIn).orEmpty()
     }
 } catch (_: IOException) {
     emptyList()
@@ -25,18 +24,16 @@ private class Element(val id: Long, val start: Long, val end: Long)
 
 /** Walks the elements at the top of the file, jumping over what isn't asked for. */
 private class Source(private val input: RandomAccessFile) {
-    private var last: Element? = null
-
     fun next(limit: Long): Element? {
         val from = input.filePointer
         if (from >= limit) return null
         val head = ByteArray(minOf(HEAD, limit - from).toInt()).also(input::readFully)
         val element = Bytes(head, 0, head.size).element(limit - from) ?: return null
         input.seek(from + element.start)
-        return Element(element.id, from + element.start, from + element.end).also { last = it }
+        return Element(element.id, from + element.start, from + element.end)
     }
 
-    fun skip() = last?.let { input.seek(it.end) }
+    fun skip(element: Element) = input.seek(element.end)
 
     fun find(id: Long, limit: Long): Bytes? {
         repeat(MAX_ELEMENTS) {
@@ -48,13 +45,12 @@ private class Source(private val input: RandomAccessFile) {
             }
             // The tracks come before the first pictures and sound.
             if (element.id == CLUSTER) return null
-            skip()
+            skip(element)
         }
         return null
     }
 }
 
-/** A stretch of bytes holding elements. */
 private class Bytes(private val data: ByteArray, private var at: Int, private val end: Int) {
     /** The next element's place. Its end may lie outside these bytes, but not past [limit]. */
     fun element(limit: Long = end.toLong()): Element? {
@@ -82,8 +78,8 @@ private class Bytes(private val data: ByteArray, private var at: Int, private va
     private fun number(keepMarker: Boolean): Long? {
         if (at >= end) return null
         val first = data[at].toInt() and BYTE
-        val length = Integer.numberOfLeadingZeros(first) - LEADING_ZEROS_OF_A_BYTE + 1
-        if (length > ByteBuffer.wrap(data, at, end - at).remaining() || length > Long.SIZE_BYTES) return null
+        val length = data[at].countLeadingZeroBits() + 1
+        if (length > end - at || length > Long.SIZE_BYTES) return null
         var value = (if (keepMarker) first else first and (BYTE shr length)).toLong()
         for (i in 1 until length) value = (value shl Byte.SIZE_BITS) or (data[at + i].toInt() and BYTE).toLong()
         at += length
@@ -137,7 +133,6 @@ private val KINDS = mapOf(1 to Stream.Kind.VIDEO, 2 to Stream.Kind.AUDIO, 0x11 t
 
 private const val HEAD = 16L
 private const val UNKNOWN_SIZE = -1L
-private const val LEADING_ZEROS_OF_A_BYTE = 24
 private const val MAX_ELEMENTS = 64
 private const val MAX_TRACKS = 128
 private const val MAX_TRACKS_SIZE = 8L * 1024 * 1024
