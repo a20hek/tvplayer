@@ -277,7 +277,7 @@ internal class SettingsList(private val browser: Browser, private val changed: (
                 },
                 Entry("Change Key", Icon.KEY) { askForTmdbKey() },
                 Entry("Remove Key", Icon.MINUS) {
-                    TmdbSettings.saveKey(context, "")
+                    if (!savedTmdbKey("")) stage.toast(Icon.KEY, "The Key Could Not Be Removed")
                     postersChanged()
                 },
             ),
@@ -292,22 +292,28 @@ internal class SettingsList(private val browser: Browser, private val changed: (
         TextEntry(stage, question) { key, answer ->
             if (!TmdbSettings.validApiKeyInput(key)) return@TextEntry answer("A TMDB key has 32 letters and digits.")
             worker.execute {
-                val result = TmdbKeyVerifier().verify(key)
+                val problem = when (TmdbKeyVerifier().verify(key)) {
+                    TmdbKeyVerification.REJECTED -> "TMDB doesn’t know this key."
+                    TmdbKeyVerification.UNAVAILABLE -> "TMDB can’t be reached right now."
+                    TmdbKeyVerification.VERIFIED ->
+                        if (savedTmdbKey(key)) null else "The key could not be saved. Is the TV’s storage full?"
+                }
                 main.post {
-                    when (result) {
-                        TmdbKeyVerification.REJECTED -> answer("TMDB doesn’t know this key.")
-                        TmdbKeyVerification.UNAVAILABLE -> answer("TMDB can’t be reached right now.")
-                        TmdbKeyVerification.VERIFIED -> {
-                            TmdbSettings.saveKey(context, key)
-                            saved.edit { putBoolean(TmdbSettings.ENABLED, true) }
-                            answer(null)
-                            stage.toast(Icon.CHECK, "Key Saved")
-                            postersChanged()
-                        }
-                    }
+                    answer(problem)
+                    if (problem != null) return@post
+                    saved.edit { putBoolean(TmdbSettings.ENABLED, true) }
+                    stage.toast(Icon.CHECK, "Key Saved")
+                    postersChanged()
                 }
             }
         }
+    }
+
+    private fun savedTmdbKey(key: String): Boolean = try {
+        TmdbSettings.saveKey(context, key)
+        true
+    } catch (_: IOException) {
+        false
     }
 
     private fun postersChanged() {
