@@ -77,9 +77,9 @@ private fun showFolder(file: File): String? {
     return if (GENERIC_FOLDER.matches(show)) null else MediaTitleResolver.resolve(null, "$show.mkv")
 }
 
+/** The season a folder's name gives. "Specials" has no number, and is season 0. */
 private fun seasonOf(file: File): Int? = file.parentFile?.name?.let { folder ->
-    (SEASON_FOLDER.find(folder) ?: SEASON_SUFFIX.find(folder))?.groupValues?.drop(1)
-        ?.firstNotNullOfOrNull { it.toIntOrNull() }
+    (SEASON_FOLDER.find(folder) ?: SEASON_SUFFIX.find(folder))?.let { it.groupValues[1].toIntOrNull() ?: 0 }
 }
 
 /** Takes a year off the end of [title]. A year without brackets counts only when the name went on after it. */

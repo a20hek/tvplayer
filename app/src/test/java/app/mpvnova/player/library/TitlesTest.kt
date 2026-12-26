@@ -31,6 +31,7 @@ class TitlesTest {
             "TV/Dark/Season 2/S02E03 - Ghosts.mkv" to listOf("Dark", null, 2, 3, "Ghosts"),
             "TV/Dark/Season 3/Episode 4.mkv" to listOf("Dark", null, 3, 4, null),
             "TV/Dark (2017)/Specials/S00E01.mkv" to listOf("Dark", 2017, 0, 1, null),
+            "TV/Dark/Specials/Episode 1.mkv" to listOf("Dark", null, 0, 1, null),
         )
         for ((path, expected) in names) assertEquals(path, expected, read(path))
     }
