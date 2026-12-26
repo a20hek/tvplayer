@@ -21,14 +21,11 @@ their existing `app/src/main/jniLibs` directories. Gradle packages these prebuil
 ordinary APK builds do not require Rust. The `build-anitomy` GitHub workflow can
 also produce downloadable parser-only artifacts without rebuilding the player.
 
-For local JVM/JNI regression tests, build the host library separately:
-
-```powershell
-./buildscripts/build-anitomy.ps1 -HostOnly
-```
-
-Set the test JVM's `java.library.path` to `native/anitomy/target/release`. The host
-DLL/shared library is for local tests only; never put it in the Android APK.
+Unit tests such as `TitlesTest` run without the parser unless the test JVM finds a host
+build of it. To test with it, run `cargo build --release --locked` in this directory and copy
+the library from `target/release` to `app/src/test/jniLibs`, the only folder of this project
+where Gradle lets the tests look. The host library is for local tests only; never commit it or
+put it in the Android APK.
 
 ## Updating anitomy-ng
 
@@ -38,9 +35,9 @@ DLL/shared library is for local tests only; never put it in the Android APK.
    review the resulting `Cargo.lock` changes. Update `rust-toolchain.toml` only
    when needed and update the version/source link in
    `app/src/main/assets/licenses/THIRD_PARTY_LICENSES.txt`.
-3. Rebuild the host bridge and run the filename/metadata regression cases. Include
-   launcher season/episode priority, real brackets and years, release credits,
-   Unicode titles, multiple episodes, and missing or misleading metadata.
+3. Rebuild the host library and run `TitlesTest` with it, as above. Also try real brackets
+   and years, release credits, Unicode titles, multiple episodes, and missing or misleading
+   metadata.
 4. Rebuild both Android parser libraries locally, or push the reviewed source
    to an approved branch and run the `build-anitomy` workflow on that branch.
    Download the parser artifact and replace only its two parser libraries.

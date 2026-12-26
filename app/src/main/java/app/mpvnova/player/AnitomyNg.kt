@@ -1,8 +1,5 @@
 package app.mpvnova.player
 
-import androidx.annotation.Keep
-
-@Keep
 internal object AnitomyNg {
     private val available: Boolean by lazy {
         try {

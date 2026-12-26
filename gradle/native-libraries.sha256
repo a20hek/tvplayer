@@ -6,7 +6,7 @@ a01ef8f9c49bff6b4983ba40a3031491157748b7193eb795ba038f691e1a5adb  app/src/main/j
 7466ed097631a564ed6bff0b47768caa76bf03270d2047b5a65c03f497b824df  app/src/main/jniLibs/arm64-v8a/libc++_shared.so
 f088d55e5e6a323eb54a6880400e73c8e162c14f79615c410e94ca05f0c018ef  app/src/main/jniLibs/arm64-v8a/libcrypto.so
 b80014747d4d8b6a84f7f76cb18f65fb4d7fea437411b11b0104ecd12457bc2e  app/src/main/jniLibs/arm64-v8a/libmpv.so
-4668b8bc51ffc8a8bfb18898a04c1e413a324cadc486ca63be8c26905c10e130  app/src/main/jniLibs/arm64-v8a/libmpvnova_anitomy.so
+fcd1aa4e6bf0dbd296783a269487c18a00ca780b3c573a1b95d8ce12d5fcf0d0  app/src/main/jniLibs/arm64-v8a/libmpvnova_anitomy.so
 3ebbf4c1590c8d906f482851d5befa1e165cf4aee6ce97d36c3bda97fec49d3c  app/src/main/jniLibs/arm64-v8a/libplayer.so
 57a25ea9b22ef9a1aec84bdc03e9e8d280eec03bf3a0a1090ab077454e4fc55f  app/src/main/jniLibs/arm64-v8a/libssl.so
 6c715d1a3fe656a1a7fd7bf317234317e7aafa0d4a5eeb292742444ec3c01e29  app/src/main/jniLibs/arm64-v8a/libswresample.so
@@ -19,7 +19,7 @@ dafe66b7556e610562089aaadafc3ea2e2a302e974f720eb00e38430c2f6cec2  app/src/main/j
 2ee592c9ba3372da027384deb1070def5ae76f3ea2246bd447360faa73ac22f4  app/src/main/jniLibs/armeabi-v7a/libc++_shared.so
 350f9b4155639e854b8ebe73de1b761b4fe9f093a8d925ec95c814d633c5386d  app/src/main/jniLibs/armeabi-v7a/libcrypto.so
 a315c0a12c484e458d5fca44da91640dcd08f6a3225309233c1807ea2ba31831  app/src/main/jniLibs/armeabi-v7a/libmpv.so
-2737277e87f6f810912d61195be1fb5b0d0e9c333e338a85a5fd13443c0ed14e  app/src/main/jniLibs/armeabi-v7a/libmpvnova_anitomy.so
+acebdfcab8206a66b1540264938d9ee2e8222b885dd275754f6b706bdb32e4f8  app/src/main/jniLibs/armeabi-v7a/libmpvnova_anitomy.so
 ccbc57acfe7266ad2c70339f4cfa4c27f93dc2ed08fa65075b8d9db39a6f5217  app/src/main/jniLibs/armeabi-v7a/libplayer.so
 dafc69a38b0b5690ba18e3cfaef2785c50171b8a23e0bf26e608132a03163d84  app/src/main/jniLibs/armeabi-v7a/libssl.so
 b81635862e098977bbe3a035f8b1414dc910cb6a8d0f64dcfdf7e3b38b273479  app/src/main/jniLibs/armeabi-v7a/libswresample.so

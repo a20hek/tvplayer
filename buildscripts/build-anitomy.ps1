@@ -1,7 +1,4 @@
-param(
-    [string]$AndroidNdk = $env:ANDROID_NDK_HOME,
-    [switch]$HostOnly
-)
+param([string]$AndroidNdk = $env:ANDROID_NDK_HOME)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
@@ -9,11 +6,6 @@ $crate = Join-Path $root 'native/anitomy'
 $oldRustFlags = $env:RUSTFLAGS
 Push-Location $crate
 try {
-    if ($HostOnly) {
-        cargo build --release --locked
-        if ($LASTEXITCODE -ne 0) { throw 'Host parser build failed' }
-        return
-    }
     if (!$AndroidNdk) { throw 'Set ANDROID_NDK_HOME or pass -AndroidNdk with NDK 30.0.16248370.' }
     $revision = Get-Content (Join-Path $AndroidNdk 'source.properties') | Select-String '^Pkg.Revision\s*=\s*30\.0\.16248370$'
     if (!$revision) { throw 'This build is pinned to Android NDK 30.0.16248370.' }
@@ -46,7 +38,6 @@ try {
         $source = Join-Path $crate "target/$($target[0])/release/libmpvnova_anitomy.so"
         $destination = Join-Path $root "app/src/main/jniLibs/$($target[2])/libmpvnova_anitomy.so"
         Copy-Item -LiteralPath $source -Destination $destination
-        Get-FileHash -LiteralPath $destination -Algorithm SHA256
     }
 } finally {
     $env:RUSTFLAGS = $oldRustFlags
