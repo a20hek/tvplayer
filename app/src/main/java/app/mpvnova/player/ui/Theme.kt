@@ -95,3 +95,8 @@ internal fun View.fade(visible: Boolean, duration: Long = Spring.FADE_MS) {
     animate().alpha(target).setDuration(duration)
         .withEndAction(if (visible) null else Runnable { visibility = View.INVISIBLE }).start()
 }
+
+/** Scrolls a page or a list by moving all of it. */
+internal fun View.glideTo(y: Float, animated: Boolean = true) {
+    animate().translationY(y).setInterpolator(Spring.GLIDE).setDuration(if (animated) Spring.GLIDE_MS else 0).start()
+}

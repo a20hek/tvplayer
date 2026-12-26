@@ -76,6 +76,7 @@ internal class Glass(
 ) : Painted() {
     private val picture = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val tint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val alone = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = kind.alone }
     private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val shape = RectF()
     private val inner = RectF()
@@ -102,14 +103,8 @@ internal class Glass(
     override fun draw(canvas: Canvas) {
         val corner = corner()
         val behind = if (kind == GlassKind.THICK) backdrop.thick else backdrop.clear
-        if (behind == null) {
-            tint.shader?.let { tint.shader = null; tint.color = kind.alone }
-            canvas.drawRoundRect(shape, corner, corner, tint)
-        } else {
-            if (tint.shader == null) { tint.color = Color.BLACK; onBoundsChange(bounds) }
-            drawBehind(canvas, behind, corner)
-            canvas.drawRoundRect(shape, corner, corner, tint)
-        }
+        if (behind != null) drawBehind(canvas, behind, corner)
+        canvas.drawRoundRect(shape, corner, corner, if (behind != null) tint else alone)
         val half = rim.strokeWidth / 2
         inner.set(shape)
         inner.inset(half, half)
@@ -146,12 +141,10 @@ internal class Glass(
         val (left, top) = host.restingPosition()
         matrix.setScale(metrics.widthPixels / behind.width.toFloat(), metrics.heightPixels / behind.height.toFloat())
         matrix.postTranslate(-left, -top)
-        if (pull > 0) {
-            matrix.postScale(
-                shape.width() / (shape.width() - 2 * pull), shape.height() / (shape.height() - 2 * pull),
-                shape.centerX(), shape.centerY(),
-            )
-        }
+        matrix.postScale(
+            shape.width() / (shape.width() - 2 * pull), shape.height() / (shape.height() - 2 * pull),
+            shape.centerX(), shape.centerY(),
+        )
         shader?.setLocalMatrix(matrix)
         // A shader's matrix is read when the paint is recorded, so each ring needs the paint set again.
         picture.shader = shader
@@ -159,11 +152,7 @@ internal class Glass(
 
     private fun corner() = min(radius, min(shape.width(), shape.height()) / 2)
 
-    override fun getOutline(outline: Outline) {
-        outline.setRoundRect(bounds, corner())
-        // Keeps Android from drawing the shadow under the glass itself.
-        outline.alpha = 1f
-    }
+    override fun getOutline(outline: Outline) = outline.setRoundRect(bounds, corner())
 
     private companion object {
         const val RINGS = 6

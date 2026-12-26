@@ -31,7 +31,6 @@ internal object Scale {
     /** Also ties what Android itself draws (the text cursor, the keyboard's field) to the width. */
     fun wrap(base: Context): Context {
         val width = base.resources.displayMetrics.widthPixels
-        if (width <= 0) return base
         val config = Configuration(base.resources.configuration).apply {
             densityDpi = (width / DENSITY_WIDTH_DP * DisplayMetrics.DENSITY_DEFAULT).roundToInt()
             fontScale = 1f

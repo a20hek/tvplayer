@@ -50,7 +50,7 @@ internal class Sidebar(
 
     fun open(page: Page) {
         stage.photograph()
-        selected = pages.indexOf(page).coerceAtLeast(0)
+        selected = pages.indexOf(page)
         lines.forEachIndexed { index, line -> line.current = index == selected }
         time.text = DateFormat.getTimeFormat(context).format(Date())
         listOf(dim, sheet).forEach(View::bringToFront)
@@ -91,8 +91,6 @@ internal class Sidebar(
         sheet.animate().alpha(0f).translationX(-stage.uf(AWAY))
             .setInterpolator(Spring.GLIDE).setDuration(Spring.FADE_MS)
             .withEndAction { sheet.visibility = View.INVISIBLE }.start()
-        // Frees the glass once nobody sees it.
-        stage.postDelayed({ if (sheet.visibility != View.VISIBLE) stage.backdrop.show(null) }, FREE_MS)
     }
 
     private companion object {
@@ -100,6 +98,5 @@ internal class Sidebar(
         const val AWAY = 90
         const val DIM = 0.28f
         const val DIM_MS = 300L
-        const val FREE_MS = 600L
     }
 }

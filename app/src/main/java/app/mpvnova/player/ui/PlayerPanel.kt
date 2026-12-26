@@ -100,7 +100,7 @@ internal class PlayerPanel(stage: Stage, private val player: Player) : FrameLayo
         card.caption(video.numbered(name))
         when {
             playing -> card.line("Playing", player.positionMs.toFloat() / maxOf(1, player.durationMs))
-            progress?.isUnderway == true -> card.line(progress.left()?.let { "$it left" }.orEmpty(), progress.fraction)
+            progress?.isUnderway == true -> card.line("${progress.left()} left", progress.fraction)
             progress?.isFinished == true -> card.line("Watched", 0f)
             else -> card.line("Play", 0f)
         }

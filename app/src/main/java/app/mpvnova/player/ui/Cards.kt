@@ -25,6 +25,13 @@ import kotlin.math.max
 
 private const val OPAQUE = 255
 
+/** Makes [picture] fill a box. What is too much is cut off evenly on both sides. */
+private fun Matrix.cover(picture: Bitmap, width: Float, height: Float) {
+    val scale = max(width / picture.width, height / picture.height)
+    setScale(scale, scale)
+    postTranslate((width - picture.width * scale) / 2, (height - picture.height * scale) / 2)
+}
+
 /** A picture that fills its rounded frame, with the light that falls on the highlighted one. */
 @SuppressLint("ViewConstructor")
 internal class ArtView(context: Context, private val radius: Float) : View(context) {
@@ -89,9 +96,7 @@ internal class ArtView(context: Context, private val radius: Float) : View(conte
     private fun fit() {
         val source = bitmap ?: return
         if (frame.isEmpty) return
-        val scale = max(frame.width() / source.width, frame.height() / source.height)
-        matrix.setScale(scale, scale)
-        matrix.postTranslate((frame.width() - source.width * scale) / 2, (frame.height() - source.height * scale) / 2)
+        matrix.cover(source, frame.width(), frame.height())
         picture.shader?.setLocalMatrix(matrix)
     }
 
@@ -294,11 +299,7 @@ internal class EpisodeCard(context: Context) : Card(context, WIDTH, HEIGHT, 24) 
             val card = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(card)
             val smooth = Paint(Paint.FILTER_BITMAP_FLAG)
-            val scale = max(WIDTH / picture.width.toFloat(), PICTURE / picture.height.toFloat())
-            val place = Matrix().apply {
-                setScale(scale, scale)
-                postTranslate((WIDTH - picture.width * scale) / 2, (PICTURE - picture.height * scale) / 2)
-            }
+            val place = Matrix().apply { cover(picture, WIDTH.toFloat(), PICTURE.toFloat()) }
             canvas.save()
             canvas.clipRect(0, 0, WIDTH, PICTURE)
             canvas.drawBitmap(picture, place, smooth)

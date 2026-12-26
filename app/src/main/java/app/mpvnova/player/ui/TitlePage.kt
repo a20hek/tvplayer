@@ -194,8 +194,7 @@ internal class TitlePage(private val browser: Browser) : Page(browser.stage) {
 
     private fun settle(animated: Boolean) {
         val y = if (!below) 0 else if (title?.isShow == true) SHOW_SHIFT else FILM_SHIFT
-        column.animate().translationY(-uf(y)).setInterpolator(Spring.GLIDE)
-            .setDuration(if (animated) Spring.GLIDE_MS else 0).start()
+        column.glideTo(-uf(y), animated)
     }
 
     private fun press() {

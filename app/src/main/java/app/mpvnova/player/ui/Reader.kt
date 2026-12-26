@@ -23,7 +23,6 @@ internal class Reader(private val stage: Stage, files: List<String>) : Layer {
                     val text = context.label(
                         22, color = Ink.white(0.72), leading = 1.45, tracking = 0.0, lines = Int.MAX_VALUE,
                     )
-                    text.ellipsize = null
                     text.text = piece
                     column.addView(text, text.across(bottom = 30))
                 }

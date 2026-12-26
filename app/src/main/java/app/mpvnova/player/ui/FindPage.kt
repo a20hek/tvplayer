@@ -56,7 +56,7 @@ internal class FindPage(
         val video = player.video
         val title = player.title
         name = if (title.isShow) title.name else title.nameWithYear
-        query = OpenSubtitlesQuery(name, season = video.episode?.let { video.season ?: 1 }, episode = video.episode)
+        query = OpenSubtitlesQuery(name, season = video.season, episode = video.episode)
         setBackgroundColor(Color.BLACK)
         addView(haze, LayoutParams(FILL, FILL))
         addView(View(context).apply { setBackgroundColor(Ink.black(0.62)) }, LayoutParams(FILL, FILL))
@@ -245,8 +245,7 @@ internal class FindPage(
         val row = rows.getOrNull(selected)?.view ?: return@post
         val room = maxOf(0, column.height - u(ROOM))
         val target = (row.top + row.height / 2 - u(ROOM) / 2).coerceIn(0, room)
-        column.animate().translationY(-target.toFloat()).setInterpolator(Spring.GLIDE)
-            .setDuration(if (animated) Spring.GLIDE_MS else 0).start()
+        column.glideTo(-target.toFloat(), animated)
     }
 
     private fun close() {

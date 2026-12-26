@@ -89,12 +89,7 @@ internal class Menu(
     private fun scroll(animated: Boolean) {
         if (reach == 0) return
         val above = entries.take(selected).sumOf(::heightOf)
-        val target = -stage.uf((above - MAX_HEIGHT / 2).coerceIn(0, reach))
-        if (animated) {
-            column.animate().translationY(target).setInterpolator(Spring.GLIDE).setDuration(Spring.GLIDE_MS).start()
-        } else {
-            column.translationY = target
-        }
+        column.glideTo(-stage.uf((above - MAX_HEIGHT / 2).coerceIn(0, reach)), animated)
     }
 
     private fun lineFor(entry: Entry): View = when {

@@ -195,7 +195,7 @@ internal class HomePage(private val browser: Browser) : Page(browser.stage) {
     /** Brings the current shelf under the top edge. */
     private fun settle() {
         val y = if (row == 0) 0 else rows[row - 1].y - SHELF_AT
-        column.animate().translationY(-uf(y)).setInterpolator(Spring.GLIDE).setDuration(Spring.GLIDE_MS).start()
+        column.glideTo(-uf(y))
         top.animate().alpha(if (row == 0) 1f else BEHIND).setDuration(Spring.FADE_MS).start()
         dots.animate().alpha(if (row == 0) 1f else 0f).setDuration(Spring.FADE_MS).start()
         where.gone(row > 0)

@@ -175,7 +175,7 @@ internal class LibraryPage(private val browser: Browser) : Page(browser.stage) {
         val line = lines[selected]
         val room = u(CANVAS_HEIGHT - TOP - LIST_END)
         val target = -(line.top + line.height - room).coerceAtLeast(0).toFloat()
-        list.animate().translationY(target).setInterpolator(Spring.GLIDE).setDuration(Spring.GLIDE_MS).start()
+        list.glideTo(target)
     }
 
     private fun enterGrid(enter: Boolean) {

@@ -100,8 +100,7 @@ internal class SettingsPage(private val browser: Browser) : Page(browser.stage) 
         val row = rows[selected]
         val room = u(CANVAS_HEIGHT - TOP - 90)
         val target = (row.bottom - room).coerceAtLeast(0)
-        column.animate().translationY(-target.toFloat())
-            .setInterpolator(Spring.GLIDE).setDuration(Spring.GLIDE_MS).start()
+        column.glideTo(-target.toFloat())
     }
 
     private companion object { const val TOP = 190 }

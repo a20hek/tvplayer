@@ -16,7 +16,6 @@ import android.view.ViewOutlineProvider
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import kotlin.math.min
 
 private const val PRESS_SCALE = 0.97f
 private const val PRESS_MS = 110L
@@ -28,7 +27,7 @@ internal interface Lit {
 
 /** Highlights the view. Android's own focus follows, so TalkBack reads it out. */
 internal fun View.light(on: Boolean) {
-    (this as? Lit)?.lit = on
+    (this as Lit).lit = on
     if (!on) return
     isFocusable = true
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) defaultFocusHighlightEnabled = false
@@ -63,6 +62,23 @@ internal class Column(context: Context) : LinearLayout(context) {
         super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
 }
 
+/** A button or a line that grows a little while the remote is on it. */
+internal abstract class LitLayout(context: Context, private val focus: Float, private val lift: Int) :
+    LinearLayout(context), Lit {
+    override var lit = false
+        set(value) {
+            if (field == value) return
+            field = value
+            paint()
+            grow(if (value) focus else 1f, if (value) uf(lift) else 0f)
+        }
+
+    /** Gives everything the colours that go with [lit]. */
+    protected abstract fun paint()
+
+    fun press() = press(if (lit) focus else 1f)
+}
+
 /** A glass capsule with a label, or a circle with only an icon. */
 @SuppressLint("ViewConstructor")
 internal class GlassButton(
@@ -73,7 +89,7 @@ internal class GlassButton(
     description: String = title,
     kind: GlassKind = GlassKind.DARK,
     private val height: Number = if (title.isEmpty()) ROUND else PILL,
-) : LinearLayout(context), Lit {
+) : LitLayout(context, focus = 1.09f, lift = 18) {
     private val picture = icon?.let { IconDrawable(it, u(if (title.isEmpty()) height.toFloat() / 2 else PILL_ICON)) }
     private val image = picture?.let { ImageView(context).apply { setImageDrawable(it) } }
     private val text: TextView? = title.ifEmpty { null }
@@ -88,18 +104,6 @@ internal class GlassButton(
         set(value) {
             field = value
             foreground = if (value && !lit) roundRect(Ink.white(0.22), uf(PILL)) else null
-        }
-
-    override var lit = false
-        set(value) {
-            if (field == value) return
-            field = value
-            background = if (value) bright else glass
-            val ink = if (value) Ink.BLACK else Color.WHITE
-            picture?.tint(ink)
-            text?.setTextColor(ink)
-            chosen = chosen
-            grow(if (value) FOCUS else 1f, if (value) uf(LIFT) else 0f)
         }
 
     init {
@@ -119,7 +123,13 @@ internal class GlassButton(
         super.onMeasure(if (text == null) tall else widthSpec, tall)
     }
 
-    fun press() = press(if (lit) FOCUS else 1f)
+    override fun paint() {
+        background = if (lit) bright else glass
+        val ink = if (lit) Ink.BLACK else Color.WHITE
+        picture?.tint(ink)
+        text?.setTextColor(ink)
+        chosen = chosen
+    }
 
     companion object {
         const val ROUND = 66
@@ -128,8 +138,6 @@ internal class GlassButton(
         private const val PILL_ICON = 26
         private const val PILL_SPACE = 34
         private const val PILL_GAP = 14
-        private const val FOCUS = 1.09f
-        private const val LIFT = 18
     }
 }
 
@@ -139,7 +147,7 @@ internal class ListItem(
     icon: Icon?,
     title: String,
     private val style: Style = Style.SIDEBAR,
-) : LinearLayout(context), Lit {
+) : LitLayout(context, focus = 1.03f, lift = 10) {
     enum class Style(val height: Int, val icon: Int, val gap: Int, val corner: Int) {
         SIDEBAR(74, 30, 20, 37),
         LIBRARY(72, 30, 20, 36),
@@ -157,14 +165,6 @@ internal class ListItem(
     /** The page being shown, when the highlight is somewhere else. */
     var current = false
         set(value) { field = value; paint() }
-
-    override var lit = false
-        set(value) {
-            if (field == value) return
-            field = value
-            paint()
-            grow(if (value) FOCUS else 1f, if (value) uf(LIFT) else 0f)
-        }
 
     init {
         gravity = Gravity.CENTER_VERTICAL
@@ -197,7 +197,7 @@ internal class ListItem(
         paint()
     }
 
-    private fun paint() {
+    override fun paint() {
         background = if (lit) bright else if (current) marked else null
         val ink = if (lit) Ink.BLACK else Ink.white(0.92)
         name.setTextColor(ink)
@@ -212,8 +212,6 @@ internal class ListItem(
 
     private companion object {
         const val TEXT = 27
-        const val FOCUS = 1.03f
-        const val LIFT = 10
         const val SIGN = 22
         const val VALUE_GAP = 12
     }
@@ -221,7 +219,8 @@ internal class ListItem(
 
 /** A line of Settings or of the subtitle search. */
 @SuppressLint("ViewConstructor")
-internal class RowItem(context: Context, title: String, detail: String = "") : LinearLayout(context), Lit {
+internal class RowItem(context: Context, title: String, detail: String = "") :
+    LitLayout(context, focus = 1.03f, lift = 16) {
     private val name = context.label(30, tracking = -0.018).apply { text = title }
     private val note = context.label(21, leading = 1.35).apply { say(detail) }
     private val value = context.label(30, tracking = -0.018)
@@ -229,14 +228,6 @@ internal class RowItem(context: Context, title: String, detail: String = "") : L
     private var icon: IconDrawable? = null
     private val bright = roundRect(Color.WHITE, uf(CORNER))
     private val dim = roundRect(Ink.white(0.085), uf(CORNER))
-
-    override var lit = false
-        set(value) {
-            if (field == value) return
-            field = value
-            paint()
-            grow(if (value) FOCUS else 1f, if (value) uf(LIFT) else 0f)
-        }
 
     init {
         gravity = Gravity.CENTER_VERTICAL
@@ -267,7 +258,7 @@ internal class RowItem(context: Context, title: String, detail: String = "") : L
         mark.startAnimation(Spinner.turning())
     }
 
-    private fun paint() {
+    override fun paint() {
         background = if (lit) bright else dim
         name.setTextColor(if (lit) Ink.BLACK else Color.WHITE)
         note.setTextColor(if (lit) Ink.black(0.52) else Ink.white(0.50))
@@ -275,13 +266,9 @@ internal class RowItem(context: Context, title: String, detail: String = "") : L
         icon?.tint(if (lit) Ink.black(0.72) else Ink.white(0.62))
     }
 
-    fun press() = press(if (lit) FOCUS else 1f)
-
     private companion object {
         const val HEIGHT = 84
         const val CORNER = 20f
-        const val FOCUS = 1.03f
-        const val LIFT = 16
         const val MARK = 26
     }
 }
@@ -297,7 +284,7 @@ internal class ProgressPill(context: Context) : View(context) {
         shape.set(0f, 0f, width.toFloat(), height.toFloat())
         paint.color = Ink.white(0.36)
         canvas.drawRoundRect(shape, radius, radius, paint)
-        shape.right = min(width.toFloat(), maxOf(height.toFloat(), width * fraction))
+        shape.right = maxOf(height.toFloat(), width * fraction)
         paint.color = Color.WHITE
         if (fraction > 0) canvas.drawRoundRect(shape, radius, radius, paint)
     }
@@ -305,5 +292,5 @@ internal class ProgressPill(context: Context) : View(context) {
 
 internal class RoundOutline(private val radius: Float) : ViewOutlineProvider() {
     override fun getOutline(view: View, outline: Outline) =
-        outline.setRoundRect(0, 0, view.width, view.height, min(radius, view.height / 2f))
+        outline.setRoundRect(0, 0, view.width, view.height, radius)
 }

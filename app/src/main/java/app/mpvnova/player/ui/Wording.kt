@@ -23,7 +23,7 @@ internal fun kindLine(title: Title, details: Details?): String = listOfNotNull(
 ).joinToString(DOT)
 
 /** "S1, E3" */
-internal fun Video.number(): String? = episode?.let { "S${season ?: 1}, E$it" }
+internal fun Video.number(): String? = episode?.let { "S$season, E$it" }
 
 /** "3. Title", or "Episode 3" without a [name]. */
 internal fun Video.numbered(name: String?): String = name?.let { "$episode. $it" } ?: "Episode $episode"
@@ -36,7 +36,7 @@ internal fun minutes(ms: Long): String {
     return listOfNotNull("${hours}h".takeIf { hours > 0 }, "${rest}m".takeIf { rest > 0 }).joinToString(" ")
 }
 
-internal fun Progress.left(): String? = if (durationMs > 0) minutes(durationMs - positionMs) else null
+internal fun Progress.left(): String = minutes(durationMs - positionMs)
 
 /** The line at the foot of a card: "S1, E3 · 12m". */
 internal fun footOf(next: NextUp): String {
