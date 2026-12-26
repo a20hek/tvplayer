@@ -24,11 +24,9 @@ internal object LocalMedia {
      * The file [path] really leads to, or null unless it is a readable file on shared storage whose
      * own name, not just a link's name, ends in one of [VIDEO_EXTENSIONS].
      */
-    fun resolve(path: String?, storageRoot: File = STORAGE_ROOT): File? {
-        val requested = path?.takeIf { it.startsWith('/') && '\u0000' !in it }?.let(::File)
-        val actual = requested?.canonicalFileOrNull() ?: return null
-        val allowed = requested.hasExtensionIn(VIDEO_EXTENSIONS) && actual.hasExtensionIn(VIDEO_EXTENSIONS) &&
-            actual.startsWith(storageRoot)
+    fun resolve(path: String, storageRoot: File = STORAGE_ROOT): File? {
+        val actual = File(path).canonicalFileOrNull() ?: return null
+        val allowed = actual.hasExtensionIn(VIDEO_EXTENSIONS) && actual.startsWith(storageRoot)
         return actual.takeIf { allowed && it.isFile && it.canRead() }
     }
 }

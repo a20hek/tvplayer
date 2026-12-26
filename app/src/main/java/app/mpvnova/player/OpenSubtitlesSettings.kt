@@ -3,14 +3,10 @@ package app.mpvnova.player
 import android.content.Context
 import org.json.JSONObject
 
+/** The language to search for, and the OpenSubtitles sign-in. */
 internal object OpenSubtitlesSettings {
-    const val ENABLED = "opensubtitles_enabled"
     private const val LANGUAGE = "opensubtitles_language"
-    private val secrets = SecretFile("opensubtitles-account")
-
-    fun isAvailable(context: Context): Boolean =
-        Preferences.of(context).getBoolean(ENABLED, false) &&
-            credentials(context) != null
+    private val secrets = SubtitleProvider.OPENSUBTITLES.secrets
 
     fun language(context: Context): String =
         Preferences.of(context).getString(LANGUAGE, "en") ?: "en"
@@ -20,20 +16,12 @@ internal object OpenSubtitlesSettings {
     }
 
     fun credentials(context: Context): OpenSubtitlesCredentials? = secrets.read(context)?.let { state ->
-        val key = state.optString("key")
-        if (!isValidApiKey(key)) null
-        else OpenSubtitlesCredentials(
-            key, state.optString("token"), state.optString("host", OPEN_SUBTITLES_API_HOST),
+        OpenSubtitlesCredentials(
+            state.optString("key"), state.optString("token"), state.optString("host", OPEN_SUBTITLES_API_HOST),
         )
     }
 
     fun username(context: Context): String = secrets.read(context)?.optString("username").orEmpty()
-
-    /** Saves a key the service has just accepted. Keeps the sign-in when the key hasn't changed. */
-    fun saveKey(context: Context, key: String) {
-        require(isValidApiKey(key))
-        if (credentials(context)?.apiKey != key) secrets.write(context, JSONObject().put("key", key))
-    }
 
     fun saveSession(context: Context, session: OpenSubtitlesSession) = secrets.write(
         context,
@@ -43,10 +31,5 @@ internal object OpenSubtitlesSettings {
 
     fun clearSession(context: Context) {
         credentials(context)?.let { secrets.write(context, JSONObject().put("key", it.apiKey)) }
-    }
-
-    fun clear(context: Context) {
-        Preferences.of(context).edit().putBoolean(ENABLED, false).apply()
-        secrets.clear(context)
     }
 }

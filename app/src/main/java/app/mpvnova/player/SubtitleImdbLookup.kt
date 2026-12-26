@@ -4,7 +4,6 @@ import org.json.JSONException
 import java.io.IOException
 
 private val EMBEDDED_IMDB_REGEX = Regex("(?:^|[^a-zA-Z0-9])(tt\\d{7,9})(?:$|[^a-zA-Z0-9])")
-private val STRICT_IMDB_REGEX = Regex("tt\\d{7,9}")
 
 internal fun extractEmbeddedImdbId(source: String): String? =
     EMBEDDED_IMDB_REGEX.find(source)?.groupValues?.get(1)
@@ -26,17 +25,15 @@ internal fun findImdbId(query: OpenSubtitlesQuery, tmdbToken: String): String? {
 private fun tmdbQuery(query: OpenSubtitlesQuery): TmdbTitleQuery? {
     val normalized = TmdbQueryTitle.normalize(query.title) ?: return null
     val year = TmdbQueryTitle.trailingYear.find(normalized)
-    val isEpisode = query.season != null && query.episode != null
     return TmdbTitleQuery(
         title = year?.let { normalized.substring(0, it.range.first) } ?: normalized,
-        year = if (isEpisode) null else year?.groupValues?.get(1)?.toInt(),
-        season = if (isEpisode) query.season else null,
-        episode = if (isEpisode) query.episode else null,
+        year = if (query.episode != null) null else year?.groupValues?.get(1)?.toInt(),
+        season = query.season,
+        episode = query.episode,
     )
 }
 
 private fun externalImdbId(tmdbId: Int, isEpisode: Boolean, token: String): String? {
     val type = if (isEpisode) "tv" else "movie"
-    return requestTmdbJson("$type/$tmdbId/external_ids", token).optString("imdb_id")
-        .takeIf(STRICT_IMDB_REGEX::matches)
+    return extractEmbeddedImdbId(requestTmdbJson("$type/$tmdbId/external_ids", token).optString("imdb_id"))
 }

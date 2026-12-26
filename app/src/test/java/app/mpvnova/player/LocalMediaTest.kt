@@ -21,7 +21,7 @@ class LocalMediaTest {
 
     private fun file(name: String, parent: File = storage) = File(parent, name).apply { writeText("x") }
 
-    private fun resolve(path: String?) = LocalMedia.resolve(path, storage)
+    private fun resolve(path: String) = LocalMedia.resolve(path, storage)
 
     private fun link(name: String, target: File) =
         File(storage, name).also { Files.createSymbolicLink(it.toPath(), target.toPath()) }
@@ -44,7 +44,7 @@ class LocalMediaTest {
         link("disguised.mkv", notes)
         link("outside.mkv", File(folder.root, "film.mkv"))
         val refused = listOf(
-            null, "", "film.mkv", "$storage/notes.txt", "$storage/song.mp3", "$storage/no-extension",
+            "", "film.mkv", "$storage/notes.txt", "$storage/song.mp3", "$storage/no-extension",
             "$storage/missing.mkv", "$storage/folder.mkv", "$storage/../film.mkv", "$storage/disguised.mkv",
             "$storage/outside.mkv", "$storage/film.mkv\u0000.mkv", "file://$storage/film.mkv",
         )

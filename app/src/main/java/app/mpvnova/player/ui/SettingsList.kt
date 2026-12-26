@@ -160,21 +160,12 @@ internal class SettingsList(private val browser: Browser, private val changed: (
 
     /* ---------- subtitles from the internet ---------- */
 
-    private fun hasKey(provider: SubtitleProvider) = if (provider == SubtitleProvider.OPENSUBTITLES) {
-        OpenSubtitlesSettings.credentials(context) != null
-    } else SubtitleProviderSettings.apiKey(context, provider) != null
-
-    private fun switchKeyOf(provider: SubtitleProvider) = when (provider) {
-        SubtitleProvider.OPENSUBTITLES -> OpenSubtitlesSettings.ENABLED
-        SubtitleProvider.WYZIE -> SubtitleProviderSettings.WYZIE_ENABLED
-        SubtitleProvider.SUBDL -> SubtitleProviderSettings.SUBDL_ENABLED
-    }
-
     private fun chooseProvider() {
         val on = SubtitleProviderSettings.enabledProviders(context)
         menu(listOf(Entry("Look For Subtitles At")) + SubtitleProvider.entries.map { provider ->
             Entry(provider.displayName, chosen = provider in on, more = true) {
-                if (hasKey(provider)) openProvider(provider) else askForKey(provider)
+                if (SubtitleProviderSettings.apiKey(context, provider) == null) askForKey(provider)
+                else openProvider(provider)
             }
         })
     }
@@ -191,7 +182,7 @@ internal class SettingsList(private val browser: Browser, private val changed: (
             listOfNotNull(
                 Entry(provider.displayName),
                 Entry(if (isOn) "Turn Off" else "Turn On", Icon.CHECK) {
-                    saved.edit { putBoolean(switchKeyOf(provider), !isOn) }
+                    saved.edit { putBoolean(provider.switchKey, !isOn) }
                     changed()
                 },
                 signIn,
@@ -216,17 +207,15 @@ internal class SettingsList(private val browser: Browser, private val changed: (
                     SubtitleProvider.WYZIE -> WyzieSubtitlesClient().verifyApiKey(key)
                     SubtitleProvider.SUBDL -> SubDlSubtitlesClient().verifyApiKey(key)
                 }
-                if (provider == SubtitleProvider.OPENSUBTITLES) OpenSubtitlesSettings.saveKey(context, key)
-                else SubtitleProviderSettings.saveKey(context, provider, key)
-                saved.edit { putBoolean(switchKeyOf(provider), true) }
+                SubtitleProviderSettings.saveKey(context, provider, key)
+                saved.edit { putBoolean(provider.switchKey, true) }
             }
         }
     }
 
     private fun removeKey(provider: SubtitleProvider) {
         try {
-            if (provider == SubtitleProvider.OPENSUBTITLES) OpenSubtitlesSettings.clear(context)
-            else SubtitleProviderSettings.clear(context, provider)
+            SubtitleProviderSettings.clear(context, provider)
             stage.toast(Icon.KEY, "Key Removed")
         } catch (_: IOException) {
             stage.toast(Icon.KEY, "The Key Could Not Be Removed")

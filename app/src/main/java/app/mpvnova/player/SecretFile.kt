@@ -5,7 +5,6 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
 import androidx.core.util.writeBytes
-import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -25,30 +24,21 @@ private const val IV_BYTES = 12
 
 /** A small JSON note outside backups, encrypted with a key that never leaves the Android Keystore. */
 internal class SecretFile(private val name: String) {
-    private var loaded = false
     private var content: JSONObject? = null
 
     /** Null when nothing is saved. Treat the result as read-only. */
     @Synchronized
-    fun read(context: Context): JSONObject? {
-        if (loaded) return content
-        val file = file(context)
-        content = decrypt(file)
-        // Try again next time after a failed decryption, but not after a missing file.
-        loaded = content != null || !file.baseFile.exists()
-        return content
-    }
+    fun read(context: Context): JSONObject? = content ?: decrypt(file(context)).also { content = it }
 
     @Synchronized
     fun write(context: Context, value: JSONObject) {
-        loaded = false
+        content = null
         val file = file(context)
         val bytes = encrypt(value.toString().toByteArray(Charsets.UTF_8))
         file.writeBytes(bytes)
         // AtomicFile logs some failures instead of throwing them.
         if (!file.readFully().contentEquals(bytes)) throw IOException("Could not save $name")
         content = value
-        loaded = true
     }
 
     @Synchronized
@@ -56,8 +46,7 @@ internal class SecretFile(private val name: String) {
         val file = file(context)
         file.delete()
         content = null
-        loaded = !file.baseFile.exists()
-        if (!loaded) throw IOException("Could not remove $name")
+        if (file.baseFile.exists()) throw IOException("Could not remove $name")
     }
 
     private fun encrypt(plain: ByteArray): ByteArray = try {
@@ -81,8 +70,6 @@ internal class SecretFile(private val name: String) {
     } catch (_: GeneralSecurityException) {
         null
     } catch (_: ProviderException) {
-        null
-    } catch (_: JSONException) {
         null
     }
 

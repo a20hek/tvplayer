@@ -92,7 +92,7 @@ internal class TmdbHttpException(val status: Int) : IOException("TMDB request fa
 /** Tests put their own here. */
 internal var tmdbClient = HttpsClient()
 
-/** [path] with its parameters, below TMDB's version 3 API. Blocking; interrupting the thread ends it. */
+/** [path] with its parameters, below TMDB's version 3 API. Blocking. */
 internal fun requestTmdbJson(path: String, key: String): JSONObject {
     val address = addressOf("https://api.themoviedb.org/3/$path", "api_key" to key)
     val (status, text) = tmdbClient.fetchText(

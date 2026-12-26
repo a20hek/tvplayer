@@ -45,7 +45,7 @@ internal fun HttpsClient.downloadSubtitle(
     val reply = file.readBytes()
     val subtitle = if (reply.startsWith(ZIP_START)) readZippedSubtitle(file, query).also(file::writeBytes) else reply
     val extension = subtitleExtension(subtitle) ?: fail(OpenSubtitlesFailureReason.UNSUPPORTED_SUBTITLE)
-    call.complete()
+    call.checkActive()
     return extension
 }
 

@@ -149,9 +149,10 @@ internal class FindPage(
         worker.execute {
             var problem: String? = null
             val found = try {
-                val hash = openSubtitlesMovieHash(player.video.file) { asked != ticket }
-                val question = query.copy(title = name, language = code, movieHash = hash)
-                service.search(SubtitleProviderSettings.PROVIDER_ALL, question, 1).results
+                val hash = openSubtitlesMovieHash(player.video.file)
+                // Nobody waits for this one any more, and it would hold up the next.
+                if (asked != ticket) return@execute
+                service.search(query.copy(title = name, language = code, movieHash = hash))
             } catch (error: IOException) {
                 problem = subtitleFailureText(error)
                 emptyList()

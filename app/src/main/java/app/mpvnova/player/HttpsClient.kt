@@ -82,8 +82,10 @@ internal class HttpsClient(
         var uri = request.service.allowedUri(request.address) ?: throw HttpsException(HttpsProblem.ADDRESS)
         var redirects = 0
         while (true) {
-            val connection = connect(call, request, uri)
+            val connection = open(uri.toURL())
             try {
+                call.track(connection)
+                prepare(connection, request)
                 val status = connection.responseCode
                 // Never send a login or any other body a second time.
                 if (status !in REDIRECT_CODES || request.method != "GET") {
@@ -106,27 +108,18 @@ internal class HttpsClient(
         return status to text
     }
 
-    private fun connect(call: HttpsCall, request: HttpsRequest, uri: URI): HttpURLConnection {
-        val connection = open(uri.toURL())
-        call.track(connection)
-        var ready = false
-        try {
-            connection.connectTimeout = CONNECT_TIMEOUT_MS
-            connection.readTimeout = READ_TIMEOUT_MS
-            connection.instanceFollowRedirects = false
-            connection.useCaches = false
-            connection.requestMethod = request.method
-            connection.setRequestProperty("User-Agent", USER_AGENT)
-            connection.setRequestProperty("Accept", request.accept)
-            // A compressed reply could unpack to far more than the size limit.
-            connection.setRequestProperty("Accept-Encoding", "identity")
-            for ((name, value) in request.headers) connection.setRequestProperty(name, value)
-            request.jsonBody?.let { sendJson(connection, it) }
-            ready = true
-            return connection
-        } finally {
-            if (!ready) call.release(connection)
-        }
+    private fun prepare(connection: HttpURLConnection, request: HttpsRequest) {
+        connection.connectTimeout = CONNECT_TIMEOUT_MS
+        connection.readTimeout = READ_TIMEOUT_MS
+        connection.instanceFollowRedirects = false
+        connection.useCaches = false
+        connection.requestMethod = request.method
+        connection.setRequestProperty("User-Agent", USER_AGENT)
+        connection.setRequestProperty("Accept", request.accept)
+        // A compressed reply could unpack to far more than the size limit.
+        connection.setRequestProperty("Accept-Encoding", "identity")
+        for ((name, value) in request.headers) connection.setRequestProperty(name, value)
+        request.jsonBody?.let { sendJson(connection, it) }
     }
 
     private fun sendJson(connection: HttpURLConnection, body: String) {

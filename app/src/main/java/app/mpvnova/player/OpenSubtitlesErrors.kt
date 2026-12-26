@@ -10,7 +10,7 @@ internal const val HTTP_TOO_MANY_REQUESTS = 429
 
 enum class OpenSubtitlesFailureReason {
     INVALID_REQUEST, UNSAFE_HOST, AUTHENTICATION, QUOTA, RATE_LIMIT, HTTP,
-    NETWORK, TIMEOUT, CANCELLED, BUSY, INVALID_RESPONSE, SIZE_LIMIT, UNSUPPORTED_SUBTITLE, CACHE,
+    NETWORK, TIMEOUT, CANCELLED, INVALID_RESPONSE, SIZE_LIMIT, UNSUPPORTED_SUBTITLE, CACHE,
 }
 
 /** Never holds a server's text, an address, a path or a key. */
@@ -19,10 +19,20 @@ class OpenSubtitlesException(val reason: OpenSubtitlesFailureReason) :
 
 internal fun fail(reason: OpenSubtitlesFailureReason): Nothing = throw OpenSubtitlesException(reason)
 
+/** A subtitle service. Its calls block, so make them on a worker thread, one at a time. Any thread may [cancel]. */
+internal abstract class SubtitleClient {
+    protected val https = HttpsClient()
+    protected val active = AtomicReference<HttpsCall?>()
+
+    fun cancel() {
+        active.get()?.cancel()
+    }
+}
+
 /** Runs [action] as the only job of [active], and turns whatever goes wrong into an [OpenSubtitlesException]. */
 internal fun <T> subtitleCall(active: AtomicReference<HttpsCall?>, action: (HttpsCall) -> T): T {
     val call = HttpsCall()
-    if (!active.compareAndSet(null, call)) fail(OpenSubtitlesFailureReason.BUSY)
+    active.set(call)
     val deadline = call.startDeadline()
     try {
         return action(call)
@@ -32,7 +42,7 @@ internal fun <T> subtitleCall(active: AtomicReference<HttpsCall?>, action: (Http
         fail(OpenSubtitlesFailureReason.INVALID_RESPONSE)
     } finally {
         deadline.cancel(false)
-        active.compareAndSet(call, null)
+        active.set(null)
     }
 }
 
