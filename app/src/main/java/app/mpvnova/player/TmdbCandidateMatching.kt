@@ -2,7 +2,6 @@ package app.mpvnova.player
 
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
 import java.text.Normalizer
 import java.util.Locale
 
@@ -16,7 +15,7 @@ internal class TmdbCandidateMatching(
         val nameKey = if (query.isEpisode) "name" else "title"
         val dateKey = if (query.isEpisode) "first_air_date" else "release_date"
         val eligible = candidates.filter {
-            query.year == null || tmdbDateYear(it.optString(dateKey)) == query.year
+            query.year == null || it.optString(dateKey).substringBefore('-').toIntOrNull() == query.year
         }
         val name = normalizedTmdbTitle(query.title)
         val exact = eligible.filter { candidate ->
@@ -33,12 +32,8 @@ internal class TmdbCandidateMatching(
         val episodeTitle = query.episodeTitle?.let(::normalizedTmdbTitle) ?: return null
         if (shows.size > MAX_ALIAS_CANDIDATES) return null
         val matches = shows.filter { id ->
-            val episode = try {
-                requestTmdbJson("tv/$id/season/${query.season}/episode/${query.episode}?language=en-US", token)
-            } catch (error: TmdbHttpException) {
-                if (error.status == HttpURLConnection.HTTP_NOT_FOUND) return@filter false
-                throw error
-            }
+            val path = "tv/$id/season/${query.season}/episode/${query.episode}?language=en-US"
+            val episode = requestTmdbJsonOrNull(path, token) ?: return@filter false
             if (episode.strictInt("season_number") != query.season ||
                 episode.strictInt("episode_number") != query.episode) return null
             val name = episode.safeTitle("name") ?: return null
@@ -77,12 +72,9 @@ private inline fun JSONArray.hasMatchingTitle(
 
 private val LATIN_DIACRITICS = Regex("[\\u0300-\\u036f]")
 private val TITLE_FORMATTING = Regex("[^\\p{L}\\p{N}!?+%&]")
-private val TMDB_DATE = Regex("""([0-9]{4})-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])""")
 
 internal fun normalizedTmdbTitle(value: String): String {
     // Preserve distinguishing !/!!, plus/percent signs, and Japanese voiced marks.
     val decomposed = Normalizer.normalize(value, Normalizer.Form.NFKD).replace(LATIN_DIACRITICS, "")
     return Normalizer.normalize(decomposed, Normalizer.Form.NFC).lowercase(Locale.ROOT).replace(TITLE_FORMATTING, "")
 }
-
-internal fun tmdbDateYear(value: String): Int? = TMDB_DATE.matchEntire(value)?.groupValues?.get(1)?.toIntOrNull()

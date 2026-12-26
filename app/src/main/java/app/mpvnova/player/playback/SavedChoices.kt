@@ -3,12 +3,11 @@ package app.mpvnova.player.playback
 import android.content.Context
 import android.util.AtomicFile
 import app.mpvnova.player.library.objects
+import app.mpvnova.player.library.readJson
 import app.mpvnova.player.library.replaceWith
 import org.json.JSONArray
-import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
-import java.io.IOException
 import java.util.concurrent.Executors
 
 /** What was chosen while watching a title, so the next episode starts the same way. */
@@ -63,17 +62,14 @@ internal object SavedChoices {
     private fun load(context: Context) {
         if (loaded) return
         loaded = true
-        try {
-            JSONObject(String(file(context).readFully(), Charsets.UTF_8)).getJSONArray("titles").objects().forEach {
+        // A damaged file is replaced by the next choice.
+        file(context).readJson { json ->
+            json.getJSONArray("titles").objects().forEach {
                 known[it.getString("title")] = Choices(
                     it.optJSONObject("audio")?.let(::trackFrom), it.optJSONObject("subtitle")?.let(::trackFrom),
                     it.optInt("delay"),
                 )
             }
-        } catch (_: IOException) {
-            // Nothing was chosen yet.
-        } catch (_: JSONException) {
-            // A damaged file is replaced by the next choice.
         }
     }
 

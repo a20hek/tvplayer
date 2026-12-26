@@ -199,7 +199,6 @@ internal fun frameAt(retriever: MediaMetadataRetriever, atMs: Long, width: Int):
 
 /** The bytes of a picture that really is one: a JPEG or PNG of a sane size. */
 private fun download(picture: Picture.Online): ByteArray? {
-    if (!IMAGE_PATH.matches(picture.path)) return null
     val address = "https://image.tmdb.org/t/p/${picture.size}${picture.path}"
     val output = ByteArrayOutputStream()
     val status = try {

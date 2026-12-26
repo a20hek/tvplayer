@@ -3,6 +3,7 @@ package app.mpvnova.player
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
+import java.net.HttpURLConnection
 import java.util.concurrent.ConcurrentHashMap
 
 internal data class TmdbTitleQuery(
@@ -82,14 +83,7 @@ internal fun JSONObject.safeTitle(key: String): String? = (opt(key) as? String)?
     it.length in 1..MAX_TMDB_TITLE_LENGTH && TmdbQueryTitle.hasSearchableText(it)
 }
 
-internal fun JSONObject.strictInt(key: String): Int? {
-    val value = opt(key)
-    return when {
-        value is Int -> value
-        value is Long && value in Int.MIN_VALUE..Int.MAX_VALUE -> value.toInt()
-        else -> null
-    }
-}
+internal fun JSONObject.strictInt(key: String): Int? = opt(key) as? Int
 
 private const val TMDB_MAX_RESPONSE_BYTES = 512 * 1024
 
@@ -106,4 +100,11 @@ internal fun requestTmdbJson(path: String, key: String): JSONObject {
     )
     if (!isHttpSuccess(status)) throw TmdbHttpException(status)
     return parseStrictJson(text) as? JSONObject ?: throw JSONException("Not an object")
+}
+
+/** Like [requestTmdbJson], but null when TMDB has nothing at [path]. */
+internal fun requestTmdbJsonOrNull(path: String, key: String): JSONObject? = try {
+    requestTmdbJson(path, key)
+} catch (error: TmdbHttpException) {
+    if (error.status == HttpURLConnection.HTTP_NOT_FOUND) null else throw error
 }

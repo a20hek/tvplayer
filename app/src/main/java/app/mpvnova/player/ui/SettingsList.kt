@@ -98,7 +98,7 @@ internal class SettingsList(private val browser: Browser, private val changed: (
             Setting(
                 Icon.DRIVE, "Storage",
                 "Looks through your drives again. Files are only read, never changed or deleted.",
-                { browser.shelf.drives.firstOrNull { it.removable }?.name ?: "This TV" },
+                { browser.shelf.drives.firstOrNull()?.name ?: "This TV" },
                 {
                     if (!browser.access.granted) browser.access.ask()
                     else {

@@ -45,7 +45,7 @@ internal class Browser(
         home.refresh()
         library.refresh()
         title.refresh()
-        sidebar.drive(shelf.drives.firstOrNull { it.removable } ?: shelf.drives.firstOrNull())
+        sidebar.drive(shelf.drives.firstOrNull())
     }
 
     fun go(to: Page) {

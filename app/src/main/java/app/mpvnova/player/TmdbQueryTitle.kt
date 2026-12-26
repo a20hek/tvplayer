@@ -9,6 +9,8 @@ internal object TmdbQueryTitle {
     private const val MAX_RELEASE_YEAR = 2199
     val trailingYear = Regex(""" +\(([0-9]{4})\)$""")
     private val spaces = Regex("""[\s\p{Z}]+""")
+    private val searchable = Regex("""[\p{L}\p{Nd}]""")
+    private val unsafe = Regex("""(?![\u200C\u200D])[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\uFFFD]""")
     private val encodedByte = Regex("""%[0-9a-fA-F]{2}""")
     private val uri = Regex(
         """(?i)(?:[a-z][a-z0-9+.-]*:/|\bwww\.|^(?:magnet|mailto|data|urn|file|content):|^[a-z]:\S)""",
@@ -23,7 +25,7 @@ internal object TmdbQueryTitle {
             """Season\s+[0-9]{1,4}|[0-9]{1,4}(?:st|nd|rd|th)\s+Season)\s*[\])]?$""",
     )
 
-    fun from(local: PlayerTitlePresentation, filename: String?): TmdbTitleQuery? {
+    fun from(local: PlayerTitlePresentation, filename: String): TmdbTitleQuery? {
         val title = normalize(local.title) ?: return null
         val yearMatch = trailingYear.find(title)
         val explicitYear = yearMatch?.groupValues?.get(1)?.toIntOrNull()
@@ -44,7 +46,7 @@ internal object TmdbQueryTitle {
     private fun isSearchName(name: String): Boolean = normalize(name) == name &&
         listOf(trailingYear, releaseMetadata, seasonSuffix).none { it.containsMatchIn(name) }
 
-    private fun movieQuery(name: String, explicitYear: Int?, filename: String?): TmdbTitleQuery? {
+    private fun movieQuery(name: String, explicitYear: Int?, filename: String): TmdbTitleQuery? {
         val filenameYear = TmdbFilenameYear.matchingYear(name, filename)
         if (explicitYear != null && filenameYear != null && explicitYear != filenameYear) return null
         return (explicitYear ?: filenameYear)?.let { TmdbTitleQuery(name, it, null, null) }
@@ -52,7 +54,7 @@ internal object TmdbQueryTitle {
 
     // Fail closed on source-like input before producing an outbound query.
     fun normalize(value: String): String? {
-        if (value.length !in 1..MAX_QUERY_LENGTH || hasUnsafeCodePoint(value)) return null
+        if (value.length !in 1..MAX_QUERY_LENGTH || unsafe.containsMatchIn(value)) return null
         val title = Normalizer.normalize(value, Normalizer.Form.NFC).replace(spaces, " ").trim()
         if (title.isEmpty() || title.length > MAX_QUERY_LENGTH || encodedByte.containsMatchIn(title)) return null
         if ('\\' in title || uri.containsMatchIn(title) || mediaExtension.containsMatchIn(title)) return null
@@ -70,31 +72,5 @@ internal object TmdbQueryTitle {
     }
 
     /** Code-point aware: permits numeric titles and letters outside the BMP without folding scripts. */
-    fun hasSearchableText(value: String): Boolean {
-        var index = 0
-        while (index < value.length) {
-            val codePoint = Character.codePointAt(value, index)
-            if (Character.isLetterOrDigit(codePoint)) return true
-            index += Character.charCount(codePoint)
-        }
-        return false
-    }
-
-    private fun hasUnsafeCodePoint(value: String): Boolean {
-        var index = 0
-        while (index < value.length) {
-            val codePoint = Character.codePointAt(value, index)
-            if (unsafeCodePoint(codePoint)) return true
-            index += Character.charCount(codePoint)
-        }
-        return false
-    }
-
-    private fun unsafeCodePoint(codePoint: Int): Boolean {
-        val type = Character.getType(codePoint)
-        val unsafeFormat = type == Character.FORMAT.toInt() && codePoint !in listOf('\u200C'.code, '\u200D'.code)
-        val invalidCharacter = codePoint in '\uD800'.code..'\uDFFF'.code || codePoint == '\uFFFD'.code
-        val lineBoundary = type == Character.LINE_SEPARATOR.toInt() || type == Character.PARAGRAPH_SEPARATOR.toInt()
-        return invalidCharacter || lineBoundary || (Character.isISOControl(codePoint) || unsafeFormat)
-    }
+    fun hasSearchableText(value: String): Boolean = searchable.containsMatchIn(value)
 }

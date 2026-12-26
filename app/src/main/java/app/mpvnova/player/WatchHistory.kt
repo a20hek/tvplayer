@@ -3,12 +3,11 @@ package app.mpvnova.player
 import android.content.Context
 import android.util.AtomicFile
 import app.mpvnova.player.library.objects
+import app.mpvnova.player.library.readJson
 import app.mpvnova.player.library.replaceWith
 import org.json.JSONArray
-import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
-import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
@@ -39,17 +38,14 @@ internal object WatchHistory {
     fun load(context: Context) {
         if (loaded) return
         loaded = true
-        try {
-            JSONObject(String(file(context).readFully(), Charsets.UTF_8)).getJSONArray("entries").objects().forEach {
+        // A damaged file is replaced by the next write.
+        file(context).readJson { json ->
+            json.getJSONArray("entries").objects().forEach {
                 entries.putIfAbsent(
                     it.getString("path"),
                     Progress(it.getLong("position"), it.getLong("duration"), it.getBoolean("done"), it.getLong("at")),
                 )
             }
-        } catch (_: IOException) {
-            // Nothing was watched yet.
-        } catch (_: JSONException) {
-            // A damaged file is replaced by the next write.
         }
     }
 

@@ -28,7 +28,7 @@ class TmdbTitleLookupTest {
 
     private fun lookup(file: PlayerTitlePresentation, vararg replies: FakeReply): Int? {
         tmdbClient = FakeHttps(*replies).client
-        return TmdbQueryTitle.from(file, filename = null)?.let { TmdbTitleLookup.lookup(it, "key") }
+        return TmdbQueryTitle.from(file, "file.mkv")?.let { TmdbTitleLookup.lookup(it, "key") }
     }
 
     @Test

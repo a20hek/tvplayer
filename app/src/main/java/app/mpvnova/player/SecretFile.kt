@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
+import androidx.core.util.writeBytes
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
@@ -43,14 +44,7 @@ internal class SecretFile(private val name: String) {
         loaded = false
         val file = file(context)
         val bytes = encrypt(value.toString().toByteArray(Charsets.UTF_8))
-        val stream = file.startWrite()
-        try {
-            stream.write(bytes)
-            file.finishWrite(stream)
-        } catch (error: IOException) {
-            file.failWrite(stream)
-            throw error
-        }
+        file.writeBytes(bytes)
         // AtomicFile logs some failures instead of throwing them.
         if (!file.readFully().contentEquals(bytes)) throw IOException("Could not save $name")
         content = value

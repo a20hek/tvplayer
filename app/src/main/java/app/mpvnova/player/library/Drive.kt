@@ -8,18 +8,18 @@ import android.os.storage.StorageVolume
 import androidx.annotation.RequiresApi
 import java.io.File
 
-internal data class Drive(val path: String, val name: String, val removable: Boolean)
+internal data class Drive(val path: String, val name: String)
 
-/** The TV's own storage and every drive plugged into it that can be read right now. */
+/** Every drive plugged into the TV that can be read right now, and then the TV's own storage. */
 internal fun connectedDrives(context: Context): List<Drive> {
     val own = Environment.getExternalStorageDirectory()
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return listOf(Drive(own.path, OWN_NAME, removable = false))
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return listOf(Drive(own.path, OWN_NAME))
     val storage = context.getSystemService(Context.STORAGE_SERVICE) as StorageManager
-    return storage.storageVolumes.mapNotNull { volume ->
+    return storage.storageVolumes.sortedBy { it.isPrimary }.mapNotNull { volume ->
         val folder = folderOf(volume, own)?.takeIf { it.isDirectory && it.canRead() } ?: return@mapNotNull null
         val name = if (volume.isPrimary) OWN_NAME else volume.getDescription(context) ?: folder.name
-        Drive(folder.path, name, !volume.isPrimary)
-    }.sortedByDescending { it.removable }
+        Drive(folder.path, name)
+    }
 }
 
 @RequiresApi(Build.VERSION_CODES.N)

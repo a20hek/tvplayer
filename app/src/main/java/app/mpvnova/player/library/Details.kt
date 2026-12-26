@@ -4,11 +4,11 @@ import android.content.Context
 import android.util.AtomicFile
 import app.mpvnova.player.Preferences
 import app.mpvnova.player.PlayerTitlePresentation
-import app.mpvnova.player.TmdbHttpException
 import app.mpvnova.player.TmdbQueryTitle
 import app.mpvnova.player.TmdbSettings
 import app.mpvnova.player.TmdbTitleLookup
 import app.mpvnova.player.requestTmdbJson
+import app.mpvnova.player.requestTmdbJsonOrNull
 import app.mpvnova.player.safeTitle
 import app.mpvnova.player.strictInt
 import org.json.JSONException
@@ -83,18 +83,13 @@ internal object DetailsStore {
     private fun lockFor(title: Title) = locks[Math.floorMod(title.id.hashCode(), locks.size)]
     private fun folder(context: Context) = File(context.cacheDir, "details").apply { mkdirs() }
 
-    private fun read(file: AtomicFile): Lookup? = try {
-        val json = JSONObject(String(file.readFully(), Charsets.UTF_8))
+    private fun read(file: AtomicFile): Lookup? = file.readJson { json ->
         val age = System.currentTimeMillis() - json.getLong("at")
         val details = json.optJSONObject("details")
         val seasons = json.getJSONArray("seasons").let { list -> (0 until list.length()).map(list::getInt) }
         if (age in 0..(if (details == null) UNKNOWN_FRESH_MS else FRESH_MS)) {
             Lookup(details?.let(::Details), seasons)
         } else null
-    } catch (_: IOException) {
-        null
-    } catch (_: JSONException) {
-        null
     }
 
     private fun ask(context: Context, title: Title, file: AtomicFile): Lookup? {
@@ -136,11 +131,8 @@ private fun fetchDetails(title: Title, key: String): JSONObject? {
 private fun episodesOf(seasons: List<Int>, id: Int, key: String): JSONObject {
     val kept = JSONObject()
     for (season in seasons) {
-        val list = try {
-            requestTmdbJson("tv/$id/season/$season?language=en-US", key).optJSONArray("episodes")
-        } catch (_: TmdbHttpException) {
-            null // TMDB counts the seasons of some shows differently.
-        }
+        // TMDB counts the seasons of some shows differently, and may not have this one.
+        val list = requestTmdbJsonOrNull("tv/$id/season/$season?language=en-US", key)?.optJSONArray("episodes")
         for (episode in list?.objects().orEmpty()) {
             val number = episode.strictInt("episode_number") ?: continue
             kept.put(
@@ -164,4 +156,4 @@ private fun imagePath(json: JSONObject, key: String): String? =
     (json.opt(key) as? String)?.takeIf(IMAGE_PATH::matches)
 
 private const val YEAR_LENGTH = 4
-internal val IMAGE_PATH = Regex("""/[A-Za-z0-9]{8,64}\.(?:jpg|png)""")
+private val IMAGE_PATH = Regex("""/[A-Za-z0-9]{8,64}\.(?:jpg|png)""")

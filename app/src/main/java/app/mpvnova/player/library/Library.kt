@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.AtomicFile
+import androidx.core.util.readText
+import androidx.core.util.writeText
 import app.mpvnova.player.BuildConfig
 import app.mpvnova.player.LocalMedia
 import app.mpvnova.player.WatchHistory
@@ -65,25 +67,16 @@ internal object Library {
     private fun index(context: Context) =
         AtomicFile(File(context.cacheDir, "library-${BuildConfig.VERSION_CODE}.json"))
 
-    private fun readIndex(context: Context): Shelf? = try {
-        val root = JSONObject(String(index(context).readFully(), Charsets.UTF_8))
+    private fun readIndex(context: Context): Shelf? = index(context).readJson { root ->
         Shelf(
-            root.getJSONArray("drives").objects().map {
-                Drive(it.getString("path"), it.getString("name"), it.getBoolean("removable"))
-            },
+            root.getJSONArray("drives").objects().map { Drive(it.getString("path"), it.getString("name")) },
             root.getJSONArray("videos").objects().map(::videoFrom),
             ready = true,
         )
-    } catch (_: IOException) {
-        null
-    } catch (_: JSONException) {
-        null
     }
 
     private fun writeIndex(context: Context, shelf: Shelf) {
-        val drives = JSONArray(shelf.drives.map {
-            JSONObject().put("path", it.path).put("name", it.name).put("removable", it.removable)
-        })
+        val drives = JSONArray(shelf.drives.map { JSONObject().put("path", it.path).put("name", it.name) })
         val root = JSONObject().put("drives", drives).put("videos", JSONArray(shelf.videos.map(::jsonOf)))
         index(context).replaceWith(root.toString())
     }
@@ -91,13 +84,16 @@ internal object Library {
 
 /** Writes the whole file or leaves the old one. Losing it is harmless: it is only a memory. */
 internal fun AtomicFile.replaceWith(text: String) {
-    val output = try { startWrite() } catch (_: IOException) { return }
-    try {
-        output.write(text.toByteArray(Charsets.UTF_8))
-        finishWrite(output)
-    } catch (_: IOException) {
-        failWrite(output)
-    }
+    try { writeText(text) } catch (_: IOException) { /* The old file is still there. */ }
+}
+
+/** What [read] makes of the file. Null when it is missing or damaged. */
+internal fun <T> AtomicFile.readJson(read: (JSONObject) -> T): T? = try {
+    read(JSONObject(readText()))
+} catch (_: IOException) {
+    null
+} catch (_: JSONException) {
+    null
 }
 
 internal fun JSONArray.objects(): List<JSONObject> = (0 until length()).map(::getJSONObject)

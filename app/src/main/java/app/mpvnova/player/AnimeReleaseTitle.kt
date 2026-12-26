@@ -3,7 +3,6 @@ package app.mpvnova.player
 import java.util.Locale
 
 internal object AnimeReleaseTitle {
-    private const val MAX_FILENAME_LENGTH = 1024
     private const val MAX_CACHE_ENTRIES = 32
     private val cache = LinkedHashMap<String, List<Pair<String, String>>>()
     private val episodeMarker = Regex(
@@ -26,16 +25,8 @@ internal object AnimeReleaseTitle {
         "release_group", "video_resolution", "video_term", "audio_term", "source", "file_checksum",
     )
 
-    fun parse(candidate: String?): PlayerTitlePresentation? {
-        val name = candidate?.takeIf { it.length <= MAX_FILENAME_LENGTH }
-            .trimmedOrNull()?.takeIf(::isReleaseFilename) ?: return null
-        return parseRelease(name)
-    }
-
-    fun cleanSource(candidate: String?, filename: String?): String? {
-        val name = listOfNotNull(candidate, filename).firstOrNull {
-            it.length <= MAX_FILENAME_LENGTH && isReleaseFilename(it)
-        } ?: return candidate
+    /** [candidate] without the group that released the file called [name]. */
+    fun cleanSource(candidate: String?, name: String): String? {
         val group = elements(name).filter { it.first == "release_group" }.singleOrNull()?.second
         val cleaned = stripReleaseGroupPrefix(candidate, group)
         val packed = packedTitle(name, group)
@@ -47,13 +38,7 @@ internal object AnimeReleaseTitle {
     @Synchronized
     private fun elements(name: String): List<Pair<String, String>> = cache.getOrPut(name) {
         if (cache.size >= MAX_CACHE_ENTRIES) cache.remove(cache.keys.first())
-        runCatching { AnitomyNg.parse(normalizePackedRelease(name)) }.getOrDefault(emptyList())
-    }
-
-    private fun isReleaseFilename(name: String): Boolean {
-        // This is a release-filename fallback, not a parser for ordinary display titles or URLs.
-        val isPath = name.contains('/') || name.contains('\\')
-        return !isPath && MEDIA_EXTENSION.containsMatchIn(name)
+        AnitomyNg.parse(normalizePackedRelease(name))
     }
 
     private fun normalizeNumericMovieYear(name: String): String {
@@ -63,7 +48,8 @@ internal object AnimeReleaseTitle {
         return releaseYear?.let { name.replaceRange(it.range, "(${it.value})") } ?: name
     }
 
-    private fun parseRelease(name: String): PlayerTitlePresentation? {
+    fun parse(fileName: String): PlayerTitlePresentation? {
+        val name = fileName.trim()
         val normalized = normalizeNumericMovieYear(normalizePackedRelease(name))
         val group = elements(normalized).filter { it.first == "release_group" }.singleOrNull()?.second
         val withoutGroup = stripReleaseGroupPrefix(normalized, group) ?: normalized

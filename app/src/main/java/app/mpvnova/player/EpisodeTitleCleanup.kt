@@ -8,7 +8,6 @@ internal fun cleanEpisodeTitle(presentation: PlayerTitlePresentation): PlayerTit
 }
 
 private object EpisodeTitlePrefix {
-    private const val MAX_TITLE_LENGTH = 1024
     private const val GAP = "[\\s\\p{Zs}._\\p{Pd}/|:]*"
     private const val START = "(?<![\\p{L}\\p{N}])"
     private const val NUMBER = "([0-9]{1,4})(?:[._]?v[0-9]+(?:\\.[0-9]+)?)?"
@@ -32,16 +31,12 @@ private object EpisodeTitlePrefix {
 
     // Unknown identity and conflicting markers must leave the original text untouched.
     fun remove(value: String, presentation: PlayerTitlePresentation): String? {
-        if (presentation.episode == null || value.length > MAX_TITLE_LENGTH) return value
+        if (presentation.episode == null) return value
         // A marked season/episode takes precedence over a bare episode number or release year.
         for (pattern in markers) {
             val bare = pattern === bareMarker
             val match = pattern.findAll(value).firstOrNull {
-                val reversed = bare && it.range.first == 0 && removeSeriesPrefix(
-                    removeDelimiter(value.substring(it.range.last + 1)), presentation.title,
-                ) != null
-                matchesTitle(value.substring(0, it.range.first), presentation.title, bare) ||
-                    reversed
+                matchesTitle(value.substring(0, it.range.first), presentation.title, bare)
             } ?: continue
             val hasSeason = pattern in seasonMarkers
             val season = if (hasSeason) match.groupValues[1].toIntOrNull() else null

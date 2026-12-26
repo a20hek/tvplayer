@@ -49,7 +49,7 @@ class TitlesTest {
             "Heat-sample.mkv", ".hidden/a.mkv", "Android/data/b.mkv", "virus.apk", "notes.txt", "._Ronin.mkv",
         )
         for (name in names) File(folder.root, name).apply { parentFile?.mkdirs() }.writeText("x")
-        val drive = Drive(folder.root.path, "USB", removable = true)
+        val drive = Drive(folder.root.path, "USB")
         val found = scan(listOf(drive), emptyMap())
         assertEquals(setOf("Dark" to 1, "Dark" to 2, "Heat" to null), found.map { it.title to it.episode }.toSet())
 
