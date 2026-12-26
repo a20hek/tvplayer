@@ -8,10 +8,6 @@
     <uses-feature
         android:name="android.hardware.touchscreen"
         android:required="false" />
-    <uses-feature
-        android:name="android.hardware.faketouch"
-        android:required="false" />
-    <uses-feature android:glEsVersion="0x00020000" />
 
     <!-- Only for online subtitles and TMDB, both over HTTPS (see HttpsClient). -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -37,9 +33,7 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="false"
         android:gwpAsanMode="always"
-        android:networkSecurityConfig="@xml/network_security_config"
         android:usesCleartextTraffic="false"
-        android:resizeableActivity="true"
         android:requestLegacyExternalStorage="true"
         android:preserveLegacyExternalStorage="true"
         android:icon="@mipmap/icon"
@@ -62,7 +56,7 @@
 
         <activity
             android:name=".LauncherActivity"
-            android:theme="@style/Theme.Launcher"
+            android:theme="@android:style/Theme.NoDisplay"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -72,17 +66,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Libraries add these two. Only the start-up profile, which makes a fresh install start faster, is wanted. -->
-        <provider
-            android:name="androidx.startup.InitializationProvider"
-            android:authorities="${applicationId}.androidx-startup"
-            android:exported="false"
-            tools:ignore="MissingClass"
-            tools:node="merge">
-            <meta-data
-                android:name="androidx.lifecycle.ProcessLifecycleInitializer"
-                tools:node="remove" />
-        </provider>
+        <!-- A library adds this for developer tools. Its start-up profile, which makes a fresh install start faster, works without it. -->
         <receiver
             android:name="androidx.profileinstaller.ProfileInstallReceiver"
             tools:ignore="MissingClass"
