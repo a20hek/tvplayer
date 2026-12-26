@@ -3,7 +3,6 @@ package app.mpvnova.player.playback
 import app.mpvnova.player.LocalMedia
 import app.mpvnova.player.canonicalFileOrNull
 import app.mpvnova.player.hasExtensionIn
-import app.mpvnova.player.isUnder
 import app.mpvnova.player.resolveConfinedChildFromCanonical
 import java.io.File
 import java.util.Locale
@@ -21,7 +20,7 @@ internal fun matchingLocalSubtitleFiles(videoFile: File): List<File> {
             if (rawChildren != null) {
                 rawChildren.asSequence()
                     .filter { it.isMatchingSubtitleFor(videoBase, parent) }
-                    .mapNotNull { it.canonicalFileOrNull()?.takeIf { canon -> canon.isUnder(parent) } }
+                    .mapNotNull { it.canonicalFileOrNull()?.takeIf { canon -> canon.startsWith(parent) } }
             } else {
                 // Fallback when directory listing is restricted: probe exact sidecar filenames directly.
                 LocalMedia.SUBTITLE_EXTENSIONS.asSequence()
@@ -58,7 +57,7 @@ private fun automaticSubtitleSearchDirs(canonicalParent: File): List<File> = bui
                 ?.asSequence()
                 ?.filter { it.isDirectory }
                 ?.mapNotNull { child ->
-                    child.canonicalFileOrNull()?.takeIf { it.isUnder(canonicalParent) }
+                    child.canonicalFileOrNull()?.takeIf { it.startsWith(canonicalParent) }
                 }
                 ?.forEach(::add)
         }

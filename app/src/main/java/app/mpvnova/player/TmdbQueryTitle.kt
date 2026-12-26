@@ -7,7 +7,7 @@ internal object TmdbQueryTitle {
     private const val MAX_QUERY_LENGTH = 256
     private const val MIN_RELEASE_YEAR = 1800
     private const val MAX_RELEASE_YEAR = 2199
-    private val trailingYear = Regex(""" +\(([0-9]{4})\)$""")
+    val trailingYear = Regex(""" +\(([0-9]{4})\)$""")
     private val spaces = Regex("""[\s\p{Z}]+""")
     private val encodedByte = Regex("""%[0-9a-fA-F]{2}""")
     private val uri = Regex(

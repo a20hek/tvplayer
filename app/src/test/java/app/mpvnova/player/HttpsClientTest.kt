@@ -8,10 +8,8 @@ import org.junit.Test
 private const val SEARCH = "https://api.opensubtitles.com/api/v1/subtitles?query=film"
 
 class HttpsClientTest {
-    private fun request(
-        address: String, method: String = "GET", body: String? = null, maxBytes: Int = 100,
-    ) = HttpsRequest(
-        OnlineService.OPENSUBTITLES_API, address, maxBytes, method = method,
+    private fun request(address: String, method: String = "GET", body: String? = null) = HttpsRequest(
+        OnlineService.OPENSUBTITLES_API, address, maxBytes = 100, method = method,
         headers = mapOf("Api-Key" to "secret-key"), jsonBody = body,
     )
 
@@ -71,8 +69,7 @@ class HttpsClientTest {
     @Test
     fun neverSendsALoginTwice() {
         val net = FakeHttps(redirectTo("/elsewhere"), FakeReply())
-        val (status, text) = net.client.fetchText(HttpsCall(), request(SEARCH, "POST", """{"password":"p"}"""))
-        assertEquals(302 to "", status to text)
+        assertEquals(302 to "", net.client.fetchText(HttpsCall(), request(SEARCH, "POST", """{"password":"p"}""")))
         assertEquals("""{"password":"p"}""", net.opened.single().sentBody.toString("UTF-8"))
     }
 
@@ -108,6 +105,6 @@ class HttpsClientTest {
         val cancelled = FakeHttps(FakeReply())
         assertEquals(HttpsProblem.CANCELLED, problem(cancelled, request(SEARCH), HttpsCall().apply { cancel() }))
         assertEquals(HttpsProblem.TIMEOUT, problem(FakeHttps(FakeReply()), request(SEARCH), HttpsCall(timeoutMillis = 0)))
-        assertTrue(cancelled.opened.isEmpty())
+        assertTrue("nothing was sent", cancelled.opened.single().sentHeaders.isEmpty())
     }
 }

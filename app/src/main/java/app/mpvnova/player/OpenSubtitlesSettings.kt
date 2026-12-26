@@ -16,8 +16,7 @@ internal object OpenSubtitlesSettings {
         Preferences.of(context).getString(LANGUAGE, "en") ?: "en"
 
     fun setLanguage(context: Context, value: String) {
-        if (OPEN_SUBTITLES_PREFERENCE_LANGUAGE.matches(value))
-            Preferences.of(context).edit().putString(LANGUAGE, value).apply()
+        Preferences.of(context).edit().putString(LANGUAGE, value).apply()
     }
 
     fun credentials(context: Context): OpenSubtitlesCredentials? = secrets.read(context)?.let { state ->

@@ -14,10 +14,8 @@ enum class OpenSubtitlesFailureReason {
 }
 
 /** Never holds a server's text, an address, a path or a key. */
-class OpenSubtitlesException(
-    val reason: OpenSubtitlesFailureReason,
-    val status: Int? = null,
-) : IOException("Online subtitles failed: ${reason.name}")
+class OpenSubtitlesException(val reason: OpenSubtitlesFailureReason) :
+    IOException("Online subtitles failed: ${reason.name}")
 
 internal fun fail(reason: OpenSubtitlesFailureReason): Nothing = throw OpenSubtitlesException(reason)
 
@@ -62,10 +60,8 @@ internal fun openSubtitlesHttpFailure(status: Int): OpenSubtitlesException = Ope
         HTTP_TOO_MANY_REQUESTS -> OpenSubtitlesFailureReason.RATE_LIMIT
         else -> OpenSubtitlesFailureReason.HTTP
     },
-    status,
 )
 
-/** What went wrong, in words for the screen. */
 internal fun subtitleFailureText(error: IOException): String = when ((error as? OpenSubtitlesException)?.reason) {
     OpenSubtitlesFailureReason.AUTHENTICATION -> "The key or sign-in wasn't accepted."
     OpenSubtitlesFailureReason.QUOTA -> "No downloads are left for today."

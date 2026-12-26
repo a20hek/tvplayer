@@ -17,7 +17,7 @@ internal class TvApplication : Application() {
                 SubtitleFonts.prepare(this)
                 // Unlocking the keys takes a moment.
                 TmdbSettings.key(this)
-                SubtitleProviderSettings.isAnyProviderAvailable(this)
+                SubtitleProviderSettings.enabledProviders(this)
                 ensureNativeLibrariesLoaded()
             }
             false

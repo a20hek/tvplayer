@@ -1,9 +1,9 @@
 package app.mpvnova.player
 
+import app.mpvnova.player.library.objects
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
 
 internal const val OPEN_SUBTITLES_API_HOST = "api.opensubtitles.com"
@@ -14,13 +14,12 @@ private const val MAX_HEADER_LENGTH = 8192
 private const val MAX_PAGE_RESULTS = 2000
 internal const val MAX_JSON_BYTES = 2 * 1024 * 1024
 
-data class OpenSubtitlesCredentials(
+/** Not a data class: its text would show the key and the token. */
+class OpenSubtitlesCredentials(
     val apiKey: String,
     val token: String = "",
     val apiHost: String = OPEN_SUBTITLES_API_HOST,
-) {
-    override fun toString(): String = "OpenSubtitlesCredentials(redacted)"
-}
+)
 
 data class OpenSubtitlesQuery(
     val title: String,
@@ -60,12 +59,9 @@ data class OpenSubtitlesSession(
     val username: String,
 )
 
-data class OpenSubtitlesDownload(val file: File, val remaining: Int? = null, val resetTime: String? = null)
-
 /** Blocking, so call it from a worker thread. One job at a time: a second caller is told BUSY. */
-class OpenSubtitlesClient internal constructor(private val https: HttpsClient) {
-    constructor() : this(HttpsClient())
-
+class OpenSubtitlesClient {
+    private val https = HttpsClient()
     private val active = AtomicReference<HttpsCall?>()
 
     fun cancel() {
@@ -109,7 +105,7 @@ class OpenSubtitlesClient internal constructor(private val https: HttpsClient) {
             "subtitles",
             "episode_number" to query.episode,
             "languages" to query.language,
-            "moviehash" to query.movieHash?.lowercase(Locale.ROOT),
+            "moviehash" to query.movieHash,
             "page" to page.takeIf { it > 1 },
             "query" to query.title.trim().ifEmpty { null },
             "season_number" to query.season,
@@ -125,15 +121,12 @@ class OpenSubtitlesClient internal constructor(private val https: HttpsClient) {
         credentials: OpenSubtitlesCredentials,
         result: OpenSubtitlesResult,
         cacheDir: File,
-    ): OpenSubtitlesDownload = subtitleCall(active) { call ->
+    ): File = subtitleCall(active) { call ->
         if (result.fileId <= 0) fail(OpenSubtitlesFailureReason.INVALID_REQUEST)
-        var remaining: Int? = null
-        var resetTime: String? = null
-        val file = SubtitleCache.add(cacheDir) { partial ->
+        SubtitleCache.add(cacheDir) { partial ->
             // This request counts against the user's daily downloads, so there is room for the file by now.
             val response = json(call, credentials, "POST", "download", JSONObject().put("file_id", result.fileId))
-            remaining = response.optionalInt("remaining", allowNegative = true)
-            resetTime = response.optionalString("reset_time_utc") ?: response.optionalString("reset_time")
+            val remaining = response.optionalInt("remaining", allowNegative = true)
             val link = response.optionalString("link").orEmpty()
             if (link.isBlank()) fail(
                 if ((remaining ?: 1) <= 0) OpenSubtitlesFailureReason.QUOTA
@@ -142,7 +135,6 @@ class OpenSubtitlesClient internal constructor(private val https: HttpsClient) {
             // Neither the key nor the login goes to the file servers.
             https.downloadSubtitle(call, OnlineService.OPENSUBTITLES_FILES, link, partial)
         }
-        OpenSubtitlesDownload(file, remaining, resetTime)
     }
 
     private fun json(
@@ -193,11 +185,9 @@ private fun validateQuery(query: OpenSubtitlesQuery, page: Int) {
 
 private fun JSONArray.subtitleResults(): List<OpenSubtitlesResult> {
     val results = mutableListOf<OpenSubtitlesResult>()
-    for (index in 0 until length()) {
-        val attributes = getJSONObject(index).getJSONObject("attributes")
-        val files = attributes.getJSONArray("files")
-        for (fileIndex in 0 until files.length()) {
-            val file = files.getJSONObject(fileIndex)
+    for (entry in objects()) {
+        val attributes = entry.getJSONObject("attributes")
+        for (file in attributes.getJSONArray("files").objects()) {
             val id = file.requiredNonnegativeInt("file_id")
             if (id == 0) fail(OpenSubtitlesFailureReason.INVALID_RESPONSE)
             results.add(OpenSubtitlesResult(
@@ -225,11 +215,6 @@ private fun JSONObject.requiredNonnegativeInt(key: String): Int = optionalInt(ke
 
 private fun JSONObject.optionalInt(key: String, allowNegative: Boolean = false): Int? {
     if (!has(key) || isNull(key)) return null
-    val value = get(key)
-    val parsed = when (value) {
-        is Number -> value.toString().toIntOrNull()
-        is String -> value.toIntOrNull()
-        else -> null
-    }
-    return parsed?.takeIf { allowNegative || it >= 0 } ?: fail(OpenSubtitlesFailureReason.INVALID_RESPONSE)
+    return get(key).toString().toIntOrNull()?.takeIf { allowNegative || it >= 0 }
+        ?: fail(OpenSubtitlesFailureReason.INVALID_RESPONSE)
 }

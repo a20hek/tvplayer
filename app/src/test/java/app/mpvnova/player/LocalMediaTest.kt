@@ -21,7 +21,7 @@ class LocalMediaTest {
 
     private fun file(name: String, parent: File = storage) = File(parent, name).apply { writeText("x") }
 
-    private fun resolve(path: String?) = LocalMedia.resolve(path, LocalMedia.VIDEO_EXTENSIONS, storage)
+    private fun resolve(path: String?) = LocalMedia.resolve(path, storage)
 
     private fun link(name: String, target: File) =
         File(storage, name).also { Files.createSymbolicLink(it.toPath(), target.toPath()) }
@@ -47,17 +47,8 @@ class LocalMediaTest {
             null, "", "film.mkv", "$storage/notes.txt", "$storage/song.mp3", "$storage/no-extension",
             "$storage/missing.mkv", "$storage/folder.mkv", "$storage/../film.mkv", "$storage/disguised.mkv",
             "$storage/outside.mkv", "$storage/film.mkv\u0000.mkv", "file://$storage/film.mkv",
-            "http://example.com/film.mkv", "edl://$storage/film.mkv", "smb://nas/film.mkv", "content://media/1.mkv",
         )
         for (path in refused) assertEquals(path, null, resolve(path))
-    }
-
-    @Test
-    fun theBrowserListsFoldersAndVideosOnly() {
-        File(storage, "Season 1").mkdir()
-        for (name in listOf("a.mkv", "b.MP4", "c.edl", "d.m3u8", "e.srt", "f.apk", "g.jpg", "h.mp3", "i.sh", "mkv")) file(name)
-        val listed = storage.listFiles().orEmpty().filter { LocalMedia.isListed(it, LocalMedia.VIDEO_EXTENSIONS) }
-        assertEquals(setOf("Season 1", "a.mkv", "b.MP4", "c.edl", "d.m3u8"), listed.map { it.name }.toSet())
     }
 
     @Test

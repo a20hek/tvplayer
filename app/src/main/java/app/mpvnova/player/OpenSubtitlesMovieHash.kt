@@ -8,13 +8,8 @@ import java.nio.ByteOrder
 
 private const val HASH_CHUNK_BYTES = 65536
 private const val HASH_READ_BYTES = 8192
-private const val HASH_HEX_WIDTH = 16
 
-/** Read-only OSHash: size plus first/last 64 KiB little-endian words, modulo 2^64.
- * Interrupt the worker or use the overload's cancellation predicate to stop hashing.
- */
-fun openSubtitlesMovieHash(file: File): String? = openSubtitlesMovieHash(file) { false }
-
+/** Read-only OSHash: size plus first/last 64 KiB little-endian words, modulo 2^64. */
 fun openSubtitlesMovieHash(file: File, isCancelled: () -> Boolean): String? {
     fun checkActive() {
         if (Thread.currentThread().isInterrupted || isCancelled()) fail(OpenSubtitlesFailureReason.CANCELLED)
@@ -38,7 +33,7 @@ fun openSubtitlesMovieHash(file: File, isCancelled: () -> Boolean): String? {
             }
             checkActive()
             if (input.length() != size) fail(OpenSubtitlesFailureReason.INVALID_RESPONSE)
-            return java.lang.Long.toHexString(hash).padStart(HASH_HEX_WIDTH, '0')
+            return hash.toHexString()
         }
     } catch (error: OpenSubtitlesException) {
         throw error

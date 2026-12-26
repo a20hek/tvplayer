@@ -148,7 +148,7 @@ internal class FindPage(
     private fun search() {
         val asked = ++ticket
         service.cancel()
-        if (!SubtitleProviderSettings.isAnyProviderAvailable(context)) {
+        if (SubtitleProviderSettings.enabledProviders(context).isEmpty()) {
             return fill("Subtitle services need a free key of your own. Add one in Settings, under Find Online.")
         }
         fill("Looking for “$name”…")
@@ -196,7 +196,7 @@ internal class FindPage(
         worker.execute {
             var problem = ""
             val file = try {
-                service.download(result, context.cacheDir, query.copy(title = name)).file
+                service.download(result, query.copy(title = name))
             } catch (error: IOException) {
                 problem = subtitleFailureText(error)
                 null

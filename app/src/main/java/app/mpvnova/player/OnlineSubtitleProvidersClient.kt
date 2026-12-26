@@ -11,7 +11,7 @@ private const val MAX_RESULTS = 200
 private const val WYZIE_SEARCH = "https://sub.wyzie.io/search"
 private const val SUBDL_SEARCH = "https://api.subdl.com/api/v1/subtitles"
 private const val SUBDL_FILES = "https://dl.subdl.com/"
-private val SUBDL_AUTH_ERROR_PHRASES = listOf("api_key", "unauthorized", "invalid key", "invalid token")
+private val SUBDL_AUTH_ERROR_PHRASES = listOf("unauthorized", "invalid key", "invalid token")
 
 internal val COMMON_SUBTITLE_LANGUAGES: List<OpenSubtitlesLanguage> = listOf(
     OpenSubtitlesLanguage("ar", "Arabic"),
@@ -58,7 +58,8 @@ internal val COMMON_SUBTITLE_LANGUAGES: List<OpenSubtitlesLanguage> = listOf(
     OpenSubtitlesLanguage("vi", "Vietnamese"),
 )
 
-internal class WyzieSubtitlesClient(private val https: HttpsClient = HttpsClient()) {
+internal class WyzieSubtitlesClient {
+    private val https = HttpsClient()
     private val active = AtomicReference<HttpsCall?>()
 
     fun cancel() {
@@ -68,7 +69,6 @@ internal class WyzieSubtitlesClient(private val https: HttpsClient = HttpsClient
     fun verifyApiKey(apiKey: String) = subtitleCall(active) { call ->
         val address = addressOf(WYZIE_SEARCH, "id" to "tt0133093", "language" to "en", "key" to apiKey)
         https.searchJson(call, OnlineService.WYZIE, address)
-        Unit
     }
 
     /** Wyzie only knows films and shows by their IMDb id. */
@@ -89,41 +89,27 @@ internal class WyzieSubtitlesClient(private val https: HttpsClient = HttpsClient
                 is JSONObject -> reply.optJSONArray("subtitles") ?: reply.optJSONArray("data")
                 else -> null
             }
-            if (array == null) emptyList() else parseWyzieResults(array, query.language)
+            array?.results { parseWyzieItem(it, query.language) }.orEmpty()
         }
 
-    fun download(apiKey: String, result: OpenSubtitlesResult, cacheDir: File): OpenSubtitlesDownload =
+    fun download(apiKey: String, result: OpenSubtitlesResult, cacheDir: File): File =
         subtitleCall(active) { call ->
-            OpenSubtitlesDownload(SubtitleCache.add(cacheDir) { partial ->
+            SubtitleCache.add(cacheDir) { partial ->
                 https.downloadSubtitle(
                     call, OnlineService.WYZIE, result.downloadUrl, partial, headers = mapOf("X-Wyzie-Key" to apiKey),
                 )
-            })
+            }
         }
 
-    private fun parseWyzieResults(
-        array: JSONArray,
-        fallbackLanguage: String,
-    ): List<OpenSubtitlesResult> {
-        val out = ArrayList<OpenSubtitlesResult>(minOf(array.length(), MAX_RESULTS))
-        for (i in 0 until array.length()) {
-            if (out.size >= MAX_RESULTS) break
-            parseWyzieItem(array.optJSONObject(i), fallbackLanguage)?.let(out::add)
-        }
-        return out
-    }
-
-    private fun parseWyzieItem(obj: JSONObject?, fallbackLanguage: String): OpenSubtitlesResult? {
-        if (obj == null) return null
+    private fun parseWyzieItem(obj: JSONObject, fallbackLanguage: String): OpenSubtitlesResult? {
         val url = obj.nonNullText("url")
         if (OnlineService.WYZIE.allowedUri(url) == null) return null
         val release = obj.nonNullText("release")
         val fileName = obj.nonNullText("fileName")
-            .ifEmpty { release }
             .ifEmpty { obj.nonNullText("media") }
             .ifEmpty { "subtitle.srt" }
         val language = obj.nonNullText("language").ifEmpty { fallbackLanguage }
-        val hi = obj.optBoolean("isHearingImpaired", false)
+        val hi = obj.optBoolean("isHearingImpaired")
         val stableKey = "${url.substringBefore('?')}|$fileName|$language"
         return OpenSubtitlesResult(
             fileId = syntheticSubtitleId(SubtitleProvider.WYZIE, stableKey),
@@ -131,15 +117,14 @@ internal class WyzieSubtitlesClient(private val https: HttpsClient = HttpsClient
             language = language,
             release = release.ifEmpty { obj.nonNullText("display") },
             hearingImpaired = hi,
-            downloadCount = 0,
-            hashMatched = false,
             provider = SubtitleProvider.WYZIE,
             downloadUrl = url,
         )
     }
 }
 
-internal class SubDlSubtitlesClient(private val https: HttpsClient = HttpsClient()) {
+internal class SubDlSubtitlesClient {
+    private val https = HttpsClient()
     private val active = AtomicReference<HttpsCall?>()
 
     fun cancel() {
@@ -163,12 +148,12 @@ internal class SubDlSubtitlesClient(private val https: HttpsClient = HttpsClient
         }
 
     fun download(
-        apiKey: String, result: OpenSubtitlesResult, cacheDir: File, query: OpenSubtitlesQuery?,
-    ): OpenSubtitlesDownload = subtitleCall(active) { call ->
+        apiKey: String, result: OpenSubtitlesResult, cacheDir: File, query: OpenSubtitlesQuery,
+    ): File = subtitleCall(active) { call ->
         val address = addressOf(result.downloadUrl, "api_key" to apiKey)
-        OpenSubtitlesDownload(SubtitleCache.add(cacheDir) { partial ->
+        SubtitleCache.add(cacheDir) { partial ->
             https.downloadSubtitle(call, OnlineService.SUBDL_FILES, address, partial, query = query)
-        })
+        }
     }
 
     private fun querySubDl(
@@ -188,15 +173,13 @@ internal class SubDlSubtitlesClient(private val https: HttpsClient = HttpsClient
         val reply = https.searchJson(call, OnlineService.SUBDL_API, address) ?: return emptyList()
         val json = reply as? JSONObject ?: fail(OpenSubtitlesFailureReason.INVALID_RESPONSE)
         verifySubDlStatus(json)
-        return json.optJSONArray("subtitles")?.let { parseSubDlResults(it, query) }.orEmpty()
+        return json.optJSONArray("subtitles")?.results { parseSubDlItem(it, query) }.orEmpty()
     }
 
     private fun verifySubDlStatus(json: JSONObject) {
-        if (json.optBoolean("status", false)) return
+        if (json.optBoolean("status")) return
         val err = json.nonNullText("error").lowercase(Locale.US)
-        if (isSubDlAuthError(err)) {
-            throw OpenSubtitlesException(OpenSubtitlesFailureReason.AUTHENTICATION, HttpURLConnection.HTTP_UNAUTHORIZED)
-        }
+        if (isSubDlAuthError(err)) fail(OpenSubtitlesFailureReason.AUTHENTICATION)
         if ("limit" in err || "quota" in err) {
             fail(OpenSubtitlesFailureReason.QUOTA)
         }
@@ -206,48 +189,34 @@ internal class SubDlSubtitlesClient(private val https: HttpsClient = HttpsClient
     private fun isSubDlAuthError(err: String): Boolean =
         ("api" in err && "key" in err) || SUBDL_AUTH_ERROR_PHRASES.any { it in err }
 
-    private fun parseSubDlResults(
-        array: JSONArray,
-        query: OpenSubtitlesQuery,
-    ): List<OpenSubtitlesResult> {
-        val out = ArrayList<OpenSubtitlesResult>(minOf(array.length(), MAX_RESULTS))
-        for (i in 0 until array.length()) {
-            if (out.size >= MAX_RESULTS) break
-            parseSubDlItem(array.optJSONObject(i), query)?.let(out::add)
-        }
-        return out
-    }
-
-    private fun parseSubDlItem(obj: JSONObject?, query: OpenSubtitlesQuery): OpenSubtitlesResult? {
-        if (obj == null) return null
+    private fun parseSubDlItem(obj: JSONObject, query: OpenSubtitlesQuery): OpenSubtitlesResult? {
         val rawUrl = obj.nonNullText("url")
         if (rawUrl.isEmpty()) return null
-        val fullUrl = when {
-            rawUrl.startsWith("https://", ignoreCase = true) -> rawUrl
-            rawUrl.startsWith("/") -> "https://dl.subdl.com$rawUrl"
-            else -> "https://dl.subdl.com/$rawUrl"
-        }
+        val fullUrl = if (rawUrl.startsWith("https://", ignoreCase = true)) rawUrl
+        else SUBDL_FILES + rawUrl.removePrefix("/")
         if (OnlineService.SUBDL_FILES.allowedUri(fullUrl) == null) return null
         val releaseName = obj.nonNullText("release_name").ifEmpty { obj.nonNullText("name") }
-        val name = obj.nonNullText("name").ifEmpty { releaseName }.ifEmpty { "subtitle.srt" }
         val lang = normalizeSubDlLanguage(obj.nonNullText("lang"), query.language)
-        val hi = obj.optBoolean("hi", false)
-        val downloads = obj.optInt("download_count", 0).coerceAtLeast(0)
+        val hi = obj.optBoolean("hi")
+        val downloads = obj.optInt("download_count").coerceAtLeast(0)
         val epKey = "${query.season ?: 0}:${query.episode ?: 0}"
-        val key = "${obj.optLong("subtitle_id", 0L)}|$fullUrl|$epKey"
+        val key = "${obj.optLong("subtitle_id")}|$fullUrl|$epKey"
         return OpenSubtitlesResult(
             fileId = syntheticSubtitleId(SubtitleProvider.SUBDL, key),
-            fileName = name,
+            fileName = "subtitle.srt",
             language = lang,
             release = releaseName,
             hearingImpaired = hi,
             downloadCount = downloads,
-            hashMatched = false,
             provider = SubtitleProvider.SUBDL,
             downloadUrl = fullUrl,
         )
     }
 }
+
+/** The entries [parse] can use, at most [MAX_RESULTS] of them. */
+private fun JSONArray.results(parse: (JSONObject) -> OpenSubtitlesResult?): List<OpenSubtitlesResult> =
+    (0 until length()).asSequence().mapNotNull { optJSONObject(it)?.let(parse) }.take(MAX_RESULTS).toList()
 
 /** The service's reply, or null when it has nothing for this film. */
 private fun HttpsClient.searchJson(call: HttpsCall, service: OnlineService, address: String): Any? {
@@ -262,24 +231,23 @@ private fun syntheticSubtitleId(provider: SubtitleProvider, uniqueKey: String): 
     return -raw - 1
 }
 
-private fun subdlLanguageCode(code: String): String = when (val lower = code.trim().lowercase(Locale.US)) {
+private fun subdlLanguageCode(code: String): String = when (code) {
     "pt-br" -> "BR_PT"
     "zh-tw" -> "ZH_BG"
     "zh-cn" -> "ZH"
-    else -> lower.substringBefore('-').uppercase(Locale.US)
+    else -> code.substringBefore('-').uppercase(Locale.US)
 }
 
 private fun normalizeSubDlLanguage(raw: String, fallbackLanguage: String): String {
-    val clean = raw.trim().lowercase(Locale.US).replace('_', '-')
+    val clean = raw.lowercase(Locale.US).replace('_', '-')
     if (clean.isEmpty()) return fallbackLanguage
     if (OPEN_SUBTITLES_LANGUAGE_CODE.matches(clean)) return clean
     return when (clean) {
-        "brazillian-portuguese", "brazilian-portuguese", "br-pt" -> "pt-br"
-        "big-5-code", "zh-bg" -> "zh-tw"
+        "brazillian-portuguese", "brazilian-portuguese" -> "pt-br"
+        "big-5-code" -> "zh-tw"
         "chinese-bg-code", "chinese" -> "zh-cn"
-        else -> COMMON_SUBTITLE_LANGUAGES.firstOrNull {
-            it.name.equals(raw.trim(), ignoreCase = true)
-        }?.code ?: fallbackLanguage
+        else -> COMMON_SUBTITLE_LANGUAGES.firstOrNull { it.name.equals(raw, ignoreCase = true) }?.code
+            ?: fallbackLanguage
     }
 }
 

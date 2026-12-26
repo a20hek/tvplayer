@@ -1,16 +1,15 @@
 package app.mpvnova.player
 
 import android.content.Context
+import app.mpvnova.player.library.DetailsStore
 import java.io.File
 
 /** Searches the services the user has switched on, with the keys saved for them. */
-internal class MultiProviderSubtitleService(
-    private val context: Context,
-    private val openSubtitles: OpenSubtitlesClient = OpenSubtitlesClient(),
-    private val wyzie: WyzieSubtitlesClient = WyzieSubtitlesClient(),
-    private val subdl: SubDlSubtitlesClient = SubDlSubtitlesClient(),
-    private val imdbLookup: SubtitleImdbLookup = SubtitleImdbLookup(),
-) {
+internal class MultiProviderSubtitleService(private val context: Context) {
+    private val openSubtitles = OpenSubtitlesClient()
+    private val wyzie = WyzieSubtitlesClient()
+    private val subdl = SubDlSubtitlesClient()
+
     fun cancel() {
         openSubtitles.cancel()
         wyzie.cancel()
@@ -30,35 +29,22 @@ internal class MultiProviderSubtitleService(
             targets
         }
         if (activeTargets.isEmpty()) return OpenSubtitlesSearchPage(emptyList(), page, 1)
-        if (activeTargets.size == 1 && activeTargets.first() == SubtitleProvider.OPENSUBTITLES) {
-            val auth = OpenSubtitlesSettings.credentials(context) ?: fail(OpenSubtitlesFailureReason.AUTHENTICATION)
-            return openSubtitles.search(auth, query, page)
-        }
         val needsImdb = SubtitleProvider.WYZIE in activeTargets || SubtitleProvider.SUBDL in activeTargets
         val imdbId = if (needsImdb) resolveImdbIdForQuery(query) else null
         return executeMultiProviderSearch(activeTargets, query, page, imdbId)
     }
 
-    fun download(
-        result: OpenSubtitlesResult,
-        cacheDir: File,
-        query: OpenSubtitlesQuery?,
-    ): OpenSubtitlesDownload = when (result.provider) {
-        SubtitleProvider.OPENSUBTITLES -> {
-            val auth = OpenSubtitlesSettings.credentials(context) ?: fail(OpenSubtitlesFailureReason.AUTHENTICATION)
-            openSubtitles.download(auth, result, cacheDir)
-        }
-        SubtitleProvider.WYZIE -> {
-            val key = SubtitleProviderSettings.apiKey(context, SubtitleProvider.WYZIE)
-                ?: fail(OpenSubtitlesFailureReason.AUTHENTICATION)
-            wyzie.download(key, result, cacheDir)
-        }
-        SubtitleProvider.SUBDL -> {
-            val key = SubtitleProviderSettings.apiKey(context, SubtitleProvider.SUBDL)
-                ?: fail(OpenSubtitlesFailureReason.AUTHENTICATION)
-            subdl.download(key, result, cacheDir, query)
-        }
+    fun download(result: OpenSubtitlesResult, query: OpenSubtitlesQuery): File = when (result.provider) {
+        SubtitleProvider.OPENSUBTITLES -> openSubtitles.download(account(), result, context.cacheDir)
+        SubtitleProvider.WYZIE -> wyzie.download(keyOf(result.provider), result, context.cacheDir)
+        SubtitleProvider.SUBDL -> subdl.download(keyOf(result.provider), result, context.cacheDir, query)
     }
+
+    private fun account(): OpenSubtitlesCredentials =
+        OpenSubtitlesSettings.credentials(context) ?: fail(OpenSubtitlesFailureReason.AUTHENTICATION)
+
+    private fun keyOf(provider: SubtitleProvider): String =
+        SubtitleProviderSettings.apiKey(context, provider) ?: fail(OpenSubtitlesFailureReason.AUTHENTICATION)
 
     private fun resolveTargetProviders(providerFilter: String): List<SubtitleProvider> {
         val enabled = SubtitleProviderSettings.enabledProviders(context)
@@ -66,10 +52,8 @@ internal class MultiProviderSubtitleService(
         return if (specific != null && specific in enabled) listOf(specific) else enabled
     }
 
-    private fun resolveImdbIdForQuery(query: OpenSubtitlesQuery): String? {
-        val isOn = Preferences.of(context).getBoolean(TmdbSettings.ENABLED, true)
-        return imdbLookup.resolve(query, if (isOn) TmdbSettings.key(context) else "")
-    }
+    private fun resolveImdbIdForQuery(query: OpenSubtitlesQuery): String? =
+        findImdbId(query, if (DetailsStore.isOn(context)) TmdbSettings.key(context) else "")
 
     private fun executeMultiProviderSearch(
         targets: List<SubtitleProvider>,
@@ -97,7 +81,7 @@ internal class MultiProviderSubtitleService(
                 if (firstError == null) firstError = err
             }
         }
-        if (succeeded == 0 && firstError != null) throw checkNotNull(firstError)
+        if (succeeded == 0) throw checkNotNull(firstError)
         return OpenSubtitlesSearchPage(results, page, totalPages)
     }
 
@@ -107,21 +91,8 @@ internal class MultiProviderSubtitleService(
         page: Int,
         imdbId: String?,
     ): OpenSubtitlesSearchPage = when (provider) {
-        SubtitleProvider.OPENSUBTITLES -> {
-            val auth = OpenSubtitlesSettings.credentials(context) ?: fail(OpenSubtitlesFailureReason.AUTHENTICATION)
-            openSubtitles.search(auth, query, page)
-        }
-        SubtitleProvider.WYZIE -> {
-            if (page > 1) return OpenSubtitlesSearchPage(emptyList(), page, 1)
-            val key = SubtitleProviderSettings.apiKey(context, SubtitleProvider.WYZIE)
-                ?: fail(OpenSubtitlesFailureReason.AUTHENTICATION)
-            OpenSubtitlesSearchPage(wyzie.search(key, query, imdbId), 1, 1)
-        }
-        SubtitleProvider.SUBDL -> {
-            if (page > 1) return OpenSubtitlesSearchPage(emptyList(), page, 1)
-            val key = SubtitleProviderSettings.apiKey(context, SubtitleProvider.SUBDL)
-                ?: fail(OpenSubtitlesFailureReason.AUTHENTICATION)
-            OpenSubtitlesSearchPage(subdl.search(key, query, imdbId), 1, 1)
-        }
+        SubtitleProvider.OPENSUBTITLES -> openSubtitles.search(account(), query, page)
+        SubtitleProvider.WYZIE -> OpenSubtitlesSearchPage(wyzie.search(keyOf(provider), query, imdbId), 1, 1)
+        SubtitleProvider.SUBDL -> OpenSubtitlesSearchPage(subdl.search(keyOf(provider), query, imdbId), 1, 1)
     }
 }

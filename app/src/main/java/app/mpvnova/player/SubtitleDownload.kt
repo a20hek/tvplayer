@@ -4,16 +4,13 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
-import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
-import java.nio.charset.Charset
 import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 
 private const val MAX_SUBTITLE_BYTES = 8 * 1024 * 1024
 private const val MAX_ZIP_ENTRIES = 256
-private const val COPY_BUFFER_BYTES = 8192
 private const val SCORE_PREFERRED_FORMAT = 1
 private const val SCORE_PARTIAL_EPISODE = 10
 private const val SCORE_EXACT_EPISODE = 100
@@ -45,8 +42,9 @@ internal fun HttpsClient.downloadSubtitle(
     val request = HttpsRequest(service, address, MAX_SUBTITLE_BYTES, headers = headers, accept = "*/*")
     val status = file.outputStream().use { fetch(call, request, it) }
     if (!isHttpSuccess(status)) throw openSubtitlesHttpFailure(status)
-    if (startsWith(file, ZIP_START)) file.writeBytes(readZippedSubtitle(file, query))
-    val extension = subtitleExtension(file.readBytes()) ?: fail(OpenSubtitlesFailureReason.UNSUPPORTED_SUBTITLE)
+    val reply = file.readBytes()
+    val subtitle = if (reply.startsWith(ZIP_START)) readZippedSubtitle(file, query).also(file::writeBytes) else reply
+    val extension = subtitleExtension(subtitle) ?: fail(OpenSubtitlesFailureReason.UNSUPPORTED_SUBTITLE)
     call.complete()
     return extension
 }
@@ -63,11 +61,11 @@ internal fun subtitleExtension(bytes: ByteArray): String? {
 private fun decodeSubtitle(bytes: ByteArray): String = when {
     bytes.startsWith(UTF_16LE_START) -> String(bytes, Charsets.UTF_16LE)
     bytes.startsWith(UTF_16BE_START) -> String(bytes, Charsets.UTF_16BE)
-    else -> decodeStrictly(bytes, Charsets.UTF_8) ?: String(bytes, Charsets.ISO_8859_1)
+    else -> utf8OrNull(bytes) ?: String(bytes, Charsets.ISO_8859_1)
 }
 
-internal fun decodeStrictly(bytes: ByteArray, charset: Charset): String? = try {
-    charset.newDecoder().decode(ByteBuffer.wrap(bytes)).toString()
+internal fun utf8OrNull(bytes: ByteArray): String? = try {
+    bytes.decodeToString(throwOnInvalidSequence = true)
 } catch (_: CharacterCodingException) {
     null
 }
@@ -88,7 +86,7 @@ internal fun readZippedSubtitle(file: File, query: OpenSubtitlesQuery?): ByteArr
     fail(OpenSubtitlesFailureReason.UNSUPPORTED_SUBTITLE)
 }
 
-private fun isSubtitle(entry: ZipEntry): Boolean = !entry.isDirectory && "__MACOSX/" !in entry.name &&
+private fun isSubtitle(entry: ZipEntry): Boolean = "__MACOSX/" !in entry.name &&
     entry.name.substringAfterLast('.').lowercase(Locale.ROOT) in LocalMedia.SUBTITLE_EXTENSIONS
 
 private fun scoreFor(entry: ZipEntry, query: OpenSubtitlesQuery?): Int {
@@ -109,18 +107,13 @@ private fun scoreFor(entry: ZipEntry, query: OpenSubtitlesQuery?): Int {
 /** Counts the real bytes: the size a zip states for an entry can be a lie. */
 private fun readUpToLimit(input: InputStream): ByteArray {
     val output = ByteArrayOutputStream()
-    val buffer = ByteArray(COPY_BUFFER_BYTES)
+    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
     while (true) {
         val count = input.read(buffer)
         if (count < 0) return output.toByteArray()
         if (output.size() + count > MAX_SUBTITLE_BYTES) fail(OpenSubtitlesFailureReason.SIZE_LIMIT)
         output.write(buffer, 0, count)
     }
-}
-
-private fun startsWith(file: File, start: ByteArray): Boolean = file.inputStream().use { input ->
-    val head = ByteArray(start.size)
-    input.read(head) == start.size && head.contentEquals(start)
 }
 
 private fun ByteArray.startsWith(start: ByteArray): Boolean =

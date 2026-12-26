@@ -15,13 +15,10 @@ private const val READ_TIMEOUT_MS = 15_000
 private const val MAX_REDIRECTS = 3
 private const val MAX_ADDRESS_LENGTH = 8192
 private const val HTTPS_PORT = 443
-private const val COPY_BUFFER_BYTES = 8192
 private const val USER_AGENT = "TVPlayer v${BuildConfig.VERSION_NAME}"
 
-@Suppress("MagicNumber") // Standard redirect codes.
 private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
 
-@Suppress("MagicNumber")
 internal fun isHttpSuccess(status: Int): Boolean = status in 200..299
 
 /** Every host this app may talk to, grouped by the service that runs them. */
@@ -105,12 +102,11 @@ internal class HttpsClient(
     fun fetchText(call: HttpsCall, request: HttpsRequest): Pair<Int, String> {
         val output = ByteArrayOutputStream()
         val status = fetch(call, request, output)
-        val text = decodeStrictly(output.toByteArray(), Charsets.UTF_8) ?: throw HttpsException(HttpsProblem.REPLY)
+        val text = utf8OrNull(output.toByteArray()) ?: throw HttpsException(HttpsProblem.REPLY)
         return status to text
     }
 
     private fun connect(call: HttpsCall, request: HttpsRequest, uri: URI): HttpURLConnection {
-        call.checkActive()
         val connection = open(uri.toURL())
         call.track(connection)
         var ready = false
@@ -151,7 +147,7 @@ internal class HttpsClient(
         val encoding = connection.getHeaderField("Content-Encoding")
         if (encoding != null && !encoding.equals("identity", ignoreCase = true))
             throw HttpsException(HttpsProblem.REPLY)
-        val buffer = ByteArray(COPY_BUFFER_BYTES)
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
         var total = 0
         connection.inputStream.use { input ->
             while (true) {

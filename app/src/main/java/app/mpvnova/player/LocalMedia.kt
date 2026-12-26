@@ -15,11 +15,6 @@ internal object LocalMedia {
         "wm", "wmv", "y4m",
     )
 
-    val AUDIO_EXTENSIONS = setOf(
-        "aac", "ac3", "dts", "dtshd", "eac3", "flac", "m4a", "mka", "mlp", "mp2", "mp3", "oga", "ogg",
-        "opus", "thd", "truehd", "wav", "wma",
-    )
-
     val SUBTITLE_EXTENSIONS = setOf("ass", "srt", "ssa", "sub", "vtt")
 
     /** Android mounts internal storage and every USB drive below this folder. */
@@ -27,18 +22,15 @@ internal object LocalMedia {
 
     /**
      * The file [path] really leads to, or null unless it is a readable file on shared storage whose
-     * own name, not just a link's name, ends in one of [extensions].
+     * own name, not just a link's name, ends in one of [VIDEO_EXTENSIONS].
      */
-    fun resolve(path: String?, extensions: Set<String>, storageRoot: File = STORAGE_ROOT): File? {
+    fun resolve(path: String?, storageRoot: File = STORAGE_ROOT): File? {
         val requested = path?.takeIf { it.startsWith('/') && '\u0000' !in it }?.let(::File)
         val actual = requested?.canonicalFileOrNull() ?: return null
-        val allowed = requested.hasExtensionIn(extensions) && actual.hasExtensionIn(extensions) &&
+        val allowed = requested.hasExtensionIn(VIDEO_EXTENSIONS) && actual.hasExtensionIn(VIDEO_EXTENSIONS) &&
             actual.startsWith(storageRoot)
         return actual.takeIf { allowed && it.isFile && it.canRead() }
     }
-
-    /** What the browser shows: folders, and the files that end in one of [extensions]. */
-    fun isListed(file: File, extensions: Set<String>): Boolean = file.isDirectory || file.hasExtensionIn(extensions)
 }
 
 internal fun File.hasExtensionIn(extensions: Set<String>): Boolean =

@@ -11,11 +11,11 @@ internal class FakeReply(
     val status: Int = 200,
     val body: ByteArray = ByteArray(0),
     val headers: Map<String, String> = emptyMap(),
+    val onClose: () -> Unit = {},
 )
 
 internal fun redirectTo(address: String) = FakeReply(302, headers = mapOf("Location" to address))
 
-/** Answers with [replies] in order, and remembers every connection that was opened. */
 internal class FakeHttps(private vararg val replies: FakeReply) {
     val opened = mutableListOf<FakeConnection>()
     val client = HttpsClient { url -> FakeConnection(url, replies[opened.size]).also { opened += it } }
@@ -30,7 +30,9 @@ internal class FakeConnection(url: URL, private val reply: FakeReply) : HttpURLC
     override fun usingProxy() = false
     override fun getResponseCode(): Int = reply.status
     override fun getHeaderField(name: String): String? = reply.headers[name]
-    override fun getInputStream(): InputStream = ByteArrayInputStream(reply.body)
+    override fun getInputStream(): InputStream = object : ByteArrayInputStream(reply.body) {
+        override fun close() = reply.onClose()
+    }
     override fun getOutputStream(): OutputStream = sentBody
 
     override fun setRequestProperty(key: String, value: String) {

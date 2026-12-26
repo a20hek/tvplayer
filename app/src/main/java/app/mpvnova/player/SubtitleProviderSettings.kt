@@ -21,8 +21,6 @@ internal object SubtitleProviderSettings {
         SubtitleProvider.SUBDL to KeyStorage(SUBDL_ENABLED, SecretFile("subdl-key")),
     )
 
-    fun isAnyProviderAvailable(context: Context): Boolean = enabledProviders(context).isNotEmpty()
-
     fun enabledProviders(context: Context): List<SubtitleProvider> = SubtitleProvider.entries.filter {
         if (it == SubtitleProvider.OPENSUBTITLES) OpenSubtitlesSettings.isAvailable(context)
         else isAvailable(context, it)

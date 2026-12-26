@@ -17,9 +17,12 @@ class StrictJsonTest {
 
     @Test
     fun refusesDeepNestingAndLenientSyntax() {
-        val refused = listOf(
-            "[".repeat(33) + "]".repeat(33), "[".repeat(100_000), "]", "{'a':1}", "[1] // [", "[1] # [", "{} {}", "[a\"[\"]",
-        )
-        for (text in refused) assertThrows(text.take(20), JSONException::class.java) { parseStrictJson(text) }
+        for (text in listOf("[".repeat(33) + "]".repeat(33), "[".repeat(100_000), "]", "{} {}"))
+            assertThrows(text.take(20), JSONException::class.java) { parseStrictJson(text) }
+        // Refused before any parser sees them: the one these tests run with is stricter than Android's.
+        for (text in listOf("{'a':1}", "[1] // [", "[1] # [", "[a\"[\"]")) {
+            val error = assertThrows(text, JSONException::class.java) { parseStrictJson(text) }
+            assertEquals(text, "Not plain JSON", error.message)
+        }
     }
 }

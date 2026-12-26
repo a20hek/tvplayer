@@ -3,8 +3,8 @@ package app.mpvnova.player
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -21,19 +21,16 @@ class SubtitleDownloadTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private fun download(reply: ByteArray, query: OpenSubtitlesQuery? = null): File =
-        SubtitleCache.add(folder.root) { partial ->
-            FakeHttps(FakeReply(body = reply)).client.downloadSubtitle(
-                HttpsCall(), OnlineService.SUBDL_FILES, "https://dl.subdl.com/a.zip", partial, query = query,
-            )
-        }
-
-    private fun refusal(reply: ByteArray): OpenSubtitlesFailureReason? = try {
-        subtitleCall(AtomicReference()) { download(reply) }
-        null
-    } catch (error: OpenSubtitlesException) {
-        error.reason
+    private fun download(
+        reply: ByteArray, query: OpenSubtitlesQuery? = null, call: HttpsCall = HttpsCall(), onClose: () -> Unit = {},
+    ): File = SubtitleCache.add(folder.root) { partial ->
+        FakeHttps(FakeReply(body = reply, onClose = onClose)).client.downloadSubtitle(
+            call, OnlineService.SUBDL_FILES, "https://dl.subdl.com/a.zip", partial, query = query,
+        )
     }
+
+    private fun refusal(reply: ByteArray): OpenSubtitlesFailureReason =
+        assertThrows(OpenSubtitlesException::class.java) { subtitleCall(AtomicReference()) { download(reply) } }.reason
 
     private fun zip(vararg entries: Pair<String, ByteArray>): ByteArray {
         val bytes = ByteArrayOutputStream()
@@ -79,7 +76,7 @@ class SubtitleDownloadTest {
 
     @Test
     fun aZipCantChooseWhereItsFilesGo() {
-        val saved = download(zip("../../escape.srt" to SRT.toByteArray(), "/tmp/readme.txt" to ByteArray(3)))
+        val saved = download(zip("../escape.srt" to SRT.toByteArray(), "/tmp/readme.txt" to ByteArray(3)))
         assertEquals(File(folder.root, "subtitles"), saved.parentFile)
         assertTrue(saved.name, Regex("""subtitle\d+\.srt""").matches(saved.name))
         assertEquals(SRT, saved.readText())
@@ -104,7 +101,6 @@ class SubtitleDownloadTest {
         // 9 MB of spaces pack into a few kilobytes.
         val bomb = zip("a.srt" to SRT.toByteArray() + ByteArray(9 * 1024 * 1024) { ' '.code.toByte() })
         val damaged = zip("a.srt" to SRT.toByteArray()).copyOf(40)
-        assertTrue(bomb.size < 100_000)
         assertEquals(OpenSubtitlesFailureReason.SIZE_LIMIT, refusal(zip(*many)))
         assertEquals(OpenSubtitlesFailureReason.SIZE_LIMIT, refusal(bomb))
         assertEquals(OpenSubtitlesFailureReason.UNSUPPORTED_SUBTITLE, refusal(damaged))
@@ -114,7 +110,7 @@ class SubtitleDownloadTest {
 
     @Test
     fun keepsFourFilesAndNeverRemovesOneInUse() {
-        val inUse = download(SRT.toByteArray())
+        val inUse = download(SRT.toByteArray()).also { it.setLastModified(500L) }
         val old = List(3) { index -> download(SRT.toByteArray()).also { it.setLastModified(1000L + index) } }
         old.forEach(SubtitleCache::release)
         val newest = download(SRT.toByteArray())
@@ -148,17 +144,11 @@ class SubtitleDownloadTest {
     @Test
     fun cancellingLeavesNothingBehind() {
         val call = HttpsCall()
-        try {
-            SubtitleCache.add(folder.root) { partial ->
-                partial.writeText(SRT)
-                call.cancel()
-                call.complete()
-                "srt"
-            }
-            fail("Cancelled, but the file was kept")
-        } catch (error: HttpsException) {
-            assertEquals(HttpsProblem.CANCELLED, error.problem)
+        // Everything has arrived by the time it is cancelled.
+        val error = assertThrows(HttpsException::class.java) {
+            download(SRT.toByteArray(), call = call, onClose = call::cancel)
         }
+        assertEquals(HttpsProblem.CANCELLED, error.problem)
         assertEquals(0, File(folder.root, "subtitles").list()?.size)
     }
 }

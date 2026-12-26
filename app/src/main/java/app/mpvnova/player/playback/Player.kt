@@ -136,7 +136,7 @@ internal class Player(private val context: Context, private val screen: PlayerSc
         // The disk may have to wake up, which takes a while.
         onDisk({
             choices = SavedChoices.of(context, title.id)
-            LocalMedia.resolve(video.path, LocalMedia.VIDEO_EXTENSIONS)?.let { it to matchingLocalSubtitleFiles(it) }
+            LocalMedia.resolve(video.path)?.let { it to matchingLocalSubtitleFiles(it) }
         }) { found ->
             if (video === this.video) {
                 if (found == null) screen.leave(failed = true) else load(found.first, found.second)
